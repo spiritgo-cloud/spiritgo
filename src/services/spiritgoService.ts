@@ -1,0 +1,852 @@
+import {
+  AppUser,
+  CartItem,
+  Category,
+  DataBackendMode,
+  Order,
+  OrderStatus,
+  PosRawRow,
+  Product,
+  StockImportLog,
+  StoreSettings,
+  UserRole,
+} from '../types/spiritgo';
+import { nikToInternalEmail } from '../utils/formatters';
+import {
+  blobToDataUrl,
+  buildFixedProductImagePath,
+  compressProductImage,
+  CompressedImageResult,
+} from '../utils/imageOptimizer';
+import { upgradeLegacyCategoryOrder } from '../utils/officialCategories';
+import { createProductIllustration } from '../utils/productArt';
+import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
+import {
+  SIM_STORAGE_KEY,
+  loadSimState,
+  resetSimState,
+  saveSimState,
+  simCheckoutOrder,
+  simClearCatalogAndTransactions,
+  simExpireOverdueOrders,
+  simMarkOrdersWaSent,
+  simUpdateOrderStatus,
+  simUpsertPosStock,
+  stripPassword,
+} from './localSimulationAdapter';
+
+export interface BootstrapPayload {
+  categories: Category[];
+  products: Product[];
+  orders: Order[];
+  users: AppUser[];
+  settings: StoreSettings;
+  stockImports: StockImportLog[];
+}
+
+export function getBackendMode(): DataBackendMode {
+  return isSupabaseConfigured ? 'supabase' : 'simulation';
+}
+
+export async function loginWithNik(nik: string, password: string): Promise<AppUser> {
+  const cleanNik = nik.trim();
+  if (!cleanNik || !password) {
+    throw new Error('NIK dan password/PIN wajib diisi.');
+  }
+
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const state = loadSimState();
+    const found = state.users.find(
+      (u) => u.nik.toLowerCase() === cleanNik.toLowerCase() && u.password === password,
+    );
+    if (!found) {
+      throw new Error('NIK atau password/PIN salah.');
+    }
+    if (!found.is_active) {
+      throw new Error('Akun anggota ini sedang dinonaktifkan oleh Admin.');
+    }
+    state.currentUserId = found.id;
+    saveSimState(state);
+    return stripPassword(found);
+  }
+
+  const email = nikToInternalEmail(cleanNik);
+  const { data: authData, error: authErr } = await sb.auth.signInWithPassword({
+    email,
+    password,
+  });
+  if (authErr || !authData.user) {
+    throw new Error('NIK atau password/PIN tidak valid.');
+  }
+
+  const { data: profile, error: profErr } = await sb
+    .from('users')
+    .select('*')
+    .eq('id', authData.user.id)
+    .single();
+
+  if (profErr || !profile) {
+    await sb.auth.signOut();
+    throw new Error('Profil anggota koperasi belum terdaftar.');
+  }
+  if (!profile.is_active) {
+    await sb.auth.signOut();
+    throw new Error('Akses akun dinonaktifkan. Hubungi Admin Koperasi.');
+  }
+  return profile as AppUser;
+}
+
+export async function getCurrentSessionUser(): Promise<AppUser | null> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const state = loadSimState();
+    if (!state.currentUserId) return null;
+    const found = state.users.find((u) => u.id === state.currentUserId && u.is_active);
+    return found ? stripPassword(found) : null;
+  }
+
+  const { data: sessionData } = await sb.auth.getSession();
+  const uid = sessionData.session?.user?.id;
+  if (!uid) return null;
+
+  const { data: profile } = await sb.from('users').select('*').eq('id', uid).single();
+  if (!profile || !profile.is_active) return null;
+  return profile as AppUser;
+}
+
+export async function logoutUser(): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const state = loadSimState();
+    state.currentUserId = null;
+    saveSimState(state);
+    return;
+  }
+  await sb.auth.signOut();
+}
+
+export async function changeOwnPassword(newPassword: string, userId: string): Promise<void> {
+  if (newPassword.trim().length < 6) {
+    throw new Error('Password/PIN baru minimal 6 karakter.');
+  }
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const state = loadSimState();
+    state.users = state.users.map((u) =>
+      u.id === userId ? { ...u, password: newPassword.trim() } : u,
+    );
+    saveSimState(state);
+    return;
+  }
+  const { error } = await sb.auth.updateUser({ password: newPassword.trim() });
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayload> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const { state } = simExpireOverdueOrders(loadSimState());
+    const orders =
+      user.role === 'admin'
+        ? state.orders
+        : state.orders.filter((o) => o.user_id === user.id);
+
+    return {
+      categories: [...state.categories].sort((a, b) => a.urutan - b.urutan),
+      products: [...state.products],
+      orders: [...orders],
+      users: user.role === 'admin' ? state.users.map(stripPassword) : [user],
+      settings: state.settings,
+      stockImports: user.role === 'admin' ? state.stockImports : [],
+    };
+  }
+
+  // Jalankan pengecekan auto-expire fallback sebelum memuat pesanan
+  await sb.rpc('expire_overdue_orders');
+
+  const [catRes, prodRes, orderRes, settingsRes] = await Promise.all([
+    sb.from('categories').select('*').order('urutan', { ascending: true }),
+    sb.from('products').select('*').order('nama_barang', { ascending: true }),
+    sb
+      .from('orders')
+      .select('*, order_items(*), users(nama_lengkap, nik, no_wa)')
+      .order('created_at', { ascending: false }),
+    sb.from('store_settings').select('*').eq('id', 1).single(),
+  ]);
+
+  if (catRes.error) throw new Error(catRes.error.message);
+  if (prodRes.error) throw new Error(prodRes.error.message);
+  if (orderRes.error) throw new Error(orderRes.error.message);
+  if (settingsRes.error) throw new Error(settingsRes.error.message);
+
+  let users: AppUser[] = [user];
+  let stockImports: StockImportLog[] = [];
+  if (user.role === 'admin') {
+    const [uRes, impRes] = await Promise.all([
+      sb.from('users').select('*').order('created_at', { ascending: false }),
+      sb.from('stock_imports').select('*').order('created_at', { ascending: false }).limit(20),
+    ]);
+    if (uRes.error) throw new Error(uRes.error.message);
+    if (impRes.error) throw new Error(impRes.error.message);
+    if (uRes.data) users = uRes.data as AppUser[];
+    if (impRes.data) stockImports = impRes.data as StockImportLog[];
+  }
+
+  const orders: Order[] = (orderRes.data ?? []).map((row: Record<string, unknown>) => {
+    const memberInfo = row.users as { nama_lengkap?: string; nik?: string; no_wa?: string } | null;
+    return {
+      id: row.id as string,
+      order_code: row.order_code as string,
+      user_id: row.user_id as string,
+      member_name: memberInfo?.nama_lengkap,
+      member_nik: memberInfo?.nik,
+      member_wa: memberInfo?.no_wa,
+      total_harga: row.total_harga as number,
+      status: row.status as OrderStatus,
+      notes: (row.notes as string) ?? '',
+      expires_at: row.expires_at as string,
+      ready_at: (row.ready_at as string | null) ?? null,
+      wa_sent_at: (row.wa_sent_at as string | null) ?? null,
+      completed_at: (row.completed_at as string | null) ?? null,
+      cancelled_by: (row.cancelled_by as string | null) ?? null,
+      created_at: row.created_at as string,
+      items: ((row.order_items as Order['items']) ?? []),
+    };
+  });
+
+  const rawSettings = settingsRes.data as Partial<StoreSettings> | null;
+  const normalizedSettings: StoreSettings = {
+    id: rawSettings?.id ?? 1,
+    store_name: rawSettings?.store_name ?? 'Koperasi Karyawan Spirit',
+    admin_wa_number: rawSettings?.admin_wa_number ?? '6287771998277',
+    pickup_expiry_minutes: rawSettings?.pickup_expiry_minutes ?? 120,
+    opening_time: rawSettings?.opening_time ?? '08:00',
+    closing_time: rawSettings?.closing_time ?? '17:00',
+    is_preorder_open: rawSettings?.is_preorder_open ?? true,
+    updated_at: rawSettings?.updated_at ?? new Date().toISOString(),
+  };
+
+  return {
+    categories: upgradeLegacyCategoryOrder((catRes.data ?? []) as Category[]).categories,
+    products: (prodRes.data ?? []) as Product[],
+    orders,
+    users,
+    settings: normalizedSettings,
+    stockImports,
+  };
+}
+
+export async function checkoutOrder(
+  user: AppUser,
+  items: CartItem[],
+  notes: string,
+): Promise<Order> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const { order } = simCheckoutOrder(loadSimState(), user, items, notes);
+    return order;
+  }
+
+  const { data, error } = await sb.rpc('checkout_order', {
+    p_items: items,
+    p_notes: notes,
+  });
+  if (error) throw new Error(error.message);
+
+  const created = data as Order;
+  const { data: fullOrder, error: fetchErr } = await sb
+    .from('orders')
+    .select('*, order_items(*)')
+    .eq('id', created.id)
+    .single();
+  if (fetchErr || !fullOrder) return { ...created, items: [] };
+
+  return {
+    ...(fullOrder as Order),
+    items: (fullOrder as { order_items: Order['items'] }).order_items ?? [],
+    member_name: user.nama_lengkap,
+    member_nik: user.nik,
+    member_wa: user.no_wa,
+  };
+}
+
+export async function updateOrderStatus(
+  orderId: string,
+  newStatus: OrderStatus,
+  actor: AppUser,
+): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    simUpdateOrderStatus(loadSimState(), orderId, newStatus, actor);
+    return;
+  }
+  const { error } = await sb.rpc('update_order_status', {
+    p_order_id: orderId,
+    p_new_status: newStatus,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function markOrdersWaSent(orderIds: string[], actor: AppUser): Promise<number> {
+  const uniqueIds = Array.from(new Set(orderIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return 0;
+
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const { markedCount } = simMarkOrdersWaSent(loadSimState(), uniqueIds, actor);
+    return markedCount;
+  }
+
+  const { data, error } = await sb.rpc('mark_orders_wa_sent', {
+    p_order_ids: uniqueIds,
+  });
+  if (error) throw new Error(error.message);
+  return typeof data === 'number' ? data : uniqueIds.length;
+}
+
+export async function upsertPosStock(
+  rows: PosRawRow[],
+  fileName: string,
+  actor: AppUser,
+): Promise<{ updated: number; inserted: number }> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const { updated, inserted } = simUpsertPosStock(loadSimState(), rows, fileName, actor);
+    return { updated, inserted };
+  }
+  const { data, error } = await sb.rpc('upsert_pos_stock', {
+    p_rows: rows,
+    p_file_name: fileName,
+  });
+  if (error) throw new Error(error.message);
+  return data as { updated: number; inserted: number };
+}
+
+export async function saveCategory(input: {
+  id?: string;
+  nama_kategori: string;
+  icon_name: string;
+  accent_color: string;
+  urutan: number;
+}): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const state = loadSimState();
+    if (input.id) {
+      state.categories = state.categories.map((c) =>
+        c.id === input.id ? { ...c, ...input } : c,
+      );
+    } else {
+      const uid =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? `cat-${crypto.randomUUID()}`
+          : `cat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      state.categories.push({
+        id: uid,
+        nama_kategori: input.nama_kategori.trim(),
+        icon_name: input.icon_name,
+        accent_color: input.accent_color,
+        urutan: input.urutan,
+      });
+    }
+    saveSimState(state);
+    return;
+  }
+
+  if (input.id) {
+    const { error } = await sb
+      .from('categories')
+      .update({
+        nama_kategori: input.nama_kategori,
+        icon_name: input.icon_name,
+        accent_color: input.accent_color,
+        urutan: input.urutan,
+      })
+      .eq('id', input.id);
+    if (error) throw new Error(error.message);
+  } else {
+    const { error } = await sb.from('categories').insert({
+      nama_kategori: input.nama_kategori,
+      icon_name: input.icon_name,
+      accent_color: input.accent_color,
+      urutan: input.urutan,
+    });
+    if (error) throw new Error(error.message);
+  }
+}
+
+export async function deleteCategory(categoryId: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const state = loadSimState();
+    const used = state.products.some((p) => p.category_id === categoryId);
+    if (used) {
+      throw new Error('Kategori masih dipakai produk. Pindahkan produknya dulu.');
+    }
+    state.categories = state.categories.filter((c) => c.id !== categoryId);
+    saveSimState(state);
+    return;
+  }
+  const { error } = await sb.from('categories').delete().eq('id', categoryId);
+  if (error) throw new Error(error.message);
+}
+
+export async function reorderCategory(categoryId: string, direction: 'up' | 'down'): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const state = loadSimState();
+    const sorted = [...state.categories].sort((a, b) => a.urutan - b.urutan);
+    const idx = sorted.findIndex((c) => c.id === categoryId);
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= sorted.length) return;
+    const [moved] = sorted.splice(idx, 1);
+    sorted.splice(targetIdx, 0, moved);
+    state.categories = sorted.map((c, i) => ({ ...c, urutan: i + 1 }));
+    saveSimState(state);
+    return;
+  }
+
+  const { data } = await sb.from('categories').select('*').order('urutan', { ascending: true });
+  const sorted = (data ?? []) as Category[];
+  const idx = sorted.findIndex((c) => c.id === categoryId);
+  const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+  if (idx < 0 || targetIdx < 0 || targetIdx >= sorted.length) return;
+  const [moved] = sorted.splice(idx, 1);
+  sorted.splice(targetIdx, 0, moved);
+
+  await Promise.all(
+    sorted.map((c, i) => sb.from('categories').update({ urutan: i + 1 }).eq('id', c.id)),
+  );
+}
+
+export async function saveProduct(
+  input: {
+    kode_barang: string;
+    category_id: string;
+    nama_barang: string;
+    deskripsi: string;
+    harga_satuan: number;
+    stok_tersedia: number;
+    image_url?: string;
+    is_active?: boolean;
+  },
+  imageFile?: File | null,
+  options?: { removeBackground?: boolean; precompressed?: CompressedImageResult },
+): Promise<void> {
+  const sb = getSupabaseClient();
+  let imageUrl = input.image_url || '';
+  if (imageFile || options?.precompressed) {
+    const compressed =
+      options?.precompressed ??
+      (await compressProductImage(imageFile!, {
+        removeBackground: options?.removeBackground,
+      }));
+    if (!sb) {
+      imageUrl = await blobToDataUrl(compressed.blob);
+    } else {
+      const path = buildFixedProductImagePath(input.kode_barang, compressed.ext);
+      const { error: upErr } = await sb.storage
+        .from('product-images')
+        .upload(path, compressed.blob, {
+          upsert: true,
+          contentType: compressed.mimeType,
+          cacheControl: '31536000',
+        });
+      if (upErr) throw new Error(upErr.message);
+      const { data: pub } = sb.storage.from('product-images').getPublicUrl(path);
+      imageUrl = `${pub.publicUrl}?v=${Date.now()}`;
+    }
+  }
+
+  if (!sb) {
+    const state = loadSimState();
+    const cat = state.categories.find((c) => c.id === input.category_id);
+    if (!imageUrl) {
+      imageUrl = createProductIllustration(
+        input.kode_barang,
+        input.nama_barang,
+        cat?.accent_color ?? '#ff5406',
+      );
+    }
+
+    const exists = state.products.some((p) => p.kode_barang === input.kode_barang);
+    const nowIso = new Date().toISOString();
+    if (exists) {
+      state.products = state.products.map((p) =>
+        p.kode_barang === input.kode_barang
+          ? {
+              ...p,
+              ...input,
+              image_url: imageUrl,
+              is_active: input.is_active ?? p.is_active,
+              updated_at: nowIso,
+            }
+          : p,
+      );
+    } else {
+      state.products.push({
+        kode_barang: input.kode_barang.trim(),
+        category_id: input.category_id,
+        nama_barang: input.nama_barang.trim(),
+        deskripsi: input.deskripsi.trim(),
+        harga_satuan: input.harga_satuan,
+        stok_tersedia: input.stok_tersedia,
+        image_url: imageUrl,
+        is_active: input.is_active ?? true,
+        updated_at: nowIso,
+      });
+    }
+    saveSimState(state);
+    return;
+  }
+
+  const { error } = await sb.from('products').upsert({
+    kode_barang: input.kode_barang.trim(),
+    category_id: input.category_id,
+    nama_barang: input.nama_barang.trim(),
+    deskripsi: input.deskripsi.trim(),
+    harga_satuan: input.harga_satuan,
+    stok_tersedia: input.stok_tersedia,
+    image_url: imageUrl,
+    is_active: input.is_active ?? true,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** Upload banyak foto produk sekaligus dalam batch kecil agar ramah kuota Free Plan. */
+export async function bulkUploadProductPhotos(
+  items: Array<{ kodeBarang: string; file: File }>,
+  options?: { removeBackground?: boolean },
+): Promise<{ success: number; failed: Array<{ kodeBarang: string; error: string }> }> {
+  const sb = getSupabaseClient();
+  let success = 0;
+  const failed: Array<{ kodeBarang: string; error: string }> = [];
+
+  // Jika pakai AI hapus background di browser, proses 1-per-1 agar RAM browser tetap ringan
+  const BATCH_SIZE = options?.removeBackground ? 1 : 4;
+  for (let i = 0; i < items.length; i += BATCH_SIZE) {
+    const batch = items.slice(i, i + BATCH_SIZE);
+    await Promise.all(
+      batch.map(async ({ kodeBarang, file }) => {
+        try {
+          const compressed = await compressProductImage(file, {
+            removeBackground: options?.removeBackground,
+          });
+          if (!sb) {
+            const dataUrl = await blobToDataUrl(compressed.blob);
+            const state = loadSimState();
+            const nowIso = new Date().toISOString();
+            state.products = state.products.map((p) =>
+              p.kode_barang === kodeBarang ? { ...p, image_url: dataUrl, updated_at: nowIso } : p,
+            );
+            saveSimState(state);
+          } else {
+            const path = buildFixedProductImagePath(kodeBarang, compressed.ext);
+            const { error: upErr } = await sb.storage
+              .from('product-images')
+              .upload(path, compressed.blob, {
+                upsert: true,
+                contentType: compressed.mimeType,
+                cacheControl: '31536000',
+              });
+            if (upErr) throw new Error(upErr.message);
+            const { data: pub } = sb.storage.from('product-images').getPublicUrl(path);
+            const photoUrl = `${pub.publicUrl}?v=${Date.now()}`;
+            const { error: dbErr } = await sb
+              .from('products')
+              .update({ image_url: photoUrl, updated_at: new Date().toISOString() })
+              .eq('kode_barang', kodeBarang);
+            if (dbErr) throw new Error(dbErr.message);
+          }
+          success += 1;
+        } catch (err) {
+          failed.push({ kodeBarang, error: (err as Error).message || 'Gagal upload.' });
+        }
+      }),
+    );
+  }
+
+  return { success, failed };
+}
+
+export async function bulkAssignCategory(
+  productCodes: string[],
+  categoryId: string,
+): Promise<void> {
+  if (productCodes.length === 0) return;
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const state = loadSimState();
+    const set = new Set(productCodes);
+    state.products = state.products.map((p) =>
+      set.has(p.kode_barang) ? { ...p, category_id: categoryId, updated_at: new Date().toISOString() } : p,
+    );
+    saveSimState(state);
+    return;
+  }
+  const { error } = await sb
+    .from('products')
+    .update({ category_id: categoryId, updated_at: new Date().toISOString() })
+    .in('kode_barang', productCodes);
+  if (error) throw new Error(error.message);
+}
+
+async function invokeAdminMemberFunction(
+  sb: NonNullable<ReturnType<typeof getSupabaseClient>>,
+  body: Record<string, unknown>,
+  fallbackMessage: string,
+): Promise<void> {
+  const { data, error } = await sb.functions.invoke('admin-manage-member', { body });
+  if (!error && !data?.error) {
+    const valid =
+      body.action === 'reset_password'
+        ? Boolean(data && typeof data === 'object' && 'ok' in data && data.ok)
+        : Boolean(data && typeof data === 'object' && 'user' in data && data.user);
+    if (valid) return;
+    throw new Error(
+      'Isi kode Edge Function "admin-manage-member" di Supabase masih memakai template default. Tempel isi supabase/functions/admin-manage-member/index.ts lalu klik Deploy updates.',
+    );
+  }
+
+  if (data && typeof data === 'object' && 'error' in data && data.error) {
+    throw new Error(String(data.error));
+  }
+
+  const errCtx = (error as { context?: Response } | null)?.context;
+  if (errCtx) {
+    if (errCtx.status === 404) {
+      throw new Error(
+        'Edge Function "admin-manage-member" belum aktif di Supabase. Pastikan nama fungsi persis admin-manage-member dan sudah dideploy.',
+      );
+    }
+    try {
+      const parsed = (await errCtx.json()) as { error?: string; message?: string };
+      if (parsed?.error || parsed?.message) {
+        throw new Error(parsed.error || parsed.message);
+      }
+    } catch (inner) {
+      if (inner instanceof Error && inner.message && !/JSON/i.test(inner.message)) {
+        throw inner;
+      }
+    }
+  }
+
+  throw new Error(error?.message || fallbackMessage);
+}
+
+export async function createMember(input: {
+  nik: string;
+  nama_lengkap: string;
+  no_wa: string;
+  role: UserRole;
+  password: string;
+}): Promise<void> {
+  const cleanNik = input.nik.trim();
+  const cleanName = input.nama_lengkap.trim();
+  const cleanPass = input.password.trim();
+  if (!cleanNik) throw new Error('NIK anggota wajib diisi.');
+  if (!cleanName) throw new Error('Nama lengkap anggota wajib diisi.');
+  if (cleanPass.length < 6) throw new Error('Password / PIN minimal 6 karakter.');
+
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const state = loadSimState();
+    if (state.users.some((u) => u.nik.toLowerCase() === cleanNik.toLowerCase())) {
+      throw new Error(`NIK ${cleanNik} sudah terdaftar.`);
+    }
+    const uid =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? `user-${crypto.randomUUID()}`
+        : `user-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    state.users.unshift({
+      id: uid,
+      nik: cleanNik,
+      nama_lengkap: cleanName,
+      no_wa: input.no_wa.trim(),
+      role: input.role,
+      is_active: true,
+      password: cleanPass,
+      created_at: new Date().toISOString(),
+    });
+    saveSimState(state);
+    return;
+  }
+
+  await invokeAdminMemberFunction(
+    sb,
+    { action: 'create_member', ...input, nik: cleanNik, nama_lengkap: cleanName, password: cleanPass },
+    'Gagal menambah anggota.',
+  );
+}
+
+export async function updateMember(
+  input: {
+    userId: string;
+    nik: string;
+    nama_lengkap: string;
+    no_wa: string;
+    role: UserRole;
+  },
+  actorUserId?: string,
+): Promise<void> {
+  const cleanNik = input.nik.trim();
+  const cleanName = input.nama_lengkap.trim();
+  const cleanWa = input.no_wa.trim();
+  if (!cleanNik) throw new Error('NIK anggota wajib diisi.');
+  if (!cleanName) throw new Error('Nama lengkap anggota wajib diisi.');
+  if (actorUserId && input.userId === actorUserId && input.role !== 'admin') {
+    throw new Error('Tidak dapat mengubah peran akun sendiri menjadi Anggota.');
+  }
+
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const state = loadSimState();
+    const target = state.users.find((u) => u.id === input.userId);
+    if (!target) throw new Error('Data anggota tidak ditemukan.');
+    if (
+      state.users.some(
+        (u) => u.id !== input.userId && u.nik.toLowerCase() === cleanNik.toLowerCase(),
+      )
+    ) {
+      throw new Error(`NIK ${cleanNik} sudah dipakai anggota lain.`);
+    }
+
+    state.users = state.users.map((u) =>
+      u.id === input.userId
+        ? { ...u, nik: cleanNik, nama_lengkap: cleanName, no_wa: cleanWa, role: input.role }
+        : u,
+    );
+    state.orders = state.orders.map((o) =>
+      o.user_id === input.userId
+        ? { ...o, member_name: cleanName, member_nik: cleanNik, member_wa: cleanWa }
+        : o,
+    );
+    saveSimState(state);
+    return;
+  }
+
+  await invokeAdminMemberFunction(
+    sb,
+    {
+      action: 'update_member',
+      user_id: input.userId,
+      nik: cleanNik,
+      nama_lengkap: cleanName,
+      no_wa: cleanWa,
+      role: input.role,
+    },
+    'Gagal memperbarui data anggota.',
+  );
+}
+
+export async function resetMemberPassword(userId: string, newPassword: string): Promise<void> {
+  const cleanPass = newPassword.trim();
+  if (cleanPass.length < 6) {
+    throw new Error('Password / PIN baru minimal 6 karakter.');
+  }
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const state = loadSimState();
+    if (!state.users.some((u) => u.id === userId)) {
+      throw new Error('Data anggota tidak ditemukan.');
+    }
+    state.users = state.users.map((u) =>
+      u.id === userId ? { ...u, password: cleanPass } : u,
+    );
+    saveSimState(state);
+    return;
+  }
+  await invokeAdminMemberFunction(
+    sb,
+    { action: 'reset_password', user_id: userId, new_password: cleanPass },
+    'Gagal mereset password.',
+  );
+}
+
+export async function toggleMemberActive(
+  userId: string,
+  isActive: boolean,
+  actorUserId?: string,
+): Promise<void> {
+  if (actorUserId && userId === actorUserId && !isActive) {
+    throw new Error('Tidak dapat menonaktifkan akun sendiri yang sedang login.');
+  }
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const state = loadSimState();
+    if (!state.users.some((u) => u.id === userId)) {
+      throw new Error('Data anggota tidak ditemukan.');
+    }
+    state.users = state.users.map((u) => (u.id === userId ? { ...u, is_active: isActive } : u));
+    saveSimState(state);
+    return;
+  }
+  await invokeAdminMemberFunction(
+    sb,
+    { action: 'toggle_active', user_id: userId, is_active: isActive },
+    'Gagal mengubah status anggota.',
+  );
+}
+
+export async function updateStoreSettings(patch: Partial<StoreSettings>): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const state = loadSimState();
+    state.settings = {
+      ...state.settings,
+      ...patch,
+      updated_at: new Date().toISOString(),
+    };
+    saveSimState(state);
+    return;
+  }
+  const { error } = await sb
+    .from('store_settings')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', 1);
+  if (error) throw new Error(error.message);
+}
+
+export function resetDemoDatabase(includeDemoData = false): void {
+  resetSimState(includeDemoData);
+}
+
+export async function clearCatalogAndTransactions(actor: AppUser): Promise<void> {
+  if (actor.role !== 'admin') {
+    throw new Error('Hanya Admin/Kasir yang dapat mengosongkan transaksi dan data barang.');
+  }
+  const sb = getSupabaseClient();
+  if (!sb) {
+    simClearCatalogAndTransactions(loadSimState());
+    return;
+  }
+  const { error } = await sb.rpc('admin_clear_catalog_and_transactions');
+  if (error) throw new Error(error.message);
+}
+
+export function subscribeRealtime(onChange: () => void): () => void {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const handler = (e: StorageEvent) => {
+      if (e.key === SIM_STORAGE_KEY) onChange();
+    };
+    window.addEventListener('storage', handler);
+    return () => window.removeEventListener('storage', handler);
+  }
+
+  const channel = sb
+    .channel('spiritgo-realtime')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'store_settings' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'stock_imports' }, onChange)
+    .subscribe();
+
+  return () => {
+    void sb.removeChannel(channel);
+  };
+}

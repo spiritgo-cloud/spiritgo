@@ -1,0 +1,605 @@
+import {
+  AppUser,
+  Category,
+  Order,
+  OrderItem,
+  OrderStatus,
+  Product,
+  StoreSettings,
+} from '../types/spiritgo';
+
+export const ORDER_CODE_PREFIX = 'SPG-';
+export const WITA_TIMEZONE = 'Asia/Makassar';
+
+export function getWitaDateParts(nowMs: number = Date.now()): {
+  year: string;
+  month: string;
+  day: string;
+  periodYm: string;
+  hhmm: string;
+} {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: WITA_TIMEZONE,
+    hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).formatToParts(new Date(nowMs));
+
+  const get = (type: string, fallback = '00') => parts.find((p) => p.type === type)?.value ?? fallback;
+  const year = get('year', '1970');
+  const month = get('month', '01');
+  const day = get('day', '01');
+  const rawHour = get('hour', '00');
+  const hour = rawHour === '24' ? '00' : rawHour;
+  const minute = get('minute', '00');
+  return {
+    year,
+    month,
+    day,
+    periodYm: `${year}-${month}`,
+    hhmm: `${hour}:${minute}`,
+  };
+}
+
+/** Menormalkan string jam ke format 24-jam HH:MM. */
+export function normalizeTime24(value: string | undefined | null, fallback = '08:00'): string {
+  const raw = (value ?? '').trim().slice(0, 5);
+  const match = raw.match(/^(\d{2}):(\d{2})$/);
+  if (!match) return fallback;
+  const hh = Number(match[1]);
+  const mm = Number(match[2]);
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return fallback;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+export function formatMonthlyOrderCode(
+  seq: number,
+  nowMs: number = Date.now(),
+  prefix: string = ORDER_CODE_PREFIX,
+): string {
+  const safeSeq = Math.max(1, Math.floor(seq));
+  const { month } = getWitaDateParts(nowMs);
+  return `${prefix}${month}${String(safeSeq).padStart(5, '0')}`;
+}
+
+export function computePickupExpiryIso(
+  nowMs: number,
+  pickupExpiryMinutes: number,
+  closingTime: string,
+): string {
+  const defaultExpiryMs = nowMs + pickupExpiryMinutes * 60_000;
+  const { year, month, day } = getWitaDateParts(nowMs);
+  const hhmm = normalizeTime24(closingTime, '');
+  if (hhmm) {
+    const closeMs = Date.parse(`${year}-${month}-${day}T${hhmm}:00+08:00`);
+    if (!Number.isNaN(closeMs) && closeMs > nowMs && closeMs < defaultExpiryMs) {
+      return new Date(closeMs).toISOString();
+    }
+  }
+  return new Date(defaultExpiryMs).toISOString();
+}
+
+export function formatRupiah(amount: number): string {
+  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
+  return `Rp ${safe.toLocaleString('id-ID')}`;
+}
+
+export function nikToInternalEmail(nik: string): string {
+  const clean = nik.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+  return `${clean}@spiritgo.internal`;
+}
+
+export function normalizeIndoPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  if (digits.startsWith('8')) return `62${digits}`;
+  return digits;
+}
+
+export function formatCountdown(
+  expiresAtIso: string,
+  nowMs: number = Date.now(),
+): { text: string; expired: boolean; urgent: boolean; remainingSeconds: number } {
+  const target = new Date(expiresAtIso).getTime();
+  const diffSec = Math.floor((target - nowMs) / 1000);
+  if (Number.isNaN(target) || diffSec <= 0) {
+    return { text: 'Waktu habis', expired: true, urgent: true, remainingSeconds: 0 };
+  }
+  const hrs = Math.floor(diffSec / 3600);
+  const mins = Math.floor((diffSec % 3600) / 60);
+  const secs = diffSec % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const text = hrs > 0 ? `${hrs}j ${pad(mins)}m ${pad(secs)}d` : `${pad(mins)}m ${pad(secs)}d`;
+  return {
+    text,
+    expired: false,
+    urgent: diffSec <= 15 * 60,
+    remainingSeconds: diffSec,
+  };
+}
+
+export function getOrderStatusMeta(status: OrderStatus): {
+  label: string;
+  pillClass: string;
+  dotColor: string;
+  isActive: boolean;
+} {
+  switch (status) {
+    case 'PENDING':
+      return {
+        label: 'Menunggu Disiapkan',
+        pillClass: 'bg-[#fff6e5] text-[#945300] border border-[#f5dca8]',
+        dotColor: '#ff5406',
+        isActive: true,
+      };
+    case 'SIAP_DIAMBIL':
+      return {
+        label: 'Siap Diambil',
+        pillClass: 'bg-[#eaf9ef] text-[#00b33f] border border-[#b7ebc8]',
+        dotColor: '#00b33f',
+        isActive: true,
+      };
+    case 'SELESAI':
+      return {
+        label: 'Selesai',
+        pillClass: 'bg-fog text-graphite border border-hairline',
+        dotColor: '#2f2f2f',
+        isActive: false,
+      };
+    case 'DIBATALKAN':
+      return {
+        label: 'Dibatalkan',
+        pillClass: 'bg-[#ffecef] text-[#ff001e] border border-[#ffc6ce]',
+        dotColor: '#ff001e',
+        isActive: false,
+      };
+    case 'KADALUARSA':
+      return {
+        label: 'Kadaluarsa',
+        pillClass: 'bg-[#ffecef] text-[#ff001e] border border-[#ffc6ce]',
+        dotColor: '#ff001e',
+        isActive: false,
+      };
+  }
+}
+
+/** Label & warna status buka/tutup Pre-Order Koperasi dalam zona waktu WITA (24 jam). */
+export function getStoreOpenStatusMeta(
+  settings: Pick<StoreSettings, 'is_preorder_open' | 'opening_time' | 'closing_time'>,
+): {
+  isOpen: boolean;
+  openingHhmm: string;
+  closingHhmm: string;
+  label: string;
+  compactLabel: string;
+  dotClass: string;
+  textClass: string;
+} {
+  const openingHhmm = normalizeTime24(settings.opening_time, '08:00');
+  const closingHhmm = normalizeTime24(settings.closing_time, '17:00');
+  if (settings.is_preorder_open) {
+    return {
+      isOpen: true,
+      openingHhmm,
+      closingHhmm,
+      label: `Buka ${openingHhmm} · Tutup ${closingHhmm} WITA`,
+      compactLabel: `Buka ${openingHhmm}–${closingHhmm} WITA`,
+      dotClass: 'bg-verdant-green',
+      textClass: 'text-verdant-green',
+    };
+  }
+  return {
+    isOpen: false,
+    openingHhmm,
+    closingHhmm,
+    label: 'Pre-Order Tutup',
+    compactLabel: 'Pre-Order Tutup',
+    dotClass: 'bg-alert-red',
+    textClass: 'text-alert-red',
+  };
+}
+
+export interface CheckoutWindowValidation {
+  allowed: boolean;
+  reason?: 'CLOSED_MANUAL' | 'BEFORE_OPEN_WINDOW' | 'AFTER_CLOSE_WINDOW';
+  message?: string;
+  openingHhmm: string;
+  closingHhmm: string;
+  earliestHhmm: string;
+  latestHhmm: string;
+}
+
+/**
+ * Validasi aturan jam checkout koperasi (WITA 24-jam):
+ * - Paling cepat: 1 jam sebelum jam operasional buka
+ * - Paling lambat: 30 menit sebelum jam operasional tutup
+ */
+export function validateCheckoutWindow(
+  settings: Pick<StoreSettings, 'is_preorder_open' | 'opening_time' | 'closing_time'>,
+  nowMs: number = Date.now(),
+): CheckoutWindowValidation {
+  const openingHhmm = normalizeTime24(settings.opening_time, '08:00');
+  const closingHhmm = normalizeTime24(settings.closing_time, '17:00');
+  const { year, month, day } = getWitaDateParts(nowMs);
+
+  const openMs = Date.parse(`${year}-${month}-${day}T${openingHhmm}:00+08:00`);
+  const closeMs = Date.parse(`${year}-${month}-${day}T${closingHhmm}:00+08:00`);
+  const earliestMs = openMs - 60 * 60_000;
+  const latestMs = closeMs - 30 * 60_000;
+
+  const earliestHhmm = getWitaDateParts(earliestMs).hhmm;
+  const latestHhmm = getWitaDateParts(latestMs).hhmm;
+
+  if (!settings.is_preorder_open) {
+    return {
+      allowed: false,
+      reason: 'CLOSED_MANUAL',
+      message:
+        'Mohon maaf, layanan pre-order koperasi sedang ditutup sementara oleh kasir. Silakan coba beberapa saat lagi ya.',
+      openingHhmm,
+      closingHhmm,
+      earliestHhmm,
+      latestHhmm,
+    };
+  }
+
+  if (nowMs < earliestMs) {
+    return {
+      allowed: false,
+      reason: 'BEFORE_OPEN_WINDOW',
+      message: `Mohon maaf, checkout belum dibuka. Pesanan paling cepat bisa dilakukan pukul ${earliestHhmm} WITA (1 jam sebelum koperasi buka ${openingHhmm} WITA). Yuk simpan dulu di keranjang dan coba lagi mulai pukul ${earliestHhmm} WITA ya!`,
+      openingHhmm,
+      closingHhmm,
+      earliestHhmm,
+      latestHhmm,
+    };
+  }
+
+  if (nowMs > latestMs) {
+    return {
+      allowed: false,
+      reason: 'AFTER_CLOSE_WINDOW',
+      message: `Mohon maaf, batas waktu checkout hari ini sudah berakhir pukul ${latestHhmm} WITA (30 menit sebelum koperasi tutup ${closingHhmm} WITA). Silakan checkout kembali pada jadwal berikutnya mulai pukul ${earliestHhmm} WITA ya!`,
+      openingHhmm,
+      closingHhmm,
+      earliestHhmm,
+      latestHhmm,
+    };
+  }
+
+  return {
+    allowed: true,
+    openingHhmm,
+    closingHhmm,
+    earliestHhmm,
+    latestHhmm,
+  };
+}
+
+export function getStockStatusMeta(stock: number): {
+  label: string;
+  detailLabel: string;
+  colorClass: string;
+  available: boolean;
+} {
+  if (stock <= 0) {
+    return {
+      label: 'Habis',
+      detailLabel: 'Stok Habis',
+      colorClass: 'text-alert-red',
+      available: false,
+    };
+  }
+  if (stock <= 5) {
+    return {
+      label: `Sisa ${stock}`,
+      detailLabel: `Sisa ${stock} tersedia`,
+      colorClass: 'text-amber',
+      available: true,
+    };
+  }
+  return {
+    label: `Stok ${stock}`,
+    detailLabel: `Stok ${stock} tersedia`,
+    colorClass: 'text-verdant-green',
+    available: true,
+  };
+}
+
+/** Menghasilkan teks deskripsi produk yang akurat sesuai status stok (menghindari klaim "tersedia" saat stok habis). */
+export function getProductDetailDescription(
+  product: Pick<Product, 'deskripsi' | 'stok_tersedia'>,
+  variant: 'web' | 'mobile' = 'web',
+): string {
+  const customDesc = product.deskripsi.trim();
+  if (product.stok_tersedia <= 0) {
+    if (customDesc && !/^produk tersedia di koperasi karyawan spirit\.?$/i.test(customDesc)) {
+      return customDesc;
+    }
+    return 'Stok sedang habis di Koperasi Karyawan Spirit.';
+  }
+  if (customDesc) return customDesc;
+  return variant === 'web'
+    ? 'Produk resmi Koperasi Karyawan Spirit. Pengambilan dilakukan langsung di loket koperasi dengan menunjukkan kode order.'
+    : 'Produk tersedia di Koperasi Karyawan Spirit.';
+}
+
+export function groupOrderItemsByCategory(
+  items: OrderItem[],
+): Array<{ category: string; items: OrderItem[] }> {
+  const map = new Map<string, OrderItem[]>();
+  for (const item of items) {
+    const cat = item.kategori_snapshot || 'Lainnya';
+    const existing = map.get(cat) ?? [];
+    existing.push(item);
+    map.set(cat, existing);
+  }
+  return Array.from(map.entries()).map(([category, list]) => ({
+    category,
+    items: list,
+  }));
+}
+
+/** Only PENDING orders that have not yet been sent to Cashier WA may be reported. */
+export function canSendOrderWhatsApp(order: Pick<Order, 'status' | 'wa_sent_at'>): boolean {
+  return order.status === 'PENDING' && !order.wa_sent_at;
+}
+
+/** Returns unsent eligible orders sorted chronologically (oldest first) so WhatsApp reads in sequence. */
+export function getUnsentWhatsAppOrders(orders: Order[]): Order[] {
+  return orders
+    .filter(canSendOrderWhatsApp)
+    .sort(
+      (a, b) =>
+        Date.parse(a.created_at) - Date.parse(b.created_at) ||
+        a.order_code.localeCompare(b.order_code),
+    );
+}
+
+const DEFAULT_ORIGIN_URL = 'https://spiritgo.netlify.app';
+const WA_BLOCK_DIVIDER = '────────────────────';
+
+function resolveOriginUrl(originUrl?: string): string {
+  if (originUrl) return originUrl;
+  return typeof window !== 'undefined' ? window.location.origin : DEFAULT_ORIGIN_URL;
+}
+
+function formatOrderWhatsAppBlock(
+  order: Order,
+  originUrl: string,
+  options: { headingLine: string; memberLine?: string; totalLabel: string },
+): string {
+  const lines: string[] = [options.headingLine];
+  if (options.memberLine) {
+    lines.push(options.memberLine);
+  }
+  lines.push('', '*Daftar Pesanan:*');
+
+  order.items.forEach((item, idx) => {
+    lines.push(
+      `${idx + 1}. [${item.kategori_snapshot}] ${item.nama_barang_snapshot} (${item.qty}x) - ${formatRupiah(item.harga_saat_pesan * item.qty)}`,
+    );
+  });
+
+  const trimmedNote = order.notes?.trim();
+  if (trimmedNote) {
+    lines.push(`*Catatan:* ${trimmedNote}`);
+  }
+
+  lines.push(
+    '',
+    `${options.totalLabel} ${formatRupiah(order.total_harga)}`,
+    `Proses pesanan di Web Kasir: ${originUrl}/#/admin/orders/${order.order_code}`,
+  );
+
+  return lines.join('\n');
+}
+
+export function buildWhatsAppOrderMessage(
+  order: Order,
+  member: Pick<AppUser, 'nama_lengkap' | 'nik'>,
+  settings: Pick<StoreSettings, 'store_name'>,
+  originUrl?: string,
+): string {
+  const baseUrl = resolveOriginUrl(originUrl);
+  const block = formatOrderWhatsAppBlock(order, baseUrl, {
+    headingLine: `*No. Order:* ${order.order_code}`,
+    memberLine: `*Nama:* ${member.nama_lengkap} (NIK: ${member.nik})`,
+    totalLabel: '*Total Estimasi:*',
+  });
+
+  return [
+    `Halo Admin ${settings.store_name}, saya telah membuat pesanan di web SpiritGo:`,
+    block,
+  ].join('\n');
+}
+
+/**
+ * Formats 1 or more unsent PENDING orders into one clean, non-interleaved WhatsApp message.
+ * Orders already sent (`wa_sent_at`) or no longer PENDING are automatically excluded.
+ */
+export function buildWhatsAppMultiOrderMessage(
+  orders: Order[],
+  member: Pick<AppUser, 'nama_lengkap' | 'nik'>,
+  settings: Pick<StoreSettings, 'store_name'>,
+  originUrl?: string,
+): string {
+  const eligible = getUnsentWhatsAppOrders(orders);
+  if (eligible.length === 0) return '';
+
+  const baseUrl = resolveOriginUrl(originUrl);
+  if (eligible.length === 1) {
+    return buildWhatsAppOrderMessage(eligible[0], member, settings, baseUrl);
+  }
+
+  const grandTotal = eligible.reduce((sum, o) => sum + o.total_harga, 0);
+  const sections = eligible.map((order, idx) =>
+    formatOrderWhatsAppBlock(order, baseUrl, {
+      headingLine: `*[${idx + 1}/${eligible.length}] No. Order:* ${order.order_code}`,
+      totalLabel: `*Subtotal Order ${idx + 1}:*`,
+    }),
+  );
+
+  return [
+    `Halo Admin ${settings.store_name}, saya telah membuat *${eligible.length} pesanan baru* di web SpiritGo:`,
+    `*Nama:* ${member.nama_lengkap} (NIK: ${member.nik})`,
+    '',
+    ...sections.flatMap((section) => [WA_BLOCK_DIVIDER, section, '']),
+    WA_BLOCK_DIVIDER,
+    `*Total Semua Pesanan (${eligible.length} Order):* ${formatRupiah(grandTotal)}`,
+  ].join('\n');
+}
+
+export function buildWhatsAppUrl(phone: string, message: string): string {
+  const normalized = normalizeIndoPhone(phone);
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
+}
+
+export function formatTimeShort(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d
+    .toLocaleTimeString('id-ID', {
+      timeZone: WITA_TIMEZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    })
+    .replace('.', ':');
+}
+
+/** Explicit member-facing status text explaining why a WhatsApp send action is locked. */
+export function getOrderWaLockLabel(order: Pick<Order, 'wa_sent_at'>): string {
+  if (!order.wa_sent_at) {
+    return 'Sudah diproses kasir';
+  }
+  const timeText = formatTimeShort(order.wa_sent_at);
+  return `Sudah Lapor WA Kasir (pukul ${timeText})`;
+}
+
+export function formatDateTimeShort(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d
+    .toLocaleString('id-ID', {
+      timeZone: WITA_TIMEZONE,
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    })
+    .replace('.', ':');
+}
+
+export type CatalogSortMode = 'default' | 'available' | 'price-asc';
+
+/**
+ * Sorts products so in-stock items (`stok_tersedia > 0`) always precede out-of-stock items (`<= 0`).
+ * Within each stock tier, `default` preserves original sequence, while `price-asc` / `available` sort numerically.
+ */
+export function sortCatalogProducts(
+  items: Product[],
+  sortMode: CatalogSortMode = 'default',
+): Product[] {
+  return [...items].sort((a, b) => {
+    const aOut = a.stok_tersedia > 0 ? 0 : 1;
+    const bOut = b.stok_tersedia > 0 ? 0 : 1;
+    if (aOut !== bOut) return aOut - bOut;
+
+    if (sortMode === 'price-asc') return a.harga_satuan - b.harga_satuan;
+    if (sortMode === 'available') return b.stok_tersedia - a.stok_tersedia;
+    return 0;
+  });
+}
+
+export function filterAndSortCatalogProducts(
+  products: Product[],
+  options: {
+    selectedCategoryId: string;
+    searchQuery: string;
+    sortMode?: CatalogSortMode;
+    categoryMap?: Map<string, Category>;
+    includeInactive?: boolean;
+  },
+): Product[] {
+  const q = options.searchQuery.trim().toLowerCase();
+  const sortMode = options.sortMode ?? 'default';
+
+  const filtered = products.filter((p) => {
+    if (!options.includeInactive && !p.is_active) return false;
+    if (options.selectedCategoryId === 'OUT_OF_STOCK') {
+      if (p.stok_tersedia > 0) return false;
+    } else if (
+      options.selectedCategoryId !== 'ALL' &&
+      p.category_id !== options.selectedCategoryId
+    ) {
+      return false;
+    }
+    if (sortMode === 'available' && p.stok_tersedia <= 0) return false;
+    if (!q) return true;
+    const catName = options.categoryMap?.get(p.category_id)?.nama_kategori.toLowerCase() ?? '';
+    return (
+      p.nama_barang.toLowerCase().includes(q) ||
+      p.kode_barang.toLowerCase().includes(q) ||
+      catName.includes(q)
+    );
+  });
+
+  return sortCatalogProducts(filtered, sortMode);
+}
+
+export interface CatalogCategorySummary {
+  totalActive: number;
+  outOfStockCount: number;
+  countByCategoryId: Record<string, number>;
+}
+
+/** Hitung ringkasan jumlah produk aktif, stok habis, dan jumlah per kategori dalam satu pass O(N). */
+export function summarizeCatalogCategories(products: Product[]): CatalogCategorySummary {
+  let totalActive = 0;
+  let outOfStockCount = 0;
+  const countByCategoryId: Record<string, number> = {};
+
+  for (const product of products) {
+    if (!product.is_active) continue;
+    totalActive += 1;
+    if (product.stok_tersedia <= 0) {
+      outOfStockCount += 1;
+    }
+    countByCategoryId[product.category_id] = (countByCategoryId[product.category_id] ?? 0) + 1;
+  }
+
+  return {
+    totalActive,
+    outOfStockCount,
+    countByCategoryId,
+  };
+}
+
+/**
+ * Urutan antrean Kasir/Admin (FIFO):
+ * 1. Pesanan aktif (PENDING / SIAP_DIAMBIL) selalu di atas dan urut FIFO (terlama -> terbaru).
+ * 2. Pesanan selesai/batal/kadaluarsa di bawahnya (terbaru -> terlama) agar mudah dilacak.
+ */
+export function sortAdminOrdersFifo(orders: Order[]): Order[] {
+  const isActiveOrder = (status: OrderStatus) =>
+    status === 'PENDING' || status === 'SIAP_DIAMBIL';
+
+  return [...orders].sort((a, b) => {
+    const aActive = isActiveOrder(a.status);
+    const bActive = isActiveOrder(b.status);
+    if (aActive !== bActive) return aActive ? -1 : 1;
+
+    const aTime = Date.parse(a.created_at) || 0;
+    const bTime = Date.parse(b.created_at) || 0;
+    if (aActive) {
+      return aTime - bTime || a.order_code.localeCompare(b.order_code);
+    }
+    return bTime - aTime || b.order_code.localeCompare(a.order_code);
+  });
+}

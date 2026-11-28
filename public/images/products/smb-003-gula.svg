@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#f5f5f5"/>
+  <ellipse cx="200" cy="336" rx="96" ry="14" fill="#e2e2e2"/>
+  <path d="M118 92 Q200 84 282 92 L294 318 Q294 334 274 336 Q200 344 126 336 Q106 334 106 318 Z" fill="#ffffff" stroke="#dcdcdc" stroke-width="2"/>
+  <path d="M118 92 Q200 84 282 92 L285 130 Q200 124 115 130 Z" fill="#00b33f"/>
+  <rect x="115" y="108" width="170" height="3" fill="#ffffff" fill-opacity="0.4"/>
+  <path d="M110 245 Q200 228 290 245 L293 316 Q293 332 274 334 Q200 342 126 334 Q107 332 107 316 Z" fill="#00b33f" fill-opacity="0.14"/>
+  <circle cx="200" cy="196" r="44" fill="#eaf9ef" stroke="#00b33f" stroke-width="3"/>
+  <path d="M188 214 Q200 174 214 176 Q208 206 188 214 Z" fill="#00b33f"/>
+  <path d="M190 212 Q178 190 184 178 Q198 190 190 212 Z" fill="#00b33f" fill-opacity="0.65"/>
+  <rect x="148" y="256" width="104" height="24" rx="12" fill="#00b33f"/>
+  <text x="200" y="272" text-anchor="middle" font-family="Nunito Sans, system-ui, sans-serif" font-size="12" font-weight="800" fill="#ffffff">GULA 1 KG</text>
+  <rect x="128" y="138" width="14" height="170" rx="7" fill="#ffffff" fill-opacity="0.55"/>
+</svg>

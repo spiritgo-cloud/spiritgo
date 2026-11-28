@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#f5f5f5"/>
+  <ellipse cx="200" cy="316" rx="134" ry="18" fill="#e2e2e2"/>
+  <polygon points="62,226 148,142 338,164 256,286" fill="#c9a87c" stroke="#b38f60" stroke-width="2"/>
+  <polygon points="62,226 256,286 256,314 62,256" fill="#b38f60"/>
+  <polygon points="256,286 338,164 338,194 256,314" fill="#9c7a4c"/>
+  <!-- Eggs Back Row -->
+  <ellipse cx="152" cy="168" rx="22" ry="28" fill="#d99b66" stroke="#c4824d" stroke-width="1.5"/>
+  <ellipse cx="145" cy="158" rx="6" ry="10" fill="#f3cbb0" fill-opacity="0.6" transform="rotate(-15 145 158)"/>
+  <ellipse cx="200" cy="176" rx="22" ry="28" fill="#d6945d" stroke="#c4824d" stroke-width="1.5"/>
+  <ellipse cx="193" cy="166" rx="6" ry="10" fill="#f3cbb0" fill-opacity="0.6" transform="rotate(-15 193 166)"/>
+  <ellipse cx="248" cy="184" rx="22" ry="28" fill="#dc9e69" stroke="#c4824d" stroke-width="1.5"/>
+  <ellipse cx="241" cy="174" rx="6" ry="10" fill="#f3cbb0" fill-opacity="0.6" transform="rotate(-15 241 174)"/>
+  <ellipse cx="294" cy="192" rx="21" ry="27" fill="#d4915a" stroke="#c4824d" stroke-width="1.5"/>
+  <!-- Eggs Front Row -->
+  <ellipse cx="116" cy="204" rx="23" ry="30" fill="#e0a470" stroke="#c4824d" stroke-width="1.5"/>
+  <ellipse cx="109" cy="194" rx="6" ry="10" fill="#f6d8bf" fill-opacity="0.7" transform="rotate(-15 109 194)"/>
+  <ellipse cx="166" cy="216" rx="23" ry="30" fill="#d89762" stroke="#c4824d" stroke-width="1.5"/>
+  <ellipse cx="159" cy="206" rx="6" ry="10" fill="#f6d8bf" fill-opacity="0.65" transform="rotate(-15 159 206)"/>
+  <ellipse cx="218" cy="226" rx="23" ry="30" fill="#e3a974" stroke="#c4824d" stroke-width="1.5"/>
+  <ellipse cx="211" cy="216" rx="6" ry="10" fill="#f6d8bf" fill-opacity="0.7" transform="rotate(-15 211 216)"/>
+  <ellipse cx="268" cy="236" rx="22" ry="29" fill="#d5945d" stroke="#c4824d" stroke-width="1.5"/>
+  <!-- Tray Front Lip -->
+  <path d="M62 226 Q112 246 158 242 Q204 268 256 286 L256 266 Q204 252 158 232 Q112 232 62 216 Z" fill="#c9a87c"/>
+</svg>

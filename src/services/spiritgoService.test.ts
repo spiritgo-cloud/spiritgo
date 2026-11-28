@@ -1,0 +1,194 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createDemoSimulationState, saveSimState } from './localSimulationAdapter';
+import {
+  bulkAssignCategory,
+  changeOwnPassword,
+  clearCatalogAndTransactions,
+  createMember,
+  deleteCategory,
+  fetchBootstrapData,
+  getCurrentSessionUser,
+  loginWithNik,
+  logoutUser,
+  reorderCategory,
+  resetMemberPassword,
+  saveCategory,
+  toggleMemberActive,
+  updateMember,
+} from './spiritgoService';
+
+describe('spiritgoService auth, member & category boundaries', () => {
+  beforeEach(() => {
+    saveSimState(createDemoSimulationState());
+  });
+  it('logs in with trimmed NIK, validates PIN changes, and revokes session when deactivated', async () => {
+    const budi = await loginWithNik(' 10293 ', '123456');
+    expect(budi.nik).toBe('10293');
+    expect((await getCurrentSessionUser())?.id).toBe(budi.id);
+
+    await expect(changeOwnPassword('123', budi.id)).rejects.toThrow(/minimal 6/i);
+    await changeOwnPassword('654321', budi.id);
+    await logoutUser();
+    expect(await getCurrentSessionUser()).toBeNull();
+
+    await expect(loginWithNik('10293', '123456')).rejects.toThrow(/salah/i);
+    await loginWithNik('10293', '654321');
+
+    // Admin deactivates Budi -> session & future login must be rejected
+    await toggleMemberActive(budi.id, false);
+    expect(await getCurrentSessionUser()).toBeNull();
+    await expect(loginWithNik('10293', '654321')).rejects.toThrow(/dinonaktifkan/i);
+  });
+
+  it('validates createMember and resetMemberPassword boundaries', async () => {
+    await expect(
+      createMember({
+        nik: '   ',
+        nama_lengkap: 'Karyawan Baru',
+        no_wa: '0811223344',
+        role: 'anggota',
+        password: 'password1',
+      }),
+    ).rejects.toThrow(/nik/i);
+
+    await expect(
+      createMember({
+        nik: '10999',
+        nama_lengkap: '   ',
+        no_wa: '0811223344',
+        role: 'anggota',
+        password: 'password1',
+      }),
+    ).rejects.toThrow(/nama/i);
+
+    await expect(
+      createMember({
+        nik: '10999',
+        nama_lengkap: 'Karyawan Baru',
+        no_wa: '0811223344',
+        role: 'anggota',
+        password: '123',
+      }),
+    ).rejects.toThrow(/minimal 6/i);
+
+    await expect(
+      createMember({
+        nik: '10293',
+        nama_lengkap: 'Duplikat',
+        no_wa: '',
+        role: 'anggota',
+        password: 'password1',
+      }),
+    ).rejects.toThrow(/terdaftar/i);
+
+    await createMember({
+      nik: '10999',
+      nama_lengkap: 'Andi Pratama',
+      no_wa: '0811223344',
+      role: 'anggota',
+      password: 'password1',
+    });
+
+    const created = await loginWithNik('10999', 'password1');
+    await expect(resetMemberPassword(created.id, '123')).rejects.toThrow(/minimal 6/i);
+    await resetMemberPassword(created.id, 'baru1234');
+    await expect(loginWithNik('10999', 'baru1234')).resolves.toMatchObject({ nik: '10999' });
+
+    // Edit member profile & NIK uniqueness + self-demotion guard
+    const kasir = await loginWithNik('90001', 'admin123');
+    await expect(
+      updateMember(
+        {
+          userId: created.id,
+          nik: '10293', // duplicate of Budi
+          nama_lengkap: 'Andi Duplikat',
+          no_wa: '0811223344',
+          role: 'anggota',
+        },
+        kasir.id,
+      ),
+    ).rejects.toThrow(/sudah dipakai/i);
+
+    await expect(
+      updateMember(
+        {
+          userId: kasir.id,
+          nik: '90001',
+          nama_lengkap: kasir.nama_lengkap,
+          no_wa: kasir.no_wa,
+          role: 'anggota',
+        },
+        kasir.id,
+      ),
+    ).rejects.toThrow(/akun sendiri/i);
+
+    await expect(toggleMemberActive(kasir.id, false, kasir.id)).rejects.toThrow(/akun sendiri/i);
+
+    await updateMember(
+      {
+        userId: created.id,
+        nik: '10998',
+        nama_lengkap: 'Andi Wijaya',
+        no_wa: '6281122334455',
+        role: 'admin',
+      },
+      kasir.id,
+    );
+    await expect(loginWithNik('10998', 'baru1234')).resolves.toMatchObject({
+      nama_lengkap: 'Andi Wijaya',
+      role: 'admin',
+      no_wa: '6281122334455',
+    });
+  });
+
+  it('protects in-use categories, reorders even with duplicate urutan, and bulk assigns products', async () => {
+    const admin = await loginWithNik('90001', 'admin123');
+    const boot0 = await fetchBootstrapData(admin);
+
+    // Cannot delete category that has products
+    await expect(deleteCategory(boot0.categories[0].id)).rejects.toThrow(/dipakai/i);
+
+    // Create two categories with identical urutan = 50 (simulating POS auto-created categories)
+    await saveCategory({
+      nama_kategori: 'Beku A',
+      icon_name: 'Package',
+      accent_color: '#00a9dd',
+      urutan: 50,
+    });
+    await saveCategory({
+      nama_kategori: 'Beku B',
+      icon_name: 'Package',
+      accent_color: '#5856de',
+      urutan: 50,
+    });
+
+    const boot1 = await fetchBootstrapData(admin);
+    const bekuA = boot1.categories.find((c) => c.nama_kategori === 'Beku A')!;
+    const bekuB = boot1.categories.find((c) => c.nama_kategori === 'Beku B')!;
+
+    await reorderCategory(bekuB.id, 'up');
+    const boot2 = await fetchBootstrapData(admin);
+    const idxA = boot2.categories.findIndex((c) => c.id === bekuA.id);
+    const idxB = boot2.categories.findIndex((c) => c.id === bekuB.id);
+    expect(idxB).toBeLessThan(idxA);
+
+    // Bulk assign a product to Beku B -> Beku B becomes non-empty; Beku A can still be deleted
+    await bulkAssignCategory(['ATK-001'], bekuB.id);
+    await expect(deleteCategory(bekuB.id)).rejects.toThrow(/dipakai/i);
+    await deleteCategory(bekuA.id);
+
+    const boot3 = await fetchBootstrapData(admin);
+    expect(boot3.categories.some((c) => c.id === bekuA.id)).toBe(false);
+    expect(boot3.products.find((p) => p.kode_barang === 'ATK-001')?.category_id).toBe(bekuB.id);
+
+    // Non-admin cannot clear catalog/orders; admin clears everything except accounts/categories
+    const budi = await loginWithNik('10293', '123456');
+    await expect(clearCatalogAndTransactions(budi)).rejects.toThrow(/admin/i);
+    await clearCatalogAndTransactions(admin);
+    const bootCleared = await fetchBootstrapData(admin);
+    expect(bootCleared.products).toHaveLength(0);
+    expect(bootCleared.orders).toHaveLength(0);
+    expect(bootCleared.stockImports).toHaveLength(0);
+    expect(bootCleared.categories.length).toBeGreaterThan(0);
+  });
+});

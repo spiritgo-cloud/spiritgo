@@ -1,0 +1,648 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AppUser,
+  CartItem,
+  Category,
+  DataBackendMode,
+  Order,
+  OrderStatus,
+  PosRawRow,
+  Product,
+  StockImportLog,
+  StoreSettings,
+  UserRole,
+} from '../types/spiritgo';
+import * as svc from '../services/spiritgoService';
+import { CompressedImageResult } from '../utils/imageOptimizer';
+import { playNewOrderChime } from '../utils/sound';
+
+export interface ToastMessage {
+  id: number;
+  type: 'success' | 'error' | 'info';
+  text: string;
+}
+
+interface SpiritGoContextValue {
+  user: AppUser | null;
+  backendMode: DataBackendMode;
+  initializing: boolean;
+  loadingData: boolean;
+  categories: Category[];
+  products: Product[];
+  orders: Order[];
+  users: AppUser[];
+  settings: StoreSettings;
+  stockImports: StockImportLog[];
+  cart: CartItem[];
+  cartCount: number;
+  cartTotal: number;
+  soundEnabled: boolean;
+  setSoundEnabled: (v: boolean) => void;
+  toasts: ToastMessage[];
+  notify: (type: ToastMessage['type'], text: string) => void;
+  dismissToast: (id: number) => void;
+  login: (nik: string, password: string) => Promise<AppUser>;
+  logout: () => Promise<void>;
+  refreshData: () => Promise<void>;
+  addToCart: (kodeBarang: string, qty?: number) => void;
+  updateCartQty: (kodeBarang: string, qty: number) => void;
+  removeFromCart: (kodeBarang: string) => void;
+  clearCart: () => void;
+  repeatOrderToCart: (order: Order) => void;
+  checkout: (notes: string) => Promise<Order>;
+  changeOrderStatus: (orderId: string, newStatus: OrderStatus) => Promise<void>;
+  markOrdersWaSent: (orderIds: string[]) => Promise<number>;
+  importPosRows: (rows: PosRawRow[], fileName: string) => Promise<{ updated: number; inserted: number }>;
+  saveCategoryItem: (input: {
+    id?: string;
+    nama_kategori: string;
+    icon_name: string;
+    accent_color: string;
+    urutan: number;
+  }) => Promise<void>;
+  removeCategoryItem: (categoryId: string) => Promise<void>;
+  moveCategoryOrder: (categoryId: string, dir: 'up' | 'down') => Promise<void>;
+  saveProductItem: (
+    input: {
+      kode_barang: string;
+      category_id: string;
+      nama_barang: string;
+      deskripsi: string;
+      harga_satuan: number;
+      stok_tersedia: number;
+      image_url?: string;
+      is_active?: boolean;
+    },
+    imageFile?: File | null,
+    options?: { removeBackground?: boolean; precompressed?: CompressedImageResult },
+  ) => Promise<void>;
+  bulkUploadPhotos: (
+    items: Array<{ kodeBarang: string; file: File }>,
+    options?: { removeBackground?: boolean },
+  ) => Promise<{ success: number; failed: Array<{ kodeBarang: string; error: string }> }>;
+  bulkAssignProducts: (codes: string[], categoryId: string) => Promise<void>;
+  addMember: (input: {
+    nik: string;
+    nama_lengkap: string;
+    no_wa: string;
+    role: UserRole;
+    password: string;
+  }) => Promise<void>;
+  editMember: (input: {
+    userId: string;
+    nik: string;
+    nama_lengkap: string;
+    no_wa: string;
+    role: UserRole;
+  }) => Promise<void>;
+  resetPassword: (userId: string, newPassword: string) => Promise<void>;
+  setMemberActive: (userId: string, isActive: boolean) => Promise<void>;
+  saveSettings: (patch: Partial<StoreSettings>) => Promise<void>;
+  updateOwnPin: (newPassword: string) => Promise<void>;
+  clearCatalogAndOrders: () => Promise<void>;
+  resetDemo: (includeDemoData?: boolean) => Promise<void>;
+}
+
+const DEFAULT_SETTINGS: StoreSettings = {
+  id: 1,
+  store_name: 'Koperasi Karyawan Spirit',
+  admin_wa_number: '6287771998277',
+  pickup_expiry_minutes: 120,
+  opening_time: '08:00',
+  closing_time: '17:00',
+  is_preorder_open: true,
+  updated_at: new Date().toISOString(),
+};
+
+const SpiritGoContext = createContext<SpiritGoContextValue | null>(null);
+
+function cartStorageKey(userId: string): string {
+  return `spiritgo_cart_${userId}`;
+}
+
+export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<AppUser | null>(null);
+  const [initializing, setInitializing] = useState(true);
+  const [loadingData, setLoadingData] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [users, setUsers] = useState<AppUser[]>([]);
+  const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
+  const [stockImports, setStockImports] = useState<StockImportLog[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const knownPendingIdsRef = useRef<Set<string> | null>(null);
+  const toastSeqRef = useRef(0);
+  const backendMode = svc.getBackendMode();
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const notify = useCallback(
+    (type: ToastMessage['type'], text: string) => {
+      toastSeqRef.current += 1;
+      const id = Date.now() * 1000 + toastSeqRef.current;
+      setToasts((prev) => [...prev.slice(-3), { id, type, text }]);
+      if (type !== 'error') {
+        window.setTimeout(() => dismissToast(id), 4500);
+      }
+    },
+    [dismissToast],
+  );
+
+  const loadDataForUser = useCallback(
+    async (activeUser: AppUser) => {
+      setLoadingData(true);
+      try {
+        const data = await svc.fetchBootstrapData(activeUser);
+        setCategories(data.categories);
+        setProducts(data.products);
+        setOrders(data.orders);
+        setUsers(data.users);
+        setSettings(data.settings);
+        setStockImports(data.stockImports);
+
+        if (activeUser.role === 'admin') {
+          const pendingIds = new Set(
+            data.orders.filter((o) => o.status === 'PENDING').map((o) => o.id),
+          );
+          if (knownPendingIdsRef.current !== null) {
+            let hasNew = false;
+            pendingIds.forEach((id) => {
+              if (!knownPendingIdsRef.current?.has(id)) hasNew = true;
+            });
+            if (hasNew && soundEnabled) {
+              playNewOrderChime();
+              notify('info', 'Pesanan pre-order baru masuk!');
+            }
+          }
+          knownPendingIdsRef.current = pendingIds;
+        }
+      } catch (err) {
+        notify('error', (err as Error).message || 'Gagal memuat data koperasi.');
+      } finally {
+        setLoadingData(false);
+      }
+    },
+    [notify, soundEnabled],
+  );
+
+  // Restore session on mount
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const sessionUser = await svc.getCurrentSessionUser();
+        if (!active) return;
+        setUser(sessionUser);
+        if (sessionUser) {
+          const rawCart = window.localStorage.getItem(cartStorageKey(sessionUser.id));
+          if (rawCart) {
+            try {
+              setCart(JSON.parse(rawCart) as CartItem[]);
+            } catch {
+              setCart([]);
+            }
+          }
+          await loadDataForUser(sessionUser);
+        }
+      } finally {
+        if (active) setInitializing(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [loadDataForUser]);
+
+  // Persist cart
+  useEffect(() => {
+    if (!user) return;
+    window.localStorage.setItem(cartStorageKey(user.id), JSON.stringify(cart));
+  }, [cart, user]);
+
+  // Realtime subscription
+  useEffect(() => {
+    if (!user) return;
+    const unsub = svc.subscribeRealtime(() => {
+      void loadDataForUser(user);
+    });
+    return unsub;
+  }, [user, loadDataForUser]);
+
+  const refreshData = useCallback(async () => {
+    if (!user) return;
+    await loadDataForUser(user);
+  }, [user, loadDataForUser]);
+
+  const login = useCallback(
+    async (nik: string, password: string): Promise<AppUser> => {
+      const logged = await svc.loginWithNik(nik, password);
+      knownPendingIdsRef.current = null;
+      setUser(logged);
+      const rawCart = window.localStorage.getItem(cartStorageKey(logged.id));
+      setCart(rawCart ? (JSON.parse(rawCart) as CartItem[]) : []);
+      await loadDataForUser(logged);
+      notify('success', `Selamat datang, ${logged.nama_lengkap}!`);
+      return logged;
+    },
+    [loadDataForUser, notify],
+  );
+
+  const logout = useCallback(async () => {
+    await svc.logoutUser();
+    knownPendingIdsRef.current = null;
+    setUser(null);
+    setCart([]);
+    setOrders([]);
+  }, []);
+
+  const addToCart = useCallback(
+    (kodeBarang: string, qty: number = 1) => {
+      const prod = products.find((p) => p.kode_barang === kodeBarang);
+      if (!prod || !prod.is_active) {
+        notify('error', 'Produk tidak ditemukan atau nonaktif.');
+        return;
+      }
+      if (prod.stok_tersedia <= 0) {
+        notify('error', `Stok "${prod.nama_barang}" sedang habis.`);
+        return;
+      }
+      setCart((prev) => {
+        const existing = prev.find((i) => i.kode_barang === kodeBarang);
+        const currentQty = existing?.qty ?? 0;
+        const nextQty = currentQty + qty;
+        if (nextQty > prod.stok_tersedia) {
+          notify('error', `Maksimal stok tersedia untuk "${prod.nama_barang}" adalah ${prod.stok_tersedia} pcs.`);
+          return prev;
+        }
+        if (existing) {
+          return prev.map((i) => (i.kode_barang === kodeBarang ? { ...i, qty: nextQty } : i));
+        }
+        return [...prev, { kode_barang: kodeBarang, qty }];
+      });
+      notify('success', `${prod.nama_barang} ditambahkan ke keranjang.`);
+    },
+    [notify, products],
+  );
+
+  const updateCartQty = useCallback(
+    (kodeBarang: string, qty: number) => {
+      if (qty <= 0) {
+        setCart((prev) => prev.filter((i) => i.kode_barang !== kodeBarang));
+        return;
+      }
+      const prod = products.find((p) => p.kode_barang === kodeBarang);
+      if (prod && qty > prod.stok_tersedia) {
+        notify('error', `Stok "${prod.nama_barang}" hanya tersisa ${prod.stok_tersedia} pcs.`);
+        return;
+      }
+      setCart((prev) => prev.map((i) => (i.kode_barang === kodeBarang ? { ...i, qty } : i)));
+    },
+    [notify, products],
+  );
+
+  const removeFromCart = useCallback((kodeBarang: string) => {
+    setCart((prev) => prev.filter((i) => i.kode_barang !== kodeBarang));
+  }, []);
+
+  const clearCart = useCallback(() => setCart([]), []);
+
+  const repeatOrderToCart = useCallback(
+    (order: Order) => {
+      let addedCount = 0;
+      const nextCart = [...cart];
+      for (const item of order.items) {
+        const prod = products.find((p) => p.kode_barang === item.kode_barang && p.is_active);
+        if (!prod || prod.stok_tersedia <= 0) continue;
+        const existing = nextCart.find((c) => c.kode_barang === item.kode_barang);
+        const desired = Math.min(prod.stok_tersedia, (existing?.qty ?? 0) + item.qty);
+        if (existing) existing.qty = desired;
+        else nextCart.push({ kode_barang: item.kode_barang, qty: desired });
+        addedCount += 1;
+      }
+      setCart(nextCart);
+      if (addedCount > 0) {
+        notify('success', `${addedCount} produk dari ${order.order_code} dimasukkan ke keranjang.`);
+      } else {
+        notify('error', 'Stok semua produk di pesanan ini sedang habis.');
+      }
+    },
+    [cart, notify, products],
+  );
+
+  const checkout = useCallback(
+    async (notes: string): Promise<Order> => {
+      if (!user) throw new Error('Silakan login terlebih dahulu.');
+      const order = await svc.checkoutOrder(user, cart, notes);
+      setCart([]);
+      await loadDataForUser(user);
+      notify('success', `Pesanan ${order.order_code} berhasil dibuat!`);
+      return order;
+    },
+    [cart, loadDataForUser, notify, user],
+  );
+
+  const changeOrderStatus = useCallback(
+    async (orderId: string, newStatus: OrderStatus) => {
+      if (!user) return;
+      await svc.updateOrderStatus(orderId, newStatus, user);
+      await loadDataForUser(user);
+      const labelMap: Record<OrderStatus, string> = {
+        PENDING: 'Menunggu Disiapkan',
+        SIAP_DIAMBIL: 'Siap Diambil',
+        SELESAI: 'Selesai',
+        DIBATALKAN: 'Dibatalkan (stok dikembalikan)',
+        KADALUARSA: 'Kadaluarsa',
+      };
+      notify('success', `Status pesanan diubah menjadi: ${labelMap[newStatus]}.`);
+    },
+    [loadDataForUser, notify, user],
+  );
+
+  const markOrdersWaSent = useCallback(
+    async (orderIds: string[]): Promise<number> => {
+      if (!user || orderIds.length === 0) return 0;
+      const markedCount = await svc.markOrdersWaSent(orderIds, user);
+      await loadDataForUser(user);
+      return markedCount;
+    },
+    [loadDataForUser, user],
+  );
+
+  const importPosRows = useCallback(
+    async (rows: PosRawRow[], fileName: string) => {
+      if (!user) throw new Error('Silakan login sebagai Admin.');
+      const result = await svc.upsertPosStock(rows, fileName, user);
+      await loadDataForUser(user);
+      notify(
+        'success',
+        `Sinkronisasi POS selesai: ${result.updated} diperbarui, ${result.inserted} produk baru.`,
+      );
+      return result;
+    },
+    [loadDataForUser, notify, user],
+  );
+
+  const saveCategoryItem = useCallback(
+    async (input: {
+      id?: string;
+      nama_kategori: string;
+      icon_name: string;
+      accent_color: string;
+      urutan: number;
+    }) => {
+      await svc.saveCategory(input);
+      if (user) await loadDataForUser(user);
+      notify('success', `Kategori "${input.nama_kategori}" disimpan.`);
+    },
+    [loadDataForUser, notify, user],
+  );
+
+  const removeCategoryItem = useCallback(
+    async (categoryId: string) => {
+      await svc.deleteCategory(categoryId);
+      if (user) await loadDataForUser(user);
+      notify('success', 'Kategori berhasil dihapus.');
+    },
+    [loadDataForUser, notify, user],
+  );
+
+  const moveCategoryOrder = useCallback(
+    async (categoryId: string, dir: 'up' | 'down') => {
+      await svc.reorderCategory(categoryId, dir);
+      if (user) await loadDataForUser(user);
+    },
+    [loadDataForUser, user],
+  );
+
+  const saveProductItem = useCallback(
+    async (
+      input: {
+        kode_barang: string;
+        category_id: string;
+        nama_barang: string;
+        deskripsi: string;
+        harga_satuan: number;
+        stok_tersedia: number;
+        image_url?: string;
+        is_active?: boolean;
+      },
+      imageFile?: File | null,
+      options?: { removeBackground?: boolean; precompressed?: CompressedImageResult },
+    ) => {
+      await svc.saveProduct(input, imageFile, options);
+      if (user) await loadDataForUser(user);
+      notify('success', `Produk "${input.nama_barang}" disimpan.`);
+    },
+    [loadDataForUser, notify, user],
+  );
+
+  const bulkAssignProducts = useCallback(
+    async (codes: string[], categoryId: string) => {
+      await svc.bulkAssignCategory(codes, categoryId);
+      if (user) await loadDataForUser(user);
+      notify('success', `${codes.length} produk dipindahkan ke kategori baru.`);
+    },
+    [loadDataForUser, notify, user],
+  );
+
+  const bulkUploadPhotos = useCallback(
+    async (items: Array<{ kodeBarang: string; file: File }>, options?: { removeBackground?: boolean }) => {
+      const result = await svc.bulkUploadProductPhotos(items, options);
+      if (user) await loadDataForUser(user);
+      if (result.failed.length > 0) {
+        notify(
+          'error',
+          `Upload foto selesai: ${result.success} berhasil, ${result.failed.length} gagal.`,
+        );
+      } else {
+        notify('success', `${result.success} foto produk berhasil dikompres & disimpan.`);
+      }
+      return result;
+    },
+    [loadDataForUser, notify, user],
+  );
+
+  const addMember = useCallback(
+    async (input: {
+      nik: string;
+      nama_lengkap: string;
+      no_wa: string;
+      role: UserRole;
+      password: string;
+    }) => {
+      await svc.createMember(input);
+      if (user) await loadDataForUser(user);
+      notify('success', `Anggota ${input.nama_lengkap} (NIK ${input.nik}) ditambahkan.`);
+    },
+    [loadDataForUser, notify, user],
+  );
+
+  const editMember = useCallback(
+    async (input: {
+      userId: string;
+      nik: string;
+      nama_lengkap: string;
+      no_wa: string;
+      role: UserRole;
+    }) => {
+      await svc.updateMember(input, user?.id);
+      if (user) {
+        const updatedUser =
+          user.id === input.userId
+            ? {
+                ...user,
+                nik: input.nik.trim(),
+                nama_lengkap: input.nama_lengkap.trim(),
+                no_wa: input.no_wa.trim(),
+                role: input.role,
+              }
+            : user;
+        if (user.id === input.userId) setUser(updatedUser);
+        await loadDataForUser(updatedUser);
+      }
+      notify('success', `Data anggota ${input.nama_lengkap.trim()} berhasil diperbarui.`);
+    },
+    [loadDataForUser, notify, user],
+  );
+
+  const resetPassword = useCallback(
+    async (userId: string, newPassword: string) => {
+      await svc.resetMemberPassword(userId, newPassword);
+      notify('success', 'Password/PIN anggota berhasil direset.');
+    },
+    [notify],
+  );
+
+  const setMemberActive = useCallback(
+    async (userId: string, isActive: boolean) => {
+      await svc.toggleMemberActive(userId, isActive, user?.id);
+      if (user) await loadDataForUser(user);
+      notify('success', isActive ? 'Akun anggota diaktifkan.' : 'Akun anggota dinonaktifkan.');
+    },
+    [loadDataForUser, notify, user],
+  );
+
+  const saveSettings = useCallback(
+    async (patch: Partial<StoreSettings>) => {
+      await svc.updateStoreSettings(patch);
+      if (user) await loadDataForUser(user);
+      notify('success', 'Pengaturan toko disimpan.');
+    },
+    [loadDataForUser, notify, user],
+  );
+
+  const updateOwnPin = useCallback(
+    async (newPassword: string) => {
+      if (!user) return;
+      await svc.changeOwnPassword(newPassword, user.id);
+      notify('success', 'Password / PIN Anda berhasil diperbarui.');
+    },
+    [notify, user],
+  );
+
+  const clearCatalogAndOrders = useCallback(async () => {
+    if (!user) return;
+    await svc.clearCatalogAndTransactions(user);
+    knownPendingIdsRef.current = null;
+    setCart([]);
+    await loadDataForUser(user);
+    notify('success', 'Semua transaksi dan data barang berhasil dikosongkan.');
+  }, [loadDataForUser, notify, user]);
+
+  const resetDemo = useCallback(
+    async (includeDemoData = false) => {
+      svc.resetDemoDatabase(includeDemoData);
+      knownPendingIdsRef.current = null;
+      setUser(null);
+      setCart([]);
+      setOrders([]);
+      notify(
+        'info',
+        includeDemoData
+          ? 'Contoh data barang & transaksi simulasi berhasil dimuat.'
+          : 'Data simulasi lokal dikosongkan (akun & kategori tetap tersimpan).',
+      );
+    },
+    [notify],
+  );
+
+  const productMap = useMemo(
+    () => new Map(products.map((p) => [p.kode_barang, p])),
+    [products],
+  );
+
+  const cartCount = useMemo(
+    () => cart.reduce((acc, item) => acc + item.qty, 0),
+    [cart],
+  );
+
+  const cartTotal = useMemo(
+    () =>
+      cart.reduce((acc, item) => {
+        const prod = productMap.get(item.kode_barang);
+        return acc + (prod ? prod.harga_satuan * item.qty : 0);
+      }, 0),
+    [cart, productMap],
+  );
+
+  const value: SpiritGoContextValue = {
+    user,
+    backendMode,
+    initializing,
+    loadingData,
+    categories,
+    products,
+    orders,
+    users,
+    settings,
+    stockImports,
+    cart,
+    cartCount,
+    cartTotal,
+    soundEnabled,
+    setSoundEnabled,
+    toasts,
+    notify,
+    dismissToast,
+    login,
+    logout,
+    refreshData,
+    addToCart,
+    updateCartQty,
+    removeFromCart,
+    clearCart,
+    repeatOrderToCart,
+    checkout,
+    changeOrderStatus,
+    markOrdersWaSent,
+    importPosRows,
+    saveCategoryItem,
+    removeCategoryItem,
+    moveCategoryOrder,
+    saveProductItem,
+    bulkUploadPhotos,
+    bulkAssignProducts,
+    addMember,
+    editMember,
+    resetPassword,
+    setMemberActive,
+    saveSettings,
+    updateOwnPin,
+    clearCatalogAndOrders,
+    resetDemo,
+  };
+
+  return <SpiritGoContext.Provider value={value}>{children}</SpiritGoContext.Provider>;
+}
+
+export function useSpiritGo(): SpiritGoContextValue {
+  const ctx = useContext(SpiritGoContext);
+  if (!ctx) throw new Error('useSpiritGo must be used inside SpiritGoProvider');
+  return ctx;
+}

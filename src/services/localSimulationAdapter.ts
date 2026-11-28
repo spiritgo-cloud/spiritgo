@@ -1,0 +1,740 @@
+import {
+  AppUser,
+  CartItem,
+  Category,
+  Order,
+  OrderItem,
+  OrderStatus,
+  PosRawRow,
+  Product,
+  StockImportLog,
+  StoreSettings,
+} from '../types/spiritgo';
+import { createProductIllustration } from '../utils/productArt';
+import {
+  createOfficialCategories,
+  getOfficialCategoryMeta,
+  upgradeLegacyCategoryOrder,
+} from '../utils/officialCategories';
+import {
+  computePickupExpiryIso,
+  formatMonthlyOrderCode,
+  getWitaDateParts,
+  validateCheckoutWindow,
+} from '../utils/formatters';
+
+export const SIM_STORAGE_KEY = 'spiritgo_sim_state_v3';
+const LEGACY_STORAGE_KEYS = ['spiritgo_sim_state_v1', 'spiritgo_sim_state_v2'];
+
+export interface SimUserRecord extends AppUser {
+  password: string;
+}
+
+export interface SimulationState {
+  users: SimUserRecord[];
+  categories: Category[];
+  products: Product[];
+  orders: Order[];
+  settings: StoreSettings;
+  stockImports: StockImportLog[];
+  currentUserId: string | null;
+  orderPeriodYm: string;
+  orderSeq: number;
+}
+
+function addMinutesIso(base: Date, mins: number): string {
+  return new Date(base.getTime() + mins * 60_000).toISOString();
+}
+
+/** Creates rich seeded demo state (sample products & sample orders) for testing/preview. */
+export function createDemoSimulationState(nowMs: number = Date.now()): SimulationState {
+  const now = new Date(nowMs);
+  const { periodYm } = getWitaDateParts(nowMs);
+  const prevMonthMs = new Date(nowMs - 32 * 24 * 60 * 60_000).getTime();
+  const categories: Category[] = createOfficialCategories();
+
+  const catColor = Object.fromEntries(categories.map((c) => [c.id, c.accent_color]));
+  const mkProd = (
+    kode_barang: string,
+    category_id: string,
+    nama_barang: string,
+    deskripsi: string,
+    harga_satuan: number,
+    stok_tersedia: number,
+  ): Product => ({
+    kode_barang,
+    category_id,
+    nama_barang,
+    deskripsi,
+    harga_satuan,
+    stok_tersedia,
+    image_url: createProductIllustration(kode_barang, nama_barang, catColor[category_id]),
+    is_active: true,
+    updated_at: now.toISOString(),
+  });
+
+  const products: Product[] = [
+    mkProd('SMB-001', 'cat-sembako', 'Minyak Goreng Bimoli 2L', 'Minyak goreng sawit kemasan pouch 2 liter untuk kebutuhan rumah tangga.', 35000, 18),
+    mkProd('SMB-002', 'cat-sembako', 'Beras Ramos Premium 5kg', 'Beras pulen berkualitas pilihan koperasi dalam karung 5kg.', 74000, 12),
+    mkProd('SMB-003', 'cat-sembako', 'Gula Pasir Gulaku 1kg', 'Gula tebu murni kemasan hijau 1kg.', 17500, 24),
+    mkProd('SMB-004', 'cat-sembako', 'Indomie Goreng (Paket 5 pcs)', 'Paket hemat 5 bungkus mie instan favorit karyawan.', 15500, 4),
+    mkProd('SMB-005', 'cat-sembako', 'Telur Ayam Negeri 1kg', 'Telur ayam segar pilihan koperasi isi ±16 butir.', 29000, 9),
+    mkProd('SBK-001', 'cat-kebersihan', 'Sabun Lifebuoy Cair 450ml', 'Refill sabun mandi cair Total 10 perlindungan kuman.', 22000, 15),
+    mkProd('SBK-002', 'cat-kebersihan', 'Detergen Rinso Anti Noda 770g', 'Detergen bubuk wangi segar untuk pakaian kerja.', 24500, 10),
+    mkProd('SBK-003', 'cat-kebersihan', 'Pasta Gigi Pepsodent 190g', 'Pasta gigi pencegah berlubang ukuran keluarga.', 14000, 20),
+    mkProd('RKK-001', 'cat-rokok', 'Rokok Gudang Garam Surya 12', 'Kemasan isi 12 batang.', 26000, 22),
+    mkProd('RKK-002', 'cat-rokok', 'Sampoerna A Mild 16', 'Kemasan isi 16 batang.', 33000, 16),
+    mkProd('MNM-001', 'cat-minuman', 'Kopi Kapal Api Special 165g', 'Kopi bubuk hitam murni kemasan 165 gram.', 16000, 25),
+    mkProd('MNM-002', 'cat-minuman', 'Teh Pucuk Harum 350ml', 'Minuman teh melati dingin botol 350ml.', 4000, 48),
+    mkProd('MNM-003', 'cat-minuman', 'Biskuit Roma Kelapa 300g', 'Biskuit kelapa renyah teman minum kopi/teh.', 11500, 0),
+    mkProd('ATK-001', 'cat-atk', 'Pulpen Standard AE7 Hitam', 'Pulpen tinta hitam lancar untuk catatan kantor.', 3500, 40),
+  ];
+
+  const users: SimUserRecord[] = [
+    {
+      id: 'user-budi',
+      nik: '10293',
+      nama_lengkap: 'Budi Santoso',
+      no_wa: '6281298765432',
+      role: 'anggota',
+      is_active: true,
+      password: '123456',
+      created_at: addMinutesIso(now, -1440),
+    },
+    {
+      id: 'user-rina',
+      nik: '10294',
+      nama_lengkap: 'Rina Wijaya',
+      no_wa: '6281377788899',
+      role: 'anggota',
+      is_active: true,
+      password: '123456',
+      created_at: addMinutesIso(now, -1200),
+    },
+    {
+      id: 'user-kasir',
+      nik: '90001',
+      nama_lengkap: 'Siti Rahma (Kasir)',
+      no_wa: '6287771998277',
+      role: 'admin',
+      is_active: true,
+      password: 'admin123',
+      created_at: addMinutesIso(now, -2880),
+    },
+  ];
+
+  const orders: Order[] = [
+    {
+      id: 'ord-init-2',
+      order_code: formatMonthlyOrderCode(2, nowMs),
+      user_id: 'user-budi',
+      member_name: 'Budi Santoso',
+      member_nik: '10293',
+      member_wa: '6281298765432',
+      total_harga: 118000,
+      status: 'PENDING',
+      notes: 'Tolong bungkus terpisah antara sabun dan sembako ya bu.',
+      expires_at: addMinutesIso(now, 95),
+      wa_sent_at: null,
+      created_at: addMinutesIso(now, -12),
+      items: [
+        {
+          id: 'oi-1',
+          order_id: 'ord-init-2',
+          kode_barang: 'SMB-001',
+          nama_barang_snapshot: 'Minyak Goreng Bimoli 2L',
+          kategori_snapshot: 'Sembako',
+          qty: 2,
+          harga_saat_pesan: 35000,
+        },
+        {
+          id: 'oi-2',
+          order_id: 'ord-init-2',
+          kode_barang: 'SBK-001',
+          nama_barang_snapshot: 'Sabun Lifebuoy Cair 450ml',
+          kategori_snapshot: 'Sabun & Kebersihan',
+          qty: 1,
+          harga_saat_pesan: 22000,
+        },
+        {
+          id: 'oi-3',
+          order_id: 'ord-init-2',
+          kode_barang: 'RKK-001',
+          nama_barang_snapshot: 'Rokok Gudang Garam Surya 12',
+          kategori_snapshot: 'Rokok',
+          qty: 1,
+          harga_saat_pesan: 26000,
+        },
+      ],
+    },
+    {
+      id: 'ord-init-1',
+      order_code: formatMonthlyOrderCode(1, nowMs),
+      user_id: 'user-rina',
+      member_name: 'Rina Wijaya',
+      member_nik: '10294',
+      member_wa: '6281377788899',
+      total_harga: 91500,
+      status: 'SIAP_DIAMBIL',
+      notes: '',
+      expires_at: addMinutesIso(now, 65),
+      ready_at: addMinutesIso(now, -5),
+      wa_sent_at: addMinutesIso(now, -28),
+      created_at: addMinutesIso(now, -30),
+      items: [
+        {
+          id: 'oi-4',
+          order_id: 'ord-init-1',
+          kode_barang: 'SMB-002',
+          nama_barang_snapshot: 'Beras Ramos Premium 5kg',
+          kategori_snapshot: 'Sembako',
+          qty: 1,
+          harga_saat_pesan: 74000,
+        },
+        {
+          id: 'oi-5',
+          order_id: 'ord-init-1',
+          kode_barang: 'SMB-003',
+          nama_barang_snapshot: 'Gula Pasir Gulaku 1kg',
+          kategori_snapshot: 'Sembako',
+          qty: 1,
+          harga_saat_pesan: 17500,
+        },
+      ],
+    },
+    {
+      id: 'ord-init-prev',
+      order_code: formatMonthlyOrderCode(39, prevMonthMs),
+      user_id: 'user-budi',
+      member_name: 'Budi Santoso',
+      member_nik: '10293',
+      member_wa: '6281298765432',
+      total_harga: 35500,
+      status: 'SELESAI',
+      notes: '',
+      expires_at: addMinutesIso(now, -1200),
+      ready_at: addMinutesIso(now, -1290),
+      wa_sent_at: new Date(prevMonthMs).toISOString(),
+      completed_at: addMinutesIso(now, -1260),
+      created_at: new Date(prevMonthMs).toISOString(),
+      items: [
+        {
+          id: 'oi-6',
+          order_id: 'ord-init-prev',
+          kode_barang: 'MNM-001',
+          nama_barang_snapshot: 'Kopi Kapal Api Special 165g',
+          kategori_snapshot: 'Minuman & Snack',
+          qty: 1,
+          harga_saat_pesan: 16000,
+        },
+        {
+          id: 'oi-7',
+          order_id: 'ord-init-prev',
+          kode_barang: 'MNM-002',
+          nama_barang_snapshot: 'Teh Pucuk Harum 350ml',
+          kategori_snapshot: 'Minuman & Snack',
+          qty: 4,
+          harga_saat_pesan: 4000,
+        },
+        {
+          id: 'oi-8',
+          order_id: 'ord-init-prev',
+          kode_barang: 'ATK-001',
+          nama_barang_snapshot: 'Pulpen Standard AE7 Hitam',
+          kategori_snapshot: 'ATK & Lainnya',
+          qty: 1,
+          harga_saat_pesan: 3500,
+        },
+      ],
+    },
+  ];
+
+  const settings: StoreSettings = {
+    id: 1,
+    store_name: 'Koperasi Karyawan Spirit',
+    admin_wa_number: '6287771998277',
+    pickup_expiry_minutes: 120,
+    opening_time: '08:00',
+    closing_time: '17:00',
+    is_preorder_open: true,
+    updated_at: now.toISOString(),
+  };
+
+  const stockImports: StockImportLog[] = [
+    {
+      id: 'imp-1',
+      imported_by: 'user-kasir',
+      file_name: 'export_pos_harian_kemarin.xlsx',
+      total_rows: 14,
+      updated_count: 14,
+      inserted_count: 0,
+      created_at: addMinutesIso(now, -900),
+    },
+  ];
+
+  return {
+    users,
+    categories,
+    products,
+    orders,
+    settings,
+    stockImports,
+    currentUserId: null,
+    orderPeriodYm: periodYm,
+    orderSeq: 3,
+  };
+}
+
+/**
+ * Creates a clean initial state ready for live cooperative operations:
+ * preserves accounts, categories, and store settings with 0 products and 0 transactions.
+ */
+export function createInitialSimulationState(nowMs: number = Date.now()): SimulationState {
+  const demo = createDemoSimulationState(nowMs);
+  return {
+    ...demo,
+    products: [],
+    orders: [],
+    stockImports: [],
+    orderPeriodYm: getWitaDateParts(nowMs).periodYm,
+    orderSeq: 1,
+  };
+}
+
+function hasStorage(): boolean {
+  try {
+    return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+  } catch {
+    return false;
+  }
+}
+
+function clearStoredCartsAndLegacyKeys(): void {
+  if (!hasStorage()) return;
+  for (const oldKey of LEGACY_STORAGE_KEYS) {
+    window.localStorage.removeItem(oldKey);
+  }
+  const cartKeys: string[] = [];
+  for (let i = 0; i < window.localStorage.length; i++) {
+    const key = window.localStorage.key(i);
+    if (key?.startsWith('spiritgo_cart_')) {
+      cartKeys.push(key);
+    }
+  }
+  for (const key of cartKeys) {
+    window.localStorage.removeItem(key);
+  }
+}
+
+export function loadSimState(): SimulationState {
+  if (!hasStorage()) return createInitialSimulationState();
+  const raw = window.localStorage.getItem(SIM_STORAGE_KEY);
+  if (!raw) {
+    clearStoredCartsAndLegacyKeys();
+    const initial = createInitialSimulationState();
+    saveSimState(initial);
+    return initial;
+  }
+  try {
+    const parsed = JSON.parse(raw) as SimulationState;
+    let mutated = false;
+    if (parsed.settings?.admin_wa_number === '6281234567890') {
+      parsed.settings.admin_wa_number = '6287771998277';
+      parsed.users = parsed.users.map((u) =>
+        u.id === 'user-kasir' && u.no_wa === '6281234567890' ? { ...u, no_wa: '6287771998277' } : u,
+      );
+      mutated = true;
+    }
+    const catColors = new Map((parsed.categories ?? []).map((c) => [c.id, c.accent_color]));
+    if (Array.isArray(parsed.products)) {
+      parsed.products = parsed.products.map((p) => {
+        if (!p.image_url || p.image_url.startsWith('data:image/svg+xml')) {
+          const upgraded = createProductIllustration(
+            p.kode_barang,
+            p.nama_barang,
+            catColors.get(p.category_id) ?? '#ff5406',
+          );
+          if (upgraded !== p.image_url) {
+            mutated = true;
+            return { ...p, image_url: upgraded };
+          }
+        }
+        return p;
+      });
+    }
+    if (parsed.settings && !parsed.settings.opening_time) {
+      parsed.settings.opening_time = '08:00';
+      mutated = true;
+    }
+    if (!parsed.orderPeriodYm) {
+      const currentPeriod = getWitaDateParts().periodYm;
+      parsed.orderPeriodYm = currentPeriod;
+      parsed.orderSeq = Math.max(1, (parsed.orders?.length ?? 0) + 1);
+      if (Array.isArray(parsed.orders)) {
+        parsed.orders = parsed.orders.map((o, idx) => {
+          if (/^SPG-\d{3}$/.test(o.order_code)) {
+            const seq = Math.max(1, parsed.orders.length - idx);
+            const ts = Date.parse(o.created_at) || Date.now();
+            return { ...o, order_code: formatMonthlyOrderCode(seq, ts) };
+          }
+          return o;
+        });
+      }
+      mutated = true;
+    }
+    if (
+      Array.isArray(parsed.products) &&
+      parsed.products.length === 0 &&
+      Array.isArray(parsed.orders) &&
+      parsed.orders.length === 0 &&
+      Array.isArray(parsed.categories) &&
+      parsed.categories.length < 17
+    ) {
+      parsed.categories = createOfficialCategories();
+      mutated = true;
+    } else if (Array.isArray(parsed.categories)) {
+      const upgradedCats = upgradeLegacyCategoryOrder(parsed.categories);
+      if (upgradedCats.changed) {
+        parsed.categories = upgradedCats.categories;
+        mutated = true;
+      }
+    }
+    if (mutated) saveSimState(parsed);
+    return parsed;
+  } catch {
+    const initial = createInitialSimulationState();
+    saveSimState(initial);
+    return initial;
+  }
+}
+
+export function saveSimState(state: SimulationState): void {
+  if (!hasStorage()) return;
+  window.localStorage.setItem(SIM_STORAGE_KEY, JSON.stringify(state));
+}
+
+export function resetSimState(includeDemoData = false): SimulationState {
+  clearStoredCartsAndLegacyKeys();
+  const initial = includeDemoData ? createDemoSimulationState() : createInitialSimulationState();
+  saveSimState(initial);
+  return initial;
+}
+
+/** Clears all transactions, stock imports, carts, and catalog products while keeping users/categories/settings. */
+export function simClearCatalogAndTransactions(
+  state: SimulationState,
+  nowMs = Date.now(),
+): SimulationState {
+  clearStoredCartsAndLegacyKeys();
+  const next: SimulationState = {
+    ...state,
+    products: [],
+    orders: [],
+    stockImports: [],
+    orderPeriodYm: getWitaDateParts(nowMs).periodYm,
+    orderSeq: 1,
+  };
+  saveSimState(next);
+  return next;
+}
+
+export function stripPassword(u: SimUserRecord): AppUser {
+  const { password: _pwd, ...rest } = u;
+  return rest;
+}
+
+export function simExpireOverdueOrders(state: SimulationState, nowMs = Date.now()): {
+  state: SimulationState;
+  expiredCount: number;
+} {
+  let expiredCount = 0;
+  const products = state.products.map((p) => ({ ...p }));
+  const prodMap = new Map(products.map((p) => [p.kode_barang, p]));
+
+  const orders = state.orders.map((order) => {
+    if ((order.status === 'PENDING' || order.status === 'SIAP_DIAMBIL') && new Date(order.expires_at).getTime() <= nowMs) {
+      expiredCount += 1;
+      for (const item of order.items) {
+        const prod = prodMap.get(item.kode_barang);
+        if (prod) {
+          prod.stok_tersedia += item.qty;
+          prod.updated_at = new Date(nowMs).toISOString();
+        }
+      }
+      return { ...order, status: 'KADALUARSA' as OrderStatus };
+    }
+    return order;
+  });
+
+  if (expiredCount === 0) return { state, expiredCount: 0 };
+  const next = { ...state, products, orders };
+  saveSimState(next);
+  return { state: next, expiredCount };
+}
+
+export function simCheckoutOrder(
+  state: SimulationState,
+  user: AppUser,
+  cartItems: CartItem[],
+  notes: string,
+  nowMs = Date.now(),
+): { state: SimulationState; order: Order } {
+  if (!user.is_active) {
+    throw new Error('Akun Anda sudah dinonaktifkan oleh Admin.');
+  }
+  const windowCheck = validateCheckoutWindow(state.settings, nowMs);
+  if (!windowCheck.allowed) {
+    throw new Error(windowCheck.message || 'Pemesanan pre-order koperasi sedang ditutup.');
+  }
+  if (cartItems.length === 0) {
+    throw new Error('Keranjang belanja masih kosong.');
+  }
+
+  const products = state.products.map((p) => ({ ...p }));
+  const prodMap = new Map(products.map((p) => [p.kode_barang, p]));
+  const catMap = new Map(state.categories.map((c) => [c.id, c]));
+
+  let totalHarga = 0;
+  const currentPeriodYm = getWitaDateParts(nowMs).periodYm;
+  const nextSeq = state.orderPeriodYm === currentPeriodYm ? state.orderSeq : 1;
+  const orderId = `ord-${nowMs}-${nextSeq}`;
+  const orderCode = formatMonthlyOrderCode(nextSeq, nowMs);
+  const builtItems: OrderItem[] = [];
+
+  for (let i = 0; i < cartItems.length; i++) {
+    const req = cartItems[i];
+    if (!Number.isInteger(req.qty) || req.qty <= 0) {
+      throw new Error('Jumlah item harus berupa bilangan bulat lebih dari 0.');
+    }
+    const prod = prodMap.get(req.kode_barang);
+    if (!prod || !prod.is_active) {
+      throw new Error(`Produk ${req.kode_barang} tidak tersedia.`);
+    }
+    if (prod.stok_tersedia < req.qty) {
+      throw new Error(`Maaf, stok "${prod.nama_barang}" baru saja habis/tersisa ${prod.stok_tersedia} pcs.`);
+    }
+    prod.stok_tersedia -= req.qty;
+    prod.updated_at = new Date(nowMs).toISOString();
+    totalHarga += prod.harga_satuan * req.qty;
+
+    builtItems.push({
+      id: `oi-${nowMs}-${i}`,
+      order_id: orderId,
+      kode_barang: prod.kode_barang,
+      nama_barang_snapshot: prod.nama_barang,
+      kategori_snapshot: catMap.get(prod.category_id)?.nama_kategori ?? 'Lainnya',
+      qty: req.qty,
+      harga_saat_pesan: prod.harga_satuan,
+    });
+  }
+
+  const expiresAtIso = computePickupExpiryIso(
+    nowMs,
+    state.settings.pickup_expiry_minutes,
+    state.settings.closing_time,
+  );
+  const newOrder: Order = {
+    id: orderId,
+    order_code: orderCode,
+    user_id: user.id,
+    member_name: user.nama_lengkap,
+    member_nik: user.nik,
+    member_wa: user.no_wa,
+    total_harga: totalHarga,
+    status: 'PENDING',
+    notes: notes.trim(),
+    expires_at: expiresAtIso,
+    wa_sent_at: null,
+    created_at: new Date(nowMs).toISOString(),
+    items: builtItems,
+  };
+
+  const next: SimulationState = {
+    ...state,
+    products,
+    orders: [newOrder, ...state.orders],
+    orderPeriodYm: currentPeriodYm,
+    orderSeq: nextSeq + 1,
+  };
+  saveSimState(next);
+  return { state: next, order: newOrder };
+}
+
+export function simUpdateOrderStatus(
+  state: SimulationState,
+  orderId: string,
+  newStatus: OrderStatus,
+  actor: AppUser,
+  nowMs = Date.now(),
+): { state: SimulationState; order: Order } {
+  const existing = state.orders.find((o) => o.id === orderId);
+  if (!existing) throw new Error('Pesanan tidak ditemukan.');
+
+  if (actor.role !== 'admin') {
+    if (existing.user_id !== actor.id) throw new Error('Akses ditolak.');
+    if (newStatus !== 'DIBATALKAN' || existing.status !== 'PENDING') {
+      throw new Error('Anggota hanya bisa membatalkan pesanan yang masih Menunggu Disiapkan.');
+    }
+  }
+
+  if (['SELESAI', 'DIBATALKAN', 'KADALUARSA'].includes(existing.status)) {
+    throw new Error('Pesanan sudah berstatus final.');
+  }
+
+  const products = state.products.map((p) => ({ ...p }));
+  const prodMap = new Map(products.map((p) => [p.kode_barang, p]));
+
+  if (newStatus === 'DIBATALKAN' || newStatus === 'KADALUARSA') {
+    for (const item of existing.items) {
+      const prod = prodMap.get(item.kode_barang);
+      if (prod) {
+        prod.stok_tersedia += item.qty;
+        prod.updated_at = new Date(nowMs).toISOString();
+      }
+    }
+  }
+
+  const nowIso = new Date(nowMs).toISOString();
+  const updatedOrder: Order = {
+    ...existing,
+    status: newStatus,
+    ready_at: newStatus === 'SIAP_DIAMBIL' ? existing.ready_at ?? nowIso : existing.ready_at,
+    completed_at: newStatus === 'SELESAI' ? nowIso : existing.completed_at,
+    cancelled_by: newStatus === 'DIBATALKAN' ? actor.role : existing.cancelled_by,
+  };
+
+  const orders = state.orders.map((o) => (o.id === orderId ? updatedOrder : o));
+  const next = { ...state, products, orders };
+  saveSimState(next);
+  return { state: next, order: updatedOrder };
+}
+
+/**
+ * Idempotently marks PENDING orders as having already sent WhatsApp notification.
+ * Orders already stamped (`wa_sent_at`) or no longer PENDING remain untouched so they are never resent.
+ */
+export function simMarkOrdersWaSent(
+  state: SimulationState,
+  orderIds: string[],
+  actor: AppUser,
+  nowMs = Date.now(),
+): { state: SimulationState; markedCount: number } {
+  const targetIds = new Set(orderIds.filter(Boolean));
+  if (targetIds.size === 0) return { state, markedCount: 0 };
+
+  const sentIso = new Date(nowMs).toISOString();
+  let markedCount = 0;
+
+  const orders = state.orders.map((order) => {
+    if (!targetIds.has(order.id)) return order;
+    if (actor.role !== 'admin' && order.user_id !== actor.id) return order;
+    if (order.status !== 'PENDING' || order.wa_sent_at) return order;
+    markedCount += 1;
+    return { ...order, wa_sent_at: sentIso };
+  });
+
+  if (markedCount === 0) return { state, markedCount: 0 };
+  const next = { ...state, orders };
+  saveSimState(next);
+  return { state: next, markedCount };
+}
+
+export function simUpsertPosStock(
+  state: SimulationState,
+  rows: PosRawRow[],
+  fileName: string,
+  actor: AppUser,
+  nowMs = Date.now(),
+): { state: SimulationState; updated: number; inserted: number } {
+  const categories = state.categories.map((c) => ({ ...c }));
+  let defaultCat = categories.find((c) => c.nama_kategori.toLowerCase() === 'lainnya');
+  if (!defaultCat) {
+    defaultCat = {
+      id: `cat-lainnya-${nowMs}`,
+      nama_kategori: 'Lainnya',
+      icon_name: 'Layers',
+      accent_color: '#bd4be5',
+      urutan: 99,
+    };
+    categories.push(defaultCat);
+  }
+
+  const products = state.products.map((p) => ({ ...p }));
+  const prodIndex = new Map(products.map((p, idx) => [p.kode_barang.toUpperCase(), idx]));
+  let updated = 0;
+  let inserted = 0;
+  const nowIso = new Date(nowMs).toISOString();
+
+  for (const row of rows) {
+    const kode = row.kode_barang.trim();
+    const nama = row.nama_barang.trim();
+    const katName = row.kategori?.trim();
+    if (!kode || !nama) continue;
+
+    let cat: Category | undefined;
+    if (katName) {
+      cat = categories.find((c) => c.nama_kategori.toLowerCase() === katName.toLowerCase());
+      if (!cat) {
+        const official = getOfficialCategoryMeta(katName);
+        cat = {
+          id: official?.id ?? `cat-${Date.now()}-${categories.length}`,
+          nama_kategori: official?.nama_kategori ?? katName,
+          icon_name: official?.icon_name ?? 'Package',
+          accent_color: official?.accent_color ?? '#00a9dd',
+          urutan: official?.urutan ?? categories.length + 1,
+        };
+        categories.push(cat);
+      }
+    }
+
+    const existingIdx = prodIndex.get(kode.toUpperCase());
+    if (existingIdx !== undefined) {
+      const prev = products[existingIdx];
+      products[existingIdx] = {
+        ...prev,
+        nama_barang: nama,
+        category_id: cat ? cat.id : prev.category_id,
+        harga_satuan: row.harga_satuan,
+        stok_tersedia: row.stok_akhir,
+        is_active: true,
+        updated_at: nowIso,
+      };
+      updated += 1;
+    } else {
+      const resolvedCat = cat ?? defaultCat;
+      const newProd: Product = {
+        kode_barang: kode,
+        category_id: resolvedCat.id,
+        nama_barang: nama,
+        deskripsi: '',
+        harga_satuan: row.harga_satuan,
+        stok_tersedia: row.stok_akhir,
+        image_url: createProductIllustration(kode, nama, resolvedCat.accent_color),
+        is_active: true,
+        updated_at: nowIso,
+      };
+      products.push(newProd);
+      prodIndex.set(kode.toUpperCase(), products.length - 1);
+      inserted += 1;
+    }
+  }
+
+  const log: StockImportLog = {
+    id: `imp-${nowMs}`,
+    imported_by: actor.id,
+    file_name: fileName,
+    total_rows: updated + inserted,
+    updated_count: updated,
+    inserted_count: inserted,
+    created_at: nowIso,
+  };
+
+  const next: SimulationState = {
+    ...state,
+    categories,
+    products,
+    stockImports: [log, ...state.stockImports],
+  };
+  saveSimState(next);
+  return { state: next, updated, inserted };
+}

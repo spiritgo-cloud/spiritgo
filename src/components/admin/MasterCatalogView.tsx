@@ -1,0 +1,1020 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  CheckSquare,
+  Edit3,
+  FolderPlus,
+  ImagePlus,
+  Plus,
+  Search,
+  Square,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { useSpiritGo } from '../../context/SpiritGoContext';
+import { Category, Product } from '../../types/spiritgo';
+import { filterAndSortCatalogProducts, formatRupiah, getStockStatusMeta } from '../../utils/formatters';
+import {
+  compressProductImage,
+  CompressedImageResult,
+  matchBulkPhotoFiles,
+} from '../../utils/imageOptimizer';
+import { getProductImageUrl } from '../../utils/productArt';
+import { CategoryIcon, TwoToneHeading } from '../common/BrandMark';
+
+const ACCENT_OPTIONS = ['#ff5406', '#00b33f', '#00a9dd', '#945300', '#5856de', '#bd4be5'];
+const ICON_OPTIONS = [
+  'Wheat',
+  'Sparkles',
+  'Flame',
+  'Coffee',
+  'PenTool',
+  'Package',
+  'Layers',
+  'Utensils',
+  'Cookie',
+  'CupSoda',
+  'HeartPulse',
+  'Droplets',
+  'Smile',
+  'Baby',
+  'Gamepad2',
+  'Home',
+];
+
+function RemoveBgSwitch({
+  checked,
+  onToggle,
+  subtitle,
+}: {
+  checked: boolean;
+  onToggle: () => void;
+  subtitle: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onToggle}
+      className={`flex w-full items-center justify-between gap-3 rounded-[16px] border px-3.5 py-2.5 text-left text-xs transition-colors ${
+        checked ? 'border-ember-orange bg-[#fff1eb]' : 'border-hairline bg-fog'
+      }`}
+    >
+      <div className="min-w-0">
+        <div className="font-bold text-graphite">Hapus Background Otomatis (AI)</div>
+        <div className="text-[11px] text-[#595959]">{subtitle}</div>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <span
+          className={`text-[11px] font-extrabold tabular-nums ${
+            checked ? 'text-ember-orange' : 'text-[#737373]'
+          }`}
+        >
+          {checked ? 'ON' : 'OFF'}
+        </span>
+        <span
+          aria-hidden="true"
+          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+            checked ? 'bg-ember-orange' : 'bg-[#cccccc]'
+          }`}
+        >
+          <span
+            className={`inline-block h-4 w-4 transform rounded-full bg-paper-white transition-transform ${
+              checked ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </span>
+      </div>
+    </button>
+  );
+}
+
+export function MasterCatalogView() {
+  const {
+    categories,
+    products,
+    saveProductItem,
+    bulkUploadPhotos,
+    bulkAssignProducts,
+    saveCategoryItem,
+    removeCategoryItem,
+    moveCategoryOrder,
+    notify,
+  } = useSpiritGo();
+
+  const [subTab, setSubTab] = useState<'products' | 'categories'>('products');
+  const [search, setSearch] = useState('');
+  const [catFilter, setCatFilter] = useState('ALL');
+  const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
+  const [bulkCatId, setBulkCatId] = useState('');
+
+  // Product modal state
+  const [editingProd, setEditingProd] = useState<Partial<Product> | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [removeBgSingle, setRemoveBgSingle] = useState(false);
+  const [originalPreviewUrl, setOriginalPreviewUrl] = useState<string | null>(null);
+  const [processedPreview, setProcessedPreview] = useState<{
+    url: string;
+    result: CompressedImageResult;
+  } | null>(null);
+  const [previewProcessing, setPreviewProcessing] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [savingProd, setSavingProd] = useState(false);
+
+  useEffect(() => {
+    if (!imageFile) {
+      setOriginalPreviewUrl(null);
+      setProcessedPreview(null);
+      setPreviewError(null);
+      setPreviewProcessing(false);
+      return;
+    }
+
+    let cancelled = false;
+    const origUrl = URL.createObjectURL(imageFile);
+    setOriginalPreviewUrl(origUrl);
+    setProcessedPreview(null);
+    setPreviewError(null);
+    setPreviewProcessing(true);
+
+    let nextProcessedUrl: string | null = null;
+    void compressProductImage(imageFile, { removeBackground: removeBgSingle })
+      .then((res) => {
+        if (cancelled) return;
+        nextProcessedUrl = URL.createObjectURL(res.blob);
+        setProcessedPreview({ url: nextProcessedUrl, result: res });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setPreviewError((err as Error).message || 'Gagal memproses pratinjau gambar.');
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewProcessing(false);
+      });
+
+    return () => {
+      cancelled = true;
+      URL.revokeObjectURL(origUrl);
+      if (nextProcessedUrl) URL.revokeObjectURL(nextProcessedUrl);
+    };
+  }, [imageFile, removeBgSingle]);
+
+  // Category modal state
+  const [editingCat, setEditingCat] = useState<Partial<Category> | null>(null);
+  const [savingCat, setSavingCat] = useState(false);
+
+  // Bulk Photo Upload modal state
+  const [showBulkPhotoModal, setShowBulkPhotoModal] = useState(false);
+  const [bulkPhotoFiles, setBulkPhotoFiles] = useState<File[]>([]);
+  const [removeBgBulk, setRemoveBgBulk] = useState(false);
+  const [uploadingBulkPhotos, setUploadingBulkPhotos] = useState(false);
+
+  const bulkPhotoPreview = useMemo(
+    () => matchBulkPhotoFiles(bulkPhotoFiles, products),
+    [bulkPhotoFiles, products],
+  );
+
+  const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+
+  const filteredProducts = useMemo(
+    () =>
+      filterAndSortCatalogProducts(products, {
+        selectedCategoryId: catFilter,
+        searchQuery: search,
+        categoryMap: catMap,
+        includeInactive: true,
+      }),
+    [catFilter, catMap, products, search],
+  );
+
+  const outOfStockCount = useMemo(
+    () => products.filter((p) => p.stok_tersedia <= 0).length,
+    [products],
+  );
+
+  const productCountByCat = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of products) {
+      counts.set(p.category_id, (counts.get(p.category_id) ?? 0) + 1);
+    }
+    return counts;
+  }, [products]);
+
+  const allFilteredSelected =
+    filteredProducts.length > 0 &&
+    filteredProducts.every((p) => selectedCodes.includes(p.kode_barang));
+
+  function toggleSelectAllFiltered() {
+    const filteredCodes = filteredProducts.map((p) => p.kode_barang);
+    if (allFilteredSelected) {
+      const set = new Set(filteredCodes);
+      setSelectedCodes((prev) => prev.filter((c) => !set.has(c)));
+    } else {
+      setSelectedCodes((prev) => Array.from(new Set([...prev, ...filteredCodes])));
+    }
+  }
+
+  function toggleSelect(code: string) {
+    setSelectedCodes((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
+    );
+  }
+
+  async function handleBulkAssign() {
+    if (!bulkCatId || selectedCodes.length === 0) return;
+    try {
+      await bulkAssignProducts(selectedCodes, bulkCatId);
+      setSelectedCodes([]);
+      setBulkCatId('');
+    } catch (err) {
+      notify('error', (err as Error).message);
+    }
+  }
+
+  async function handleQuickStock(prod: Product, nextStock: number) {
+    if (nextStock < 0) return;
+    try {
+      await saveProductItem({
+        kode_barang: prod.kode_barang,
+        category_id: prod.category_id,
+        nama_barang: prod.nama_barang,
+        deskripsi: prod.deskripsi,
+        harga_satuan: prod.harga_satuan,
+        stok_tersedia: nextStock,
+        image_url: prod.image_url,
+        is_active: prod.is_active,
+      });
+    } catch (err) {
+      notify('error', (err as Error).message);
+    }
+  }
+
+  async function handleSaveProduct(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingProd?.kode_barang || !editingProd.nama_barang || !editingProd.category_id) {
+      notify('error', 'Kode barang, nama barang, dan kategori wajib diisi.');
+      return;
+    }
+    setSavingProd(true);
+    try {
+      await saveProductItem(
+        {
+          kode_barang: editingProd.kode_barang,
+          category_id: editingProd.category_id,
+          nama_barang: editingProd.nama_barang,
+          deskripsi: editingProd.deskripsi ?? '',
+          harga_satuan: Number(editingProd.harga_satuan ?? 0),
+          stok_tersedia: Number(editingProd.stok_tersedia ?? 0),
+          image_url: editingProd.image_url,
+          is_active: editingProd.is_active ?? true,
+        },
+        imageFile,
+        {
+          removeBackground: removeBgSingle,
+          precompressed: processedPreview?.result,
+        },
+      );
+      setEditingProd(null);
+      setImageFile(null);
+      setRemoveBgSingle(false);
+    } catch (err) {
+      notify('error', (err as Error).message);
+    } finally {
+      setSavingProd(false);
+    }
+  }
+
+  async function handleSaveCategory(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingCat?.nama_kategori) return;
+    setSavingCat(true);
+    try {
+      await saveCategoryItem({
+        id: editingCat.id,
+        nama_kategori: editingCat.nama_kategori,
+        icon_name: editingCat.icon_name || 'Package',
+        accent_color: editingCat.accent_color || '#ff5406',
+        urutan: Number(editingCat.urutan ?? categories.length + 1),
+      });
+      setEditingCat(null);
+    } catch (err) {
+      notify('error', (err as Error).message);
+    } finally {
+      setSavingCat(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <TwoToneHeading
+          accent="Master"
+          rest="Katalog & Kategori"
+          accentTone="orange"
+          as="h1"
+          className="text-[28px]"
+        />
+
+        <div className="inline-flex rounded-spirit bg-fog p-1">
+          <button
+            type="button"
+            onClick={() => setSubTab('products')}
+            className={`min-h-[42px] rounded-spirit px-5 py-2 text-xs font-bold ${
+              subTab === 'products' ? 'bg-graphite text-paper-white' : 'text-[#595959]'
+            }`}
+          >
+            Produk ({products.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('categories')}
+            className={`min-h-[42px] rounded-spirit px-5 py-2 text-xs font-bold ${
+              subTab === 'categories' ? 'bg-graphite text-paper-white' : 'text-[#595959]'
+            }`}
+          >
+            Kategori ({categories.length})
+          </button>
+        </div>
+      </div>
+
+      {subTab === 'products' ? (
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-1 flex-col gap-2 sm:flex-row">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373]" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari nama atau kode POS..."
+                  className="min-h-[44px] w-full rounded-spirit bg-fog pl-10 pr-4 text-sm text-graphite focus:border-ember-orange"
+                />
+              </div>
+              <select
+                value={catFilter}
+                onChange={(e) => setCatFilter(e.target.value)}
+                className="min-h-[44px] rounded-spirit bg-fog px-4 text-sm font-semibold text-graphite"
+              >
+                <option value="ALL">Semua Kategori ({products.length})</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nama_kategori} ({productCountByCat.get(c.id) ?? 0})
+                  </option>
+                ))}
+                <option value="OUT_OF_STOCK">Habis ({outOfStockCount})</option>
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setBulkPhotoFiles([]);
+                  setShowBulkPhotoModal(true);
+                }}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit border border-hairline bg-fog px-4 py-2 text-xs font-bold text-graphite hover:bg-[#ececec]"
+              >
+                <ImagePlus className="h-4 w-4 text-ember-orange" />
+                <span>Upload Banyak Foto</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setEditingProd({
+                    kode_barang: '',
+                    nama_barang: '',
+                    category_id: categories[0]?.id ?? '',
+                    harga_satuan: 0,
+                    stok_tersedia: 0,
+                    deskripsi: '',
+                    is_active: true,
+                  })
+                }
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-ember-orange px-5 py-2 text-xs font-bold text-paper-white hover:bg-signal-red-orange"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Tambah Produk</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Bulk Assign Bar */}
+          {selectedCodes.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-spirit bg-[#fff1eb] px-5 py-3">
+              <span className="text-xs font-bold text-ember-orange tabular-nums">
+                {selectedCodes.length} produk dipilih
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={bulkCatId}
+                  onChange={(e) => setBulkCatId(e.target.value)}
+                  className="min-h-[40px] rounded-spirit bg-paper-white px-4 text-xs font-semibold text-graphite"
+                >
+                  <option value="">Pilih kategori tujuan...</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nama_kategori}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={!bulkCatId}
+                  onClick={() => void handleBulkAssign()}
+                  className="min-h-[40px] rounded-spirit bg-graphite px-4 text-xs font-bold text-paper-white disabled:opacity-40"
+                >
+                  Terapkan Kategori Massal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCodes([])}
+                  className="min-h-[40px] rounded-spirit bg-paper-white px-3 text-xs font-semibold text-graphite"
+                >
+                  Batal
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="overflow-x-auto rounded-spirit border border-hairline bg-paper-white p-4">
+            <table className="w-full min-w-[740px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-hairline text-xs font-bold text-[#737373]">
+                  <th className="w-10 py-3 pr-2">
+                    <button
+                      type="button"
+                      onClick={toggleSelectAllFiltered}
+                      aria-label={allFilteredSelected ? 'Batal pilih semua' : 'Pilih semua produk tampil'}
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-graphite hover:bg-fog"
+                    >
+                      {allFilteredSelected ? (
+                        <CheckSquare className="h-4 w-4 text-ember-orange" />
+                      ) : (
+                        <Square className="h-4 w-4 text-[#737373]" />
+                      )}
+                    </button>
+                  </th>
+                  <th className="py-3 pr-3">Produk</th>
+                  <th className="py-3 pr-3">Kategori</th>
+                  <th className="py-3 pr-3">Harga</th>
+                  <th className="py-3 pr-3">Penyesuaian Stok</th>
+                  <th className="py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                {filteredProducts.map((prod) => {
+                  const cat = catMap.get(prod.category_id);
+                  const stockMeta = getStockStatusMeta(prod.stok_tersedia);
+                  const checked = selectedCodes.includes(prod.kode_barang);
+
+                  return (
+                    <tr key={prod.kode_barang} className="hover:bg-fog/50">
+                      <td className="py-3 pr-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleSelect(prod.kode_barang)}
+                          aria-label={`Pilih ${prod.nama_barang}`}
+                          className="flex h-9 w-9 items-center justify-center rounded-full text-graphite hover:bg-fog"
+                        >
+                          {checked ? (
+                            <CheckSquare className="h-4 w-4 text-ember-orange" />
+                          ) : (
+                            <Square className="h-4 w-4 text-[#737373]" />
+                          )}
+                        </button>
+                      </td>
+                      <td className="py-3 pr-3">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={getProductImageUrl(prod, cat?.accent_color)}
+                            alt={prod.nama_barang}
+                            className="h-11 w-11 rounded-[14px] bg-fog object-cover"
+                          />
+                          <div>
+                            <div className="font-bold text-graphite">{prod.nama_barang}</div>
+                            <div className="font-mono text-xs text-[#737373]">{prod.kode_barang}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 pr-3">
+                        <span
+                          className="rounded-spirit bg-fog px-3 py-1 text-xs font-bold"
+                          style={{ color: cat?.accent_color ?? '#2f2f2f' }}
+                        >
+                          {cat?.nama_kategori ?? 'Lainnya'}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-3 font-bold text-graphite tabular-nums">
+                        {formatRupiah(prod.harga_satuan)}
+                      </td>
+                      <td className="py-3 pr-3">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleQuickStock(prod, prod.stok_tersedia - 1)}
+                            className="h-8 w-8 rounded-full bg-fog text-sm font-bold text-graphite hover:bg-[#ececec]"
+                          >
+                            -
+                          </button>
+                          <span className={`min-w-[56px] text-center text-xs font-extrabold tabular-nums ${stockMeta.colorClass}`}>
+                            {prod.stok_tersedia} pcs
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void handleQuickStock(prod, prod.stok_tersedia + 1)}
+                            className="h-8 w-8 rounded-full bg-fog text-sm font-bold text-graphite hover:bg-[#ececec]"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </td>
+                      <td className="py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProd(prod);
+                            setImageFile(null);
+                          }}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-spirit bg-fog px-3.5 py-1.5 text-xs font-bold text-graphite hover:bg-[#ececec]"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                          <span>Edit</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() =>
+                setEditingCat({
+                  nama_kategori: '',
+                  icon_name: 'Package',
+                  accent_color: '#ff5406',
+                  urutan: categories.length + 1,
+                })
+              }
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-ember-orange px-5 py-2 text-xs font-bold text-paper-white"
+            >
+              <FolderPlus className="h-4 w-4" />
+              <span>Tambah Kategori</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {categories.map((cat, idx) => {
+              const count = products.filter((p) => p.category_id === cat.id).length;
+              return (
+                <div
+                  key={cat.id}
+                  className="flex items-center justify-between rounded-spirit border border-hairline bg-paper-white p-4"
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className="flex h-12 w-12 items-center justify-center rounded-full bg-fog"
+                      style={{ color: cat.accent_color }}
+                    >
+                      <CategoryIcon name={cat.icon_name} className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h3 className="font-bold text-graphite">{cat.nama_kategori}</h3>
+                      <p className="text-xs text-[#737373] tabular-nums">
+                        Urutan #{cat.urutan} · {count} produk
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => void moveCategoryOrder(cat.id, 'up')}
+                      aria-label="Naikkan urutan"
+                      className="flex h-9 w-9 items-center justify-center rounded-full bg-fog text-graphite disabled:opacity-30"
+                    >
+                      <ArrowUp className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === categories.length - 1}
+                      onClick={() => void moveCategoryOrder(cat.id, 'down')}
+                      aria-label="Turunkan urutan"
+                      className="flex h-9 w-9 items-center justify-center rounded-full bg-fog text-graphite disabled:opacity-30"
+                    >
+                      <ArrowDown className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingCat(cat)}
+                      aria-label="Edit kategori"
+                      className="flex h-9 w-9 items-center justify-center rounded-full bg-fog text-graphite"
+                    >
+                      <Edit3 className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void removeCategoryItem(cat.id).catch((e: Error) => notify('error', e.message))}
+                      aria-label="Hapus kategori"
+                      className="flex h-9 w-9 items-center justify-center rounded-full bg-fog text-alert-red"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Edit/Tambah Produk */}
+      {editingProd && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-spirit border border-hairline bg-paper-white p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-graphite">
+                {products.some((p) => p.kode_barang === editingProd.kode_barang)
+                  ? 'Edit Produk'
+                  : 'Tambah Produk Baru'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditingProd(null)}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-fog"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProduct} className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-graphite">Kode Barang POS</label>
+                  <input
+                    type="text"
+                    required
+                    value={editingProd.kode_barang ?? ''}
+                    onChange={(e) =>
+                      setEditingProd({ ...editingProd, kode_barang: e.target.value })
+                    }
+                    className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-graphite">Kategori</label>
+                  <select
+                    value={editingProd.category_id ?? ''}
+                    onChange={(e) =>
+                      setEditingProd({ ...editingProd, category_id: e.target.value })
+                    }
+                    className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
+                  >
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nama_kategori}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-graphite">Nama Barang</label>
+                <input
+                  type="text"
+                  required
+                  value={editingProd.nama_barang ?? ''}
+                  onChange={(e) => setEditingProd({ ...editingProd, nama_barang: e.target.value })}
+                  className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-graphite">Harga Satuan (Rp)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    required
+                    value={editingProd.harga_satuan ?? 0}
+                    onChange={(e) =>
+                      setEditingProd({ ...editingProd, harga_satuan: Number(e.target.value) })
+                    }
+                    className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-graphite">Stok Tersedia</label>
+                  <input
+                    type="number"
+                    min={0}
+                    required
+                    value={editingProd.stok_tersedia ?? 0}
+                    onChange={(e) =>
+                      setEditingProd({ ...editingProd, stok_tersedia: Number(e.target.value) })
+                    }
+                    className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-graphite">
+                  Foto Produk (Opsional · otomatis dikompres ≤ 80 KB)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
+                  className="block w-full text-xs text-[#595959] file:mr-3 file:rounded-spirit file:border-0 file:bg-fog file:px-4 file:py-2 file:text-xs file:font-bold file:text-graphite"
+                />
+                {imageFile && (
+                  <>
+                    <RemoveBgSwitch
+                      checked={removeBgSingle}
+                      onToggle={() => setRemoveBgSingle((v) => !v)}
+                      subtitle="Matikan (OFF) jika foto sudah berlatar bersih. Nyalakan (ON) untuk foto kamera HP."
+                    />
+
+                    {/* Preview Sebelum vs Sesudah */}
+                    <div className="grid grid-cols-2 gap-3 rounded-[18px] border border-hairline bg-fog p-3">
+                      <div className="space-y-1.5 text-center">
+                        <div className="flex items-center justify-between text-[11px] font-bold text-[#595959]">
+                          <span>Sebelum</span>
+                          <span className="tabular-nums">
+                            {Math.max(1, Math.round(imageFile.size / 1024))} KB
+                          </span>
+                        </div>
+                        <div className="aspect-square overflow-hidden rounded-[12px] border border-hairline bg-paper-white">
+                          {originalPreviewUrl && (
+                            <img
+                              src={originalPreviewUrl}
+                              alt="Preview foto sebelum diproses"
+                              className="h-full w-full object-contain"
+                            />
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5 text-center">
+                        <div className="flex items-center justify-between text-[11px] font-bold text-graphite">
+                          <span>Sesudah {removeBgSingle ? '(AI)' : ''}</span>
+                          <span className="text-verdant-green tabular-nums">
+                            {processedPreview
+                              ? `${Math.max(1, Math.round(processedPreview.result.blob.size / 1024))} KB`
+                              : previewProcessing
+                                ? '...'
+                                : '-'}
+                          </span>
+                        </div>
+                        <div className="flex aspect-square items-center justify-center overflow-hidden rounded-[12px] border border-hairline bg-paper-white">
+                          {previewProcessing ? (
+                            <span className="px-2 text-[11px] font-semibold text-[#595959]">
+                              {removeBgSingle ? 'Memproses AI...' : 'Mengompres...'}
+                            </span>
+                          ) : previewError ? (
+                            <span className="px-2 text-[11px] font-semibold text-alert-red">
+                              {previewError}
+                            </span>
+                          ) : processedPreview ? (
+                            <img
+                              src={processedPreview.url}
+                              alt="Preview foto sesudah diproses"
+                              className="h-full w-full object-contain"
+                            />
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingProd || previewProcessing}
+                className="min-h-[48px] w-full rounded-spirit bg-graphite px-5 py-3 text-sm font-bold text-paper-white hover:bg-charcoal disabled:opacity-50"
+              >
+                {savingProd
+                  ? removeBgSingle && imageFile
+                    ? 'Membersihkan Background & Menyimpan...'
+                    : 'Menyimpan...'
+                  : 'Simpan Produk'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Edit/Tambah Kategori */}
+      {editingCat && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-spirit border border-hairline bg-paper-white p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-graphite">
+                {editingCat.id ? 'Edit Kategori' : 'Tambah Kategori'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditingCat(null)}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-fog"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCategory} className="space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-graphite">Nama Kategori</label>
+                <input
+                  type="text"
+                  required
+                  value={editingCat.nama_kategori ?? ''}
+                  onChange={(e) => setEditingCat({ ...editingCat, nama_kategori: e.target.value })}
+                  className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-graphite">Ikon</label>
+                <div className="flex flex-wrap gap-2">
+                  {ICON_OPTIONS.map((ic) => (
+                    <button
+                      key={ic}
+                      type="button"
+                      onClick={() => setEditingCat({ ...editingCat, icon_name: ic })}
+                      className={`flex h-10 w-10 items-center justify-center rounded-full ${
+                        editingCat.icon_name === ic
+                          ? 'bg-graphite text-paper-white'
+                          : 'bg-fog text-graphite'
+                      }`}
+                    >
+                      <CategoryIcon name={ic} className="h-4 w-4" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-graphite">Warna Aksen</label>
+                <div className="flex flex-wrap gap-2">
+                  {ACCENT_OPTIONS.map((clr) => (
+                    <button
+                      key={clr}
+                      type="button"
+                      onClick={() => setEditingCat({ ...editingCat, accent_color: clr })}
+                      aria-label={`Warna ${clr}`}
+                      className={`h-9 w-9 rounded-full border-2 ${
+                        editingCat.accent_color === clr ? 'border-graphite scale-110' : 'border-transparent'
+                      }`}
+                      style={{ backgroundColor: clr }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingCat}
+                className="min-h-[48px] w-full rounded-spirit bg-graphite px-5 py-3 text-sm font-bold text-paper-white"
+              >
+                {savingCat ? 'Menyimpan...' : 'Simpan Kategori'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Upload Banyak Foto Sekaligus (hemat kuota Supabase Free Plan) */}
+      {showBulkPhotoModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Upload banyak foto produk"
+        >
+          <div className="w-full max-w-lg rounded-spirit border border-hairline bg-paper-white p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-graphite">Upload Banyak Foto Sekaligus</h2>
+              <button
+                type="button"
+                aria-label="Tutup upload banyak foto"
+                onClick={() => setShowBulkPhotoModal(false)}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-fog"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div className="rounded-[18px] bg-fog p-3.5 text-xs leading-relaxed text-[#595959]">
+                <p className="font-bold text-graphite">Cara pakai (ramah Supabase Gratis):</p>
+                <p className="mt-1">
+                  1. Beri nama file foto persis sesuai <strong>Kode Barang</strong> (contoh:{' '}
+                  <code className="font-mono">8992761136017.jpg</code> atau{' '}
+                  <code className="font-mono">SMB-001.png</code>).
+                </p>
+                <p>
+                  2. Pilih puluhan foto sekaligus. Aplikasi otomatis mengecilkan ke maks.{' '}
+                  <strong>600×600 px (≤ 80 KB)</strong> &amp; menimpa file lama tanpa menumpuk sampah.
+                </p>
+              </div>
+
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-spirit border-2 border-dashed border-border-strong bg-fog px-5 py-6 text-center hover:border-ember-orange">
+                <Upload className="h-6 w-6 text-ember-orange" />
+                <span className="mt-2 text-xs font-bold text-graphite">
+                  Pilih Banyak File Foto (JPG / PNG / WebP)
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => setBulkPhotoFiles(Array.from(e.target.files ?? []))}
+                />
+              </label>
+
+              {bulkPhotoFiles.length > 0 && (
+                <div className="space-y-2 rounded-[18px] border border-hairline p-3.5 text-xs">
+                  <div className="flex items-center justify-between font-bold tabular-nums">
+                    <span className="text-verdant-green">
+                      Cocok: {bulkPhotoPreview.matched.length} produk
+                    </span>
+                    <span className="text-alert-red">
+                      Tidak cocok: {bulkPhotoPreview.unmatched.length} file
+                    </span>
+                  </div>
+                  {bulkPhotoPreview.unmatched.length > 0 && (
+                    <p className="max-h-20 overflow-y-auto text-[11px] text-[#595959]">
+                      Kode tidak ditemukan:{' '}
+                      {bulkPhotoPreview.unmatched
+                        .slice(0, 10)
+                        .map((u) => u.extractedCode || u.file.name)
+                        .join(', ')}
+                      {bulkPhotoPreview.unmatched.length > 10 ? '...' : ''}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <RemoveBgSwitch
+                checked={removeBgBulk}
+                onToggle={() => setRemoveBgBulk((v) => !v)}
+                subtitle="OFF = cepat tanpa AI (foto sudah bersih). ON = hapus latar 1-per-1 (disarankan 10–20 foto)."
+              />
+
+              <button
+                type="button"
+                disabled={bulkPhotoPreview.matched.length === 0 || uploadingBulkPhotos}
+                onClick={async () => {
+                  setUploadingBulkPhotos(true);
+                  try {
+                    const res = await bulkUploadPhotos(
+                      bulkPhotoPreview.matched.map((m) => ({
+                        kodeBarang: m.product.kode_barang,
+                        file: m.file,
+                      })),
+                      { removeBackground: removeBgBulk },
+                    );
+                    if (res.failed.length === 0) {
+                      setShowBulkPhotoModal(false);
+                    }
+                  } finally {
+                    setUploadingBulkPhotos(false);
+                  }
+                }}
+                className="min-h-[48px] w-full rounded-spirit bg-ember-orange px-5 py-3 text-sm font-bold text-paper-white hover:bg-signal-red-orange disabled:opacity-45"
+              >
+                {uploadingBulkPhotos
+                  ? removeBgBulk
+                    ? 'Membersihkan Background & Mengunggah...'
+                    : 'Mengompres & Mengunggah...'
+                  : `Upload ${bulkPhotoPreview.matched.length} Foto Sekarang`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

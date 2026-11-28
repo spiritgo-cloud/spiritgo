@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#f5f5f5"/>
+  <ellipse cx="200" cy="340" rx="84" ry="13" fill="#e2e2e2"/>
+  <!-- Front & Side 3D Pack -->
+  <polygon points="122,94 252,82 252,320 122,332" fill="#5c2810"/>
+  <polygon points="252,82 284,96 284,310 252,320" fill="#3f1a09"/>
+  <polygon points="122,94 154,74 284,96 252,82" fill="#8c421c"/>
+  <!-- Flip-top seam + gold band -->
+  <path d="M122 152 L252 140" stroke="#e2a84b" stroke-width="4"/>
+  <polygon points="138,168 236,158 236,286 138,296" fill="#945300" fill-opacity="0.45" stroke="#e2a84b" stroke-width="2"/>
+  <polygon points="187,188 214,218 187,248 160,218" fill="#e2a84b"/>
+  <rect x="150" y="266" width="74" height="10" rx="5" fill="#f5e6c8"/>
+</svg>

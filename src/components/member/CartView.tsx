@@ -138,7 +138,9 @@ export function CartView({
                 <img
                   src={getProductImageUrl(product, cat?.accent_color)}
                   alt={product.nama_barang}
-                  className="h-20 w-20 shrink-0 rounded-[18px] bg-fog object-cover"
+                  className={`h-20 w-20 shrink-0 rounded-[18px] bg-fog object-cover transition-all ${
+                    product.stok_tersedia <= 0 ? 'grayscale opacity-75' : ''
+                  }`}
                 />
                 <div className="min-w-0 flex-1">
                   <span className="text-[11px] font-bold text-[#737373]">

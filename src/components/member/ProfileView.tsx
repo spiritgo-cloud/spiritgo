@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { KeyRound, LogOut, Phone, Shield, Smartphone, User } from 'lucide-react';
+import { KeyRound, LogOut, Phone, Shield, User } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { TwoToneHeading } from '../common/BrandMark';
 
-export function ProfileView({ onOpenAndroidMockup }: { onOpenAndroidMockup: () => void }) {
+export function ProfileView() {
   const { user, updateOwnPin, logout, notify } = useSpiritGo();
   const [newPin, setNewPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
@@ -75,16 +75,8 @@ export function ProfileView({ onOpenAndroidMockup }: { onOpenAndroidMockup: () =
           <div className="flex flex-col gap-2.5 sm:flex-row">
             <button
               type="button"
-              onClick={onOpenAndroidMockup}
-              className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-spirit bg-ember-orange px-5 py-3 text-sm font-semibold text-paper-white hover:bg-signal-red-orange"
-            >
-              <Smartphone className="h-4 w-4" />
-              <span>Model Simulasi Android</span>
-            </button>
-            <button
-              type="button"
               onClick={() => void logout()}
-              className="flex min-h-[48px] items-center justify-center gap-2 rounded-spirit border border-hairline bg-paper-white px-5 py-3 text-sm font-semibold text-alert-red hover:bg-[#ffecef]"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-spirit border border-hairline bg-paper-white px-5 py-3 text-sm font-semibold text-alert-red hover:bg-[#ffecef]"
             >
               <LogOut className="h-4 w-4" />
               <span>Keluar</span>

@@ -36,11 +36,6 @@ function SpiritGoRouter() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  function openAndroidMockup() {
-    window.location.hash = '#/android-mockup';
-    setRoute({ view: 'android-mockup', orderCode: null });
-  }
-
   function backToMain() {
     window.location.hash = '#/';
     setRoute({ view: 'auto', orderCode: null });
@@ -61,12 +56,11 @@ function SpiritGoRouter() {
       {route.view === 'android-mockup' ? (
         <AndroidMockupView onBackToWebapp={backToMain} />
       ) : !user ? (
-        <LoginPage onOpenAndroidMockup={openAndroidMockup} />
+        <LoginPage />
       ) : user.role === 'admin' && route.view !== 'member' ? (
         <AdminShell
           initialOrderCode={route.orderCode}
           onSwitchToMember={() => setRoute({ view: 'member', orderCode: null })}
-          onOpenAndroidMockup={openAndroidMockup}
         />
       ) : (
         <MemberShell
@@ -75,7 +69,6 @@ function SpiritGoRouter() {
               ? () => setRoute({ view: 'admin', orderCode: null })
               : undefined
           }
-          onOpenAndroidMockup={openAndroidMockup}
         />
       )}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />

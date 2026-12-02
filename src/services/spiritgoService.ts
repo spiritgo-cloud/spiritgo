@@ -435,7 +435,7 @@ export async function saveProduct(
   options?: { removeBackground?: boolean; precompressed?: CompressedImageResult },
 ): Promise<void> {
   const sb = getSupabaseClient();
-  let imageUrl = input.image_url || '';
+  let imageUrl = (input.image_url ?? '').trim();
   if (imageFile || options?.precompressed) {
     const compressed =
       options?.precompressed ??
@@ -457,6 +457,12 @@ export async function saveProduct(
       const { data: pub } = sb.storage.from('product-images').getPublicUrl(path);
       imageUrl = `${pub.publicUrl}?v=${Date.now()}`;
     }
+  } else if (sb && !imageUrl) {
+    // Jika admin menghapus foto ke default, bersihkan file lama di Storage agar kuota Free Plan tetap hemat.
+    const candidatePaths = (['webp', 'jpg', 'png'] as const).map((ext) =>
+      buildFixedProductImagePath(input.kode_barang, ext),
+    );
+    await sb.storage.from('product-images').remove(candidatePaths).catch(() => undefined);
   }
 
   if (!sb) {

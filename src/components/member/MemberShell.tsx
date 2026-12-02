@@ -4,7 +4,6 @@ import {
   Home,
   LayoutDashboard,
   ShoppingCart,
-  Smartphone,
   User,
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
@@ -19,12 +18,10 @@ export type MemberTab = 'home' | 'cart' | 'orders' | 'profile';
 
 export function MemberShell({
   onSwitchToAdmin,
-  onOpenAndroidMockup,
 }: {
   onSwitchToAdmin?: () => void;
-  onOpenAndroidMockup: () => void;
 }) {
-  const { user, backendMode, settings, cartCount, orders } = useSpiritGo();
+  const { user, settings, cartCount, orders } = useSpiritGo();
   const [activeTab, setActiveTab] = useState<MemberTab>('home');
 
   const activeOrderCount = useMemo(
@@ -63,11 +60,6 @@ export function MemberShell({
             </span>
             <span>•</span>
             <span className="tabular-nums">Batas Ambil {settings.pickup_expiry_minutes} Menit</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="rounded-spirit bg-paper-white/15 px-2.5 py-0.5 text-[11px] font-semibold">
-              {backendMode === 'supabase' ? 'Supabase Live' : 'Simulasi Lokal'}
-            </span>
           </div>
         </div>
       </div>
@@ -109,7 +101,7 @@ export function MemberShell({
             })}
           </nav>
 
-          {/* Actions: Android Mockup + Admin Switcher */}
+          {/* Actions: Admin Switcher */}
           <div className="flex items-center gap-2">
             {onSwitchToAdmin && (
               <button
@@ -121,14 +113,6 @@ export function MemberShell({
                 <span className="hidden sm:inline">Mode Kasir</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={onOpenAndroidMockup}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-ember-orange px-3.5 py-2 text-xs font-bold text-paper-white hover:bg-signal-red-orange"
-            >
-              <Smartphone className="h-4 w-4" />
-              <span className="hidden sm:inline">Simulasi Android</span>
-            </button>
           </div>
         </div>
       </header>
@@ -143,7 +127,7 @@ export function MemberShell({
           />
         )}
         {activeTab === 'orders' && <OrdersView onRepeatDone={() => setActiveTab('cart')} />}
-        {activeTab === 'profile' && <ProfileView onOpenAndroidMockup={onOpenAndroidMockup} />}
+        {activeTab === 'profile' && <ProfileView />}
       </main>
 
       {/* Mobile Bottom Navigation Bar (DESIGN.md Tab Bar spec) */}

@@ -64,6 +64,7 @@ export function SettingsView() {
   const { settings, backendMode, saveSettings, clearCatalogAndOrders, resetDemo, notify } =
     useSpiritGo();
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [clearAllPhrase, setClearAllPhrase] = useState('');
   const [clearingAll, setClearingAll] = useState(false);
   const [storeName, setStoreName] = useState(settings.store_name);
   const [waNumber, setWaNumber] = useState(settings.admin_wa_number);
@@ -237,58 +238,45 @@ export function SettingsView() {
         <section className="space-y-4 rounded-spirit bg-fog p-6 lg:col-span-5">
           <div className="flex items-center gap-2.5">
             <Database className="h-5 w-5 text-ember-orange" />
-            <h2 className="text-base font-bold text-graphite">Status Koneksi Backend</h2>
+            <h2 className="text-base font-bold text-graphite">Pemeliharaan Data Toko</h2>
           </div>
 
-          <div className="rounded-[20px] bg-paper-white p-4 space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-[#595959]">Mode Aktif</span>
-              <span
-                className={`rounded-spirit px-3 py-1 font-bold ${
-                  backendMode === 'supabase'
-                    ? 'bg-[#eaf9ef] text-verdant-green'
-                    : 'bg-[#fff1eb] text-ember-orange'
-                }`}
-              >
-                {backendMode === 'supabase' ? 'Supabase Live' : 'Mode Simulasi Lokal'}
-              </span>
-            </div>
-            <p className="leading-relaxed text-[#595959]">
-              {backendMode === 'supabase'
-                ? 'Aplikasi sudah terhubung ke project Supabase via Project URL + anon key dengan RLS dan transaksi RPC aktif.'
-                : 'Kredensial VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY belum diisi di .env. Saat ini berjalan memakai simulator transaksi lokal (localStorage) agar seluruh alur Webapp & Mockup Android dapat diuji.'}
-            </p>
-          </div>
-
-          <div className="rounded-[20px] bg-paper-white p-4 text-xs space-y-1.5">
-            <p className="font-bold text-graphite">Siapkan Migrasi Supabase:</p>
-            <p className="text-[#595959]">
-              1. Jalankan <code className="font-mono">supabase/migrations/001_spiritgo_schema.sql</code> di SQL Editor.
-            </p>
-            <p className="text-[#595959]">
-              2. Isi <code className="font-mono">VITE_SUPABASE_URL</code> &amp;{' '}
-              <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> di <code className="font-mono">WEBAPP/.env</code>.
-            </p>
-          </div>
+          <p className="rounded-[20px] bg-paper-white p-4 text-xs leading-relaxed text-[#595959]">
+            Gunakan menu ini hanya jika ingin mengosongkan seluruh transaksi pesanan, riwayat import
+            POS, dan daftar barang. Data akun anggota serta kategori tetap tersimpan aman.
+          </p>
 
           {confirmClearAll ? (
-            <div className="space-y-2 rounded-[20px] border border-[#f5c2c7] bg-[#ffecef] p-4 text-xs">
+            <div className="space-y-3 rounded-[20px] border border-[#f5c2c7] bg-[#ffecef] p-4 text-xs">
               <p className="font-bold text-alert-red">
-                Hapus permanen seluruh pesanan, riwayat import POS, dan data barang? Akun anggota &amp;
-                kategori tetap aman.
+                Tindakan ini akan menghapus permanen seluruh pesanan, riwayat import POS, dan data
+                barang. Ketik <code className="font-mono">HAPUS SEMUA</code> untuk melanjutkan:
               </p>
+              <input
+                type="text"
+                value={clearAllPhrase}
+                onChange={(e) => setClearAllPhrase(e.target.value)}
+                placeholder="Ketik HAPUS SEMUA"
+                className="min-h-[40px] w-full rounded-spirit border border-[#f5c2c7] bg-paper-white px-3.5 py-2 text-xs font-bold text-graphite uppercase focus:border-alert-red focus:outline-none"
+              />
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  disabled={clearingAll}
-                  onClick={() => void handleClearAllData()}
+                  disabled={clearingAll || clearAllPhrase.trim().toUpperCase() !== 'HAPUS SEMUA'}
+                  onClick={async () => {
+                    await handleClearAllData();
+                    setClearAllPhrase('');
+                  }}
                   className="min-h-[40px] rounded-spirit bg-alert-red px-4 py-2 font-bold text-paper-white disabled:opacity-50"
                 >
                   {clearingAll ? 'Mengosongkan...' : 'Ya, Kosongkan Semua'}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setConfirmClearAll(false)}
+                  onClick={() => {
+                    setConfirmClearAll(false);
+                    setClearAllPhrase('');
+                  }}
                   className="min-h-[40px] rounded-spirit bg-paper-white px-4 py-2 font-semibold text-graphite"
                 >
                   Batal
@@ -298,7 +286,10 @@ export function SettingsView() {
           ) : (
             <button
               type="button"
-              onClick={() => setConfirmClearAll(true)}
+              onClick={() => {
+                setClearAllPhrase('');
+                setConfirmClearAll(true);
+              }}
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-spirit border border-hairline bg-paper-white px-4 py-2.5 text-xs font-bold text-alert-red hover:bg-[#ffecef]"
             >
               <Trash2 className="h-4 w-4" />

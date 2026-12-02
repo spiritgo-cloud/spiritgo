@@ -63,7 +63,9 @@ export function ProductDetailModal({
             <img
               src={getProductImageUrl(product, category?.accent_color)}
               alt={product.nama_barang}
-              className="h-full w-full rounded-[20px] object-cover"
+              className={`h-full w-full rounded-[20px] object-cover transition-all ${
+                product.stok_tersedia <= 0 ? 'grayscale opacity-75' : ''
+              }`}
             />
           </div>
 

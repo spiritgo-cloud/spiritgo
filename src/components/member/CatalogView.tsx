@@ -40,6 +40,14 @@ export function CatalogView({
   const [sortMode, setSortMode] = useState<SortMode>('default');
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
 
+  function selectCategory(categoryId: string) {
+    setSelectedCategoryId(categoryId);
+    setShowMobileCategories(false);
+    if (!forceMobileGrid && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
   const orderedCategories = useMemo(
     () => [...categories].sort((a, b) => a.urutan - b.urutan),
     [categories],
@@ -224,7 +232,7 @@ export function CatalogView({
             type="button"
             aria-label="Filter stok habis mobile"
             onClick={() =>
-              setSelectedCategoryId((prev) => (prev === 'OUT_OF_STOCK' ? 'ALL' : 'OUT_OF_STOCK'))
+              selectCategory(selectedCategoryId === 'OUT_OF_STOCK' ? 'ALL' : 'OUT_OF_STOCK')
             }
             className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-spirit border px-3 py-1.5 text-xs font-semibold transition-colors ${
               selectedCategoryId === 'OUT_OF_STOCK'
@@ -267,7 +275,7 @@ export function CatalogView({
               <button
                 type="button"
                 aria-label="Semua"
-                onClick={() => setSelectedCategoryId('ALL')}
+                onClick={() => selectCategory('ALL')}
                 className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-[14px] px-2.5 py-2 text-left text-xs transition-colors ${
                   selectedCategoryId === 'ALL'
                     ? 'bg-[#fff1eb] font-bold text-ember-orange'
@@ -297,7 +305,7 @@ export function CatalogView({
               <button
                 type="button"
                 aria-label="Habis"
-                onClick={() => setSelectedCategoryId('OUT_OF_STOCK')}
+                onClick={() => selectCategory('OUT_OF_STOCK')}
                 className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-[14px] px-2.5 py-2 text-left text-xs transition-colors ${
                   selectedCategoryId === 'OUT_OF_STOCK'
                     ? 'bg-[#ffecef] font-bold text-alert-red'
@@ -330,7 +338,7 @@ export function CatalogView({
                     key={cat.id}
                     type="button"
                     aria-label={cat.nama_kategori}
-                    onClick={() => setSelectedCategoryId(cat.id)}
+                    onClick={() => selectCategory(cat.id)}
                     className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-[14px] px-2.5 py-2 text-left text-xs transition-colors ${
                       active
                         ? 'bg-[#fff1eb] font-bold text-ember-orange'
@@ -441,7 +449,9 @@ export function CatalogView({
                           alt={prod.nama_barang}
                           loading="lazy"
                           decoding="async"
-                          className="h-full w-full object-cover"
+                          className={`h-full w-full object-cover transition-all ${
+                            prod.stok_tersedia <= 0 ? 'grayscale opacity-75' : ''
+                          }`}
                         />
                         {prod.stok_tersedia <= 0 && (
                           <span className="absolute left-2 top-2 rounded-spirit bg-alert-red px-2.5 py-0.5 text-[11px] font-bold text-paper-white">
@@ -569,10 +579,7 @@ export function CatalogView({
             <div className="flex-1 space-y-1 overflow-y-auto no-scrollbar">
               <button
                 type="button"
-                onClick={() => {
-                  setSelectedCategoryId('ALL');
-                  setShowMobileCategories(false);
-                }}
+                onClick={() => selectCategory('ALL')}
                 className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[16px] px-3 py-2 text-left text-sm ${
                   selectedCategoryId === 'ALL'
                     ? 'bg-[#fff1eb] font-bold text-ember-orange'
@@ -594,10 +601,7 @@ export function CatalogView({
 
               <button
                 type="button"
-                onClick={() => {
-                  setSelectedCategoryId('OUT_OF_STOCK');
-                  setShowMobileCategories(false);
-                }}
+                onClick={() => selectCategory('OUT_OF_STOCK')}
                 className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[16px] px-3 py-2 text-left text-sm ${
                   selectedCategoryId === 'OUT_OF_STOCK'
                     ? 'bg-[#ffecef] font-bold text-alert-red'
@@ -620,10 +624,7 @@ export function CatalogView({
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => {
-                      setSelectedCategoryId(cat.id);
-                      setShowMobileCategories(false);
-                    }}
+                    onClick={() => selectCategory(cat.id)}
                     className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[16px] px-3 py-2 text-left text-sm ${
                       active
                         ? 'bg-[#fff1eb] font-bold text-ember-orange'

@@ -7,7 +7,6 @@ import {
   Package,
   Settings,
   ShoppingBag,
-  Smartphone,
   Users,
   X,
 } from 'lucide-react';
@@ -24,13 +23,11 @@ export type AdminSection = 'orders' | 'import' | 'catalog' | 'members' | 'settin
 export function AdminShell({
   initialOrderCode,
   onSwitchToMember,
-  onOpenAndroidMockup,
 }: {
   initialOrderCode?: string | null;
   onSwitchToMember: () => void;
-  onOpenAndroidMockup: () => void;
 }) {
-  const { user, orders, logout, backendMode } = useSpiritGo();
+  const { user, orders, logout } = useSpiritGo();
   const [section, setSection] = useState<AdminSection>('orders');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -72,9 +69,7 @@ export function AdminShell({
             <div className="font-bold text-graphite">{user?.nama_lengkap}</div>
             <div className="mt-0.5 flex items-center justify-between text-[#737373]">
               <span className="tabular-nums">NIK {user?.nik}</span>
-              <span className="font-bold text-ember-orange">
-                {backendMode === 'supabase' ? 'Live DB' : 'Simulasi'}
-              </span>
+              <span className="font-bold text-ember-orange">Admin Kasir</span>
             </div>
           </div>
 
@@ -112,14 +107,6 @@ export function AdminShell({
         </div>
 
         <div className="space-y-2 border-t border-hairline pt-4">
-          <button
-            type="button"
-            onClick={onOpenAndroidMockup}
-            className="flex min-h-[44px] w-full items-center gap-2.5 rounded-spirit bg-ember-orange px-4 py-2 text-xs font-bold text-paper-white hover:bg-signal-red-orange"
-          >
-            <Smartphone className="h-4 w-4" />
-            <span>Simulasi Android (Mockup)</span>
-          </button>
           <button
             type="button"
             onClick={onSwitchToMember}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -167,6 +167,7 @@ export function MasterCatalogView() {
   const [savingCat, setSavingCat] = useState(false);
 
   // Bulk Photo Upload modal state
+  const singlePhotoInputRef = useRef<HTMLInputElement | null>(null);
   const [showBulkPhotoModal, setShowBulkPhotoModal] = useState(false);
   const [bulkPhotoFiles, setBulkPhotoFiles] = useState<File[]>([]);
   const [removeBgBulk, setRemoveBgBulk] = useState(false);
@@ -738,12 +739,68 @@ export function MasterCatalogView() {
                 <label className="block text-xs font-bold text-graphite">
                   Foto Produk (Opsional · otomatis dikompres ≤ 80 KB)
                 </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
-                  className="block w-full text-xs text-[#595959] file:mr-3 file:rounded-spirit file:border-0 file:bg-fog file:px-4 file:py-2 file:text-xs file:font-bold file:text-graphite"
-                />
+                {!imageFile && (
+                  <div className="flex items-center justify-between gap-3 rounded-[16px] border border-hairline bg-fog p-2.5">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <img
+                        src={getProductImageUrl({
+                          kode_barang: editingProd.kode_barang ?? 'NEW',
+                          nama_barang: editingProd.nama_barang ?? '',
+                          image_url: editingProd.image_url,
+                        })}
+                        alt={editingProd.nama_barang || 'Pratinjau foto produk'}
+                        className="h-12 w-12 shrink-0 rounded-[12px] border border-hairline bg-paper-white object-cover"
+                      />
+                      <div className="min-w-0 text-xs">
+                        <div className="font-bold text-graphite">
+                          {editingProd.image_url?.trim() ? 'Foto Produk Aktif' : 'Gambar Default Aktif'}
+                        </div>
+                        <div className="truncate text-[11px] text-[#595959]">
+                          {editingProd.image_url?.trim()
+                            ? 'Upload file baru untuk mengganti atau hapus ke default.'
+                            : 'Menampilkan gambar default “Gambar Tak Tersedia”.'}
+                        </div>
+                      </div>
+                    </div>
+                    {Boolean(editingProd.image_url?.trim()) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setImageFile(null);
+                          if (singlePhotoInputRef.current) singlePhotoInputRef.current.value = '';
+                          setEditingProd({ ...editingProd, image_url: '' });
+                        }}
+                        className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-spirit border border-[#f5c2c7] bg-paper-white px-3 py-1.5 text-[11px] font-bold text-alert-red hover:bg-[#ffecef]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Hapus Foto</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={singlePhotoInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
+                    className="block min-w-0 flex-1 text-xs text-[#595959] file:mr-3 file:rounded-spirit file:border-0 file:bg-fog file:px-4 file:py-2 file:text-xs file:font-bold file:text-graphite"
+                  />
+                  {imageFile && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setImageFile(null);
+                        if (singlePhotoInputRef.current) singlePhotoInputRef.current.value = '';
+                        setEditingProd({ ...editingProd, image_url: '' });
+                      }}
+                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-spirit border border-[#f5c2c7] bg-paper-white px-3 py-1.5 text-[11px] font-bold text-alert-red hover:bg-[#ffecef]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Hapus Foto</span>
+                    </button>
+                  )}
+                </div>
                 {imageFile && (
                   <>
                     <RemoveBgSwitch

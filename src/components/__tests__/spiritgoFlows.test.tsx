@@ -121,11 +121,14 @@ describe('SpiritGo UI integration flows (Seam D)', () => {
     });
   });
 
-  it('opens Android Mockup Simulator, shows itemized details in Orders screen, and toggles to 5-screen showcase', async () => {
+  it('opens Android Mockup Simulator via direct hash route, hides mockup button on Login, and toggles 5-screen showcase', async () => {
     const user = userEvent.setup();
     render(<App />);
+    expect(screen.queryByRole('button', { name: /Model Android \(Mockup\)/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Supabase Live/i)).not.toBeInTheDocument();
 
-    await user.click(await screen.findByRole('button', { name: /Model Android \(Mockup\)/i }));
+    window.location.hash = '#/android-mockup';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
     expect(await screen.findByText(/Aplikasi Android SpiritGo/i)).toBeInTheDocument();
 
     await user.click(
@@ -324,5 +327,47 @@ describe('SpiritGo UI integration flows (Seam D)', () => {
     const lateAlert = await screen.findByRole('alert');
     expect(lateAlert).toHaveTextContent(/16:30 WITA/i);
     expect(lateAlert).toHaveTextContent(/30 menit sebelum koperasi tutup/i);
+  });
+
+  it('scrolls to top on category switch, grayscales out-of-stock images, and guards clear-all with HAPUS SEMUA', async () => {
+    const user = userEvent.setup();
+    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+    const outOfStockImg = await screen.findByAltText('Biskuit Roma Kelapa 300g');
+    expect(outOfStockImg).toHaveClass('grayscale');
+
+    const desktopCatNav = screen.getByRole('region', { name: /Filter kategori produk/i });
+    await user.click(within(desktopCatNav).getByRole('button', { name: /Habis/i }));
+    expect(scrollSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+
+    // Log out member and log in as Admin -> verify Settings HAPUS SEMUA guard + no developer SQL/Supabase Live cards
+    await user.click(within(screen.getByRole('navigation', { name: /Navigasi anggota/i })).getByRole('button', { name: /Profil/i }));
+    await user.click(await screen.findByRole('button', { name: /Keluar/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+
+    const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(adminNav).getByRole('button', { name: /Pengaturan/i }));
+    expect(screen.queryByText(/Status Koneksi Backend/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/001_spiritgo_schema\.sql/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Kosongkan Semua Transaksi & Data Barang/i }));
+    const confirmBtn = screen.getByRole('button', { name: /Ya, Kosongkan Semua/i });
+    expect(confirmBtn).toBeDisabled();
+    await user.type(screen.getByPlaceholderText(/Ketik HAPUS SEMUA/i), 'HAPUS SEMUA');
+    expect(confirmBtn).toBeEnabled();
+
+    // Verify Master Catalog edit modal has Hapus Foto button and resets to default preview
+    await user.click(
+      within(screen.getByRole('navigation', { name: /Menu Admin Kasir/i })).getByRole('button', {
+        name: /Master Katalog/i,
+      }),
+    );
+    const editButtons = await screen.findAllByRole('button', { name: /^Edit$/i });
+    await user.click(editButtons[0]);
+    const deletePhotoBtn = await screen.findByRole('button', { name: /Hapus Foto/i });
+    await user.click(deletePhotoBtn);
+    expect(await screen.findByText(/Gambar Default Aktif/i)).toBeInTheDocument();
   });
 });

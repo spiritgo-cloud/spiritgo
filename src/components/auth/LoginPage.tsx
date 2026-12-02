@@ -6,13 +6,12 @@ import {
   EyeOff,
   Lock,
   ShieldCheck,
-  Smartphone,
   UserCheck,
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { BrandMark, TwoToneHeading } from '../common/BrandMark';
 
-export function LoginPage({ onOpenAndroidMockup }: { onOpenAndroidMockup: () => void }) {
+export function LoginPage() {
   const { login, backendMode, settings, notify } = useSpiritGo();
   const [nik, setNik] = useState('');
   const [password, setPassword] = useState('');
@@ -55,30 +54,6 @@ export function LoginPage({ onOpenAndroidMockup }: { onOpenAndroidMockup: () => 
       <header className="border-b border-hairline bg-paper-white">
         <div className="mx-auto flex max-w-spirit items-center justify-between px-5 py-4">
           <BrandMark subtitle={settings.store_name} />
-          <div className="flex items-center gap-3">
-            <span
-              className={`hidden items-center gap-1.5 rounded-spirit px-3 py-1.5 text-xs font-semibold sm:inline-flex ${
-                backendMode === 'supabase'
-                  ? 'bg-[#eaf9ef] text-verdant-green'
-                  : 'bg-fog text-[#595959]'
-              }`}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  backendMode === 'supabase' ? 'bg-verdant-green' : 'bg-ember-orange'
-                }`}
-              />
-              {backendMode === 'supabase' ? 'Supabase Live' : 'Mode Simulasi Lokal'}
-            </span>
-            <button
-              type="button"
-              onClick={onOpenAndroidMockup}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-ember-orange px-5 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-signal-red-orange"
-            >
-              <Smartphone className="h-4 w-4" />
-              <span>Model Android (Mockup)</span>
-            </button>
-          </div>
         </div>
       </header>
 

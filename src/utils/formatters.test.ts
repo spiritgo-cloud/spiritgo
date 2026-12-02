@@ -123,7 +123,7 @@ describe('formatters', () => {
       order,
       { nama_lengkap: 'Budi Santoso', nik: '10293' },
       { store_name: 'Koperasi Karyawan Spirit' },
-      'https://spiritgo.netlify.app',
+      'https://spiritgo.my.id',
     );
     expect(msg).toContain('SPG-0900001');
     expect(msg).toContain('Budi Santoso (NIK: 10293)');

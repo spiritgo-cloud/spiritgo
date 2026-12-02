@@ -360,7 +360,7 @@ export function getUnsentWhatsAppOrders(orders: Order[]): Order[] {
     );
 }
 
-const DEFAULT_ORIGIN_URL = 'https://spiritgo.netlify.app';
+const DEFAULT_ORIGIN_URL = 'https://spiritgo.my.id';
 const WA_BLOCK_DIVIDER = '────────────────────';
 
 function resolveOriginUrl(originUrl?: string): string {

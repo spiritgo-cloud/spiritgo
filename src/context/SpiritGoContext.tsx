@@ -14,7 +14,7 @@ import {
 } from '../types/spiritgo';
 import * as svc from '../services/spiritgoService';
 import { CompressedImageResult } from '../utils/imageOptimizer';
-import { playNewOrderChime } from '../utils/sound';
+import { playNotificationSound, primeNotificationAudio } from '../utils/sound';
 
 export interface ToastMessage {
   id: number;
@@ -135,6 +135,9 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const knownPendingIdsRef = useRef<Set<string> | null>(null);
+  const knownMemberOrderStatusesRef = useRef<Map<string, OrderStatus> | null>(null);
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
   const toastSeqRef = useRef(0);
   const backendMode = svc.getBackendMode();
 
@@ -175,12 +178,38 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
             pendingIds.forEach((id) => {
               if (!knownPendingIdsRef.current?.has(id)) hasNew = true;
             });
-            if (hasNew && soundEnabled) {
-              playNewOrderChime();
+            if (hasNew) {
+              if (soundEnabledRef.current) playNotificationSound();
               notify('info', 'Pesanan pre-order baru masuk!');
             }
           }
           knownPendingIdsRef.current = pendingIds;
+        }
+
+        if (activeUser.role === 'anggota') {
+          const myOrders = data.orders.filter((o) => o.user_id === activeUser.id);
+          const nextStatuses = new Map<string, OrderStatus>(
+            myOrders.map((o) => [o.id, o.status]),
+          );
+          if (knownMemberOrderStatusesRef.current !== null) {
+            const newlyReady = myOrders.filter((o) => {
+              const prev = knownMemberOrderStatusesRef.current?.get(o.id);
+              return prev !== undefined && prev !== 'SIAP_DIAMBIL' && o.status === 'SIAP_DIAMBIL';
+            });
+            const newlyDone = myOrders.filter((o) => {
+              const prev = knownMemberOrderStatusesRef.current?.get(o.id);
+              return prev !== undefined && prev !== 'SELESAI' && o.status === 'SELESAI';
+            });
+
+            if (newlyReady.length > 0) {
+              if (soundEnabledRef.current) playNotificationSound();
+              const codes = newlyReady.map((o) => o.order_code).join(', ');
+              notify('info', `Pesanan ${codes} Anda sudah SIAP DIAMBIL di loket koperasi!`);
+            } else if (newlyDone.length > 0 && soundEnabledRef.current) {
+              playNotificationSound();
+            }
+          }
+          knownMemberOrderStatusesRef.current = nextStatuses;
         }
       } catch (err) {
         notify('error', (err as Error).message || 'Gagal memuat data koperasi.');
@@ -188,8 +217,20 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
         setLoadingData(false);
       }
     },
-    [notify, soundEnabled],
+    [notify],
   );
+
+  // Prime notification MP3 cleanly on first user interaction to satisfy browser autoplay policy
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const unlock = () => primeNotificationAudio();
+    window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+    window.addEventListener('keydown', unlock, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
 
   // Restore session on mount
   useEffect(() => {
@@ -243,19 +284,20 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     async (nik: string, password: string): Promise<AppUser> => {
       const logged = await svc.loginWithNik(nik, password);
       knownPendingIdsRef.current = null;
+      knownMemberOrderStatusesRef.current = null;
       setUser(logged);
       const rawCart = window.localStorage.getItem(cartStorageKey(logged.id));
       setCart(rawCart ? (JSON.parse(rawCart) as CartItem[]) : []);
       await loadDataForUser(logged);
-      notify('success', `Selamat datang, ${logged.nama_lengkap}!`);
       return logged;
     },
-    [loadDataForUser, notify],
+    [loadDataForUser],
   );
 
   const logout = useCallback(async () => {
     await svc.logoutUser();
     knownPendingIdsRef.current = null;
+    knownMemberOrderStatusesRef.current = null;
     setUser(null);
     setCart([]);
     setOrders([]);
@@ -285,7 +327,6 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
         }
         return [...prev, { kode_barang: kodeBarang, qty }];
       });
-      notify('success', `${prod.nama_barang} ditambahkan ke keranjang.`);
     },
     [notify, products],
   );
@@ -326,9 +367,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
         addedCount += 1;
       }
       setCart(nextCart);
-      if (addedCount > 0) {
-        notify('success', `${addedCount} produk dari ${order.order_code} dimasukkan ke keranjang.`);
-      } else {
+      if (addedCount === 0) {
         notify('error', 'Stok semua produk di pesanan ini sedang habis.');
       }
     },
@@ -341,10 +380,10 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
       const order = await svc.checkoutOrder(user, cart, notes);
       setCart([]);
       await loadDataForUser(user);
-      notify('success', `Pesanan ${order.order_code} berhasil dibuat!`);
+      if (soundEnabled) playNotificationSound();
       return order;
     },
-    [cart, loadDataForUser, notify, user],
+    [cart, loadDataForUser, soundEnabled, user],
   );
 
   const changeOrderStatus = useCallback(
@@ -550,6 +589,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     if (!user) return;
     await svc.clearCatalogAndTransactions(user);
     knownPendingIdsRef.current = null;
+    knownMemberOrderStatusesRef.current = null;
     setCart([]);
     await loadDataForUser(user);
     notify('success', 'Semua transaksi dan data barang berhasil dikosongkan.');
@@ -559,6 +599,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     async (includeDemoData = false) => {
       svc.resetDemoDatabase(includeDemoData);
       knownPendingIdsRef.current = null;
+      knownMemberOrderStatusesRef.current = null;
       setUser(null);
       setCart([]);
       setOrders([]);

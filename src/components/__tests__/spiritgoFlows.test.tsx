@@ -2,8 +2,15 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../App';
-import { createDemoSimulationState, saveSimState } from '../../services/localSimulationAdapter';
+import {
+  createDemoSimulationState,
+  loadSimState,
+  saveSimState,
+  SIM_STORAGE_KEY,
+  simUpdateOrderStatus,
+} from '../../services/localSimulationAdapter';
 import { formatMonthlyOrderCode } from '../../utils/formatters';
+import { __resetSoundStateForTests } from '../../utils/sound';
 
 const TEST_OPEN_WITA_MS = Date.parse('2026-11-28T10:00:00+08:00');
 
@@ -377,5 +384,75 @@ describe('SpiritGo UI integration flows (Seam D)', () => {
     const deletePhotoBtn = await screen.findByRole('button', { name: /Hapus Foto/i });
     await user.click(deletePhotoBtn);
     expect(await screen.findByText(/Gambar Default Aktif/i)).toBeInTheDocument();
+  });
+
+  it('suppresses noisy cart/checkout/login toasts and plays MP3 on checkout, ready, and cashier completion', async () => {
+    const user = userEvent.setup();
+    __resetSoundStateForTests();
+    const playSpy = vi.fn();
+    class MockAudio {
+      preload = '';
+      muted = false;
+      currentTime = 0;
+      play = () => {
+        if (!this.muted) playSpy();
+        return Promise.resolve();
+      };
+      pause = vi.fn();
+    }
+    vi.stubGlobal('Audio', MockAudio);
+
+    let nowMs = TEST_OPEN_WITA_MS;
+    vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
+
+    try {
+      render(<App />);
+
+      // Login -> no "Selamat datang" toast
+      await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+      expect(await screen.findByLabelText(/Cari produk koperasi/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Selamat datang/i)).not.toBeInTheDocument();
+      expect(playSpy).not.toHaveBeenCalled();
+
+      // Add to cart -> no toast
+      await user.click(
+        await screen.findByRole('button', { name: /Masukkan Minyak Goreng Bimoli 2L ke keranjang/i }),
+      );
+      expect(screen.queryByText(/ditambahkan ke keranjang/i)).not.toBeInTheDocument();
+
+      // Checkout -> no toast, but shows confirmation dialog & plays MP3 notification
+      const desktopNav = screen.getByRole('navigation', { name: /Navigasi anggota/i });
+      await user.click(within(desktopNav).getByRole('button', { name: /Keranjang/i }));
+      await user.click(await screen.findByRole('button', { name: /Checkout Pesanan Sekarang/i }));
+      const checkoutDialog = await screen.findByRole('dialog');
+      expect(within(checkoutDialog).getByText(formatMonthlyOrderCode(3))).toBeInTheDocument();
+      expect(screen.queryByText(/Pesanan .* berhasil dibuat!/i)).not.toBeInTheDocument();
+      expect(playSpy).toHaveBeenCalledTimes(1);
+
+      // Simulate cashier marking member's seeded PENDING order (ord-init-2) as SIAP_DIAMBIL -> MP3 + toast
+      nowMs += 3000;
+      const stateBeforeReady = loadSimState();
+      const adminActor = stateBeforeReady.users.find((u) => u.role === 'admin')!;
+      simUpdateOrderStatus(stateBeforeReady, 'ord-init-2', 'SIAP_DIAMBIL', adminActor, nowMs);
+      window.dispatchEvent(new StorageEvent('storage', { key: SIM_STORAGE_KEY }));
+
+      expect(
+        await screen.findByText(/sudah SIAP DIAMBIL di loket koperasi!/i),
+      ).toBeInTheDocument();
+      expect(playSpy).toHaveBeenCalledTimes(2);
+
+      // Simulate cashier completing ord-init-2 -> MP3 plays on member screen
+      nowMs += 3000;
+      const stateBeforeDone = loadSimState();
+      simUpdateOrderStatus(stateBeforeDone, 'ord-init-2', 'SELESAI', adminActor, nowMs);
+      window.dispatchEvent(new StorageEvent('storage', { key: SIM_STORAGE_KEY }));
+
+      await waitFor(() => {
+        expect(playSpy).toHaveBeenCalledTimes(3);
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      __resetSoundStateForTests();
+    }
   });
 });

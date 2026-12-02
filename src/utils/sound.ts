@@ -1,29 +1,83 @@
-// Notifikasi suara ringan via Web Audio API untuk layar Admin Kasir
+// Pemutar suara notifikasi resmi SpiritGo menggunakan aset MP3 di public/sounds/notification.mp3
 
-export function playNewOrderChime(): void {
-  if (typeof window === 'undefined') return;
-  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) return;
+export const NOTIFICATION_SOUND_PATH = '/sounds/notification.mp3';
+const SOUND_COOLDOWN_MS = 1200;
+
+let sharedAudio: HTMLAudioElement | null = null;
+let audioUnlocked = false;
+let lastPlayedAtMs = 0;
+
+function getAudioInstance(): HTMLAudioElement | null {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  if (!sharedAudio) {
+    sharedAudio = new Audio(NOTIFICATION_SOUND_PATH);
+    sharedAudio.preload = 'auto';
+  }
+  return sharedAudio;
+}
+
+/**
+ * Membuka izin autoplay audio browser secara senyap pada interaksi pengguna pertama
+ * agar event Supabase Realtime berikutnya tetap dapat membunyikan MP3 notifikasi.
+ */
+export function primeNotificationAudio(): void {
+  if (audioUnlocked) return;
+  const audio = getAudioInstance();
+  if (!audio) return;
 
   try {
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-
-    const notes = [587.33, 880]; // D5 -> A5 chime bersih
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + i * 0.14);
-      gain.gain.setValueAtTime(0.001, now + i * 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.14 + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.28);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + i * 0.14);
-      osc.stop(now + i * 0.14 + 0.3);
-    });
+    audio.muted = true;
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      void playPromise
+        .then(() => {
+          audio.pause();
+          audio.currentTime = 0;
+          audio.muted = false;
+          audioUnlocked = true;
+        })
+        .catch(() => {
+          audio.muted = false;
+        });
+    } else {
+      audio.pause();
+      audio.currentTime = 0;
+      audio.muted = false;
+      audioUnlocked = true;
+    }
   } catch {
-    // Abaikan jika browser memblokir autoplay audio sebelum interaksi
+    audio.muted = false;
   }
 }
+
+/** Memutar suara notifikasi MP3 dengan cooldown singkat agar tidak bunyi ganda saat Realtime burst. */
+export function playNotificationSound(nowMs: number = Date.now()): boolean {
+  if (nowMs - lastPlayedAtMs < SOUND_COOLDOWN_MS) return false;
+  const audio = getAudioInstance();
+  if (!audio) return false;
+
+  lastPlayedAtMs = nowMs;
+  audioUnlocked = true;
+  try {
+    audio.muted = false;
+    audio.currentTime = 0;
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      void playPromise.catch(() => {
+        // Abaikan bila browser memblokir autoplay sebelum interaksi
+      });
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Reset state internal (khusus kebutuhan unit test). */
+export function __resetSoundStateForTests(): void {
+  sharedAudio = null;
+  audioUnlocked = false;
+  lastPlayedAtMs = 0;
+}
+
+export const playNewOrderChime = playNotificationSound;

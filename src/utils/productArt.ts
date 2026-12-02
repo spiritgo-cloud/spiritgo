@@ -80,13 +80,15 @@ export function createProductIllustration(
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
+export const DEFAULT_PRODUCT_IMAGE_URL = '/images/product-default.png';
+
 export function getProductImageUrl(
   product: { kode_barang: string; nama_barang: string; image_url?: string },
-  accentColor: string = '#ff5406',
+  _accentColor: string = '#ff5406',
 ): string {
   if (product.image_url && product.image_url.trim().length > 0) {
     return product.image_url;
   }
-  return createProductIllustration(product.kode_barang, product.nama_barang, accentColor);
+  return DEFAULT_PRODUCT_IMAGE_URL;
 }
 

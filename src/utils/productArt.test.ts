@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createProductIllustration, getProductImageUrl, resolveProductArtPath } from './productArt';
+import {
+  createProductIllustration,
+  DEFAULT_PRODUCT_IMAGE_URL,
+  getProductImageUrl,
+  resolveProductArtPath,
+} from './productArt';
 
 describe('productArt', () => {
   it('resolves every catalog SKU and product type keyword to an image asset path', () => {
@@ -42,7 +47,22 @@ describe('productArt', () => {
         nama_barang: 'Minyak Goreng',
         image_url: '',
       }),
-    ).toBe('/images/products/smb-001-minyak.jpg');
+    ).toBe(DEFAULT_PRODUCT_IMAGE_URL);
+
+    expect(
+      getProductImageUrl({
+        kode_barang: 'NEW-999',
+        nama_barang: 'Produk Baru',
+        image_url: '   ',
+      }),
+    ).toBe(DEFAULT_PRODUCT_IMAGE_URL);
+
+    expect(
+      getProductImageUrl({
+        kode_barang: 'NEW-999',
+        nama_barang: 'Produk Baru',
+      }),
+    ).toBe(DEFAULT_PRODUCT_IMAGE_URL);
 
     const fallback = createProductIllustration('X-001', 'Barang Khusus Koperasi', '#ff5406');
     expect(fallback.startsWith('data:image/svg+xml;utf8,')).toBe(true);

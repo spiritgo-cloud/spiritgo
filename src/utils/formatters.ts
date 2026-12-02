@@ -459,6 +459,20 @@ export function buildWhatsAppUrl(phone: string, message: string): string {
   return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
 }
 
+/** Pesan WhatsApp kasir ke anggota saat pesanan siap diambil di loket koperasi. */
+export function buildMemberReadyWhatsAppMessage(
+  order: Pick<Order, 'member_name' | 'order_code' | 'total_harga' | 'expires_at'>,
+): string {
+  const memberName = order.member_name?.trim() || 'Anggota';
+  const totalText = formatRupiah(order.total_harga);
+  const pickupDeadline = formatTimeShort(order.expires_at);
+  const deadlineText =
+    pickupDeadline && pickupDeadline !== '-'
+      ? ` Batas ambil hingga pukul ${pickupDeadline} WITA.`
+      : '';
+  return `Halo ${memberName}, pesanan SpiritGo Anda (${order.order_code} · Total ${totalText}) sudah SIAP DIAMBIL di loket koperasi.${deadlineText}`;
+}
+
 export function formatTimeShort(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '-';

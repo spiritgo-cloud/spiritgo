@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildMemberReadyWhatsAppMessage,
   buildWhatsAppMultiOrderMessage,
   buildWhatsAppOrderMessage,
   buildWhatsAppUrl,
@@ -427,5 +428,20 @@ describe('formatters', () => {
       'done-new',
       'done-old',
     ]);
+  });
+
+  it('formats enriched member-ready WhatsApp message with order code, total, and WITA deadline', () => {
+    const msg = buildMemberReadyWhatsAppMessage({
+      member_name: 'Doni Prianggodo',
+      order_code: 'SPG-1200002',
+      total_harga: 9417,
+      expires_at: '2026-12-02T17:30:00+08:00',
+    });
+
+    expect(msg).toContain('Halo Doni Prianggodo');
+    expect(msg).toContain('SPG-1200002');
+    expect(msg).toContain('Rp 9.417');
+    expect(msg).toContain('SIAP DIAMBIL di loket koperasi');
+    expect(msg).toContain('17:30 WITA');
   });
 });

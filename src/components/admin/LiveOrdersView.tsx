@@ -13,6 +13,7 @@ import {
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { OrderStatus } from '../../types/spiritgo';
 import {
+  buildMemberReadyWhatsAppMessage,
   buildWhatsAppUrl,
   formatCountdown,
   formatDateTimeShort,
@@ -231,24 +232,6 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                           {countdown.text}
                         </span>
                       )}
-                      {order.member_wa && (
-                        <a
-                          href={buildWhatsAppUrl(
-                            order.member_wa,
-                            `Halo ${order.member_name ?? ''}, pesanan SpiritGo Anda (${order.order_code}) ${
-                              order.status === 'SIAP_DIAMBIL'
-                                ? 'sudah SIAP DIAMBIL di loket koperasi.'
-                                : 'sedang kami proses.'
-                            }`,
-                          )}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-spirit bg-[#eaf9ef] px-3 py-1 text-xs font-bold text-verdant-green hover:bg-[#daf4e3]"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                          <span>WA Anggota</span>
-                        </a>
-                      )}
                     </div>
                   </div>
 
@@ -299,43 +282,72 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
 
                   <div className="flex flex-wrap gap-2">
                     {order.status === 'PENDING' && (
-                      <button
-                        type="button"
-                        disabled={busyId === order.id}
-                        onClick={() => void handleAction(order.id, 'SIAP_DIAMBIL')}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-ember-orange px-4 py-2 text-xs font-bold text-paper-white hover:bg-signal-red-orange disabled:opacity-50"
-                      >
-                        <PackageCheck className="h-4 w-4" />
-                        <span>Tandai Siap Diambil</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={busyId === order.id}
+                          onClick={() => void handleAction(order.id, 'SIAP_DIAMBIL')}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-ember-orange px-4 py-2 text-xs font-bold text-paper-white hover:bg-signal-red-orange disabled:opacity-50"
+                        >
+                          <PackageCheck className="h-4 w-4" />
+                          <span>Tandai Siap Diambil</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === order.id}
+                          onClick={() => void handleAction(order.id, 'SELESAI')}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite hover:bg-fog disabled:opacity-50"
+                        >
+                          <Check className="h-4 w-4 text-verdant-green" />
+                          <span>Langsung Selesai</span>
+                        </button>
+                      </>
                     )}
 
-                    {(order.status === 'PENDING' || order.status === 'SIAP_DIAMBIL') && (
+                    {order.status === 'SIAP_DIAMBIL' && (
                       <>
+                        {order.member_wa?.trim() ? (
+                          <a
+                            href={buildWhatsAppUrl(
+                              order.member_wa,
+                              buildMemberReadyWhatsAppMessage(order),
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit border border-[#b7ebc8] bg-[#eaf9ef] px-4 py-2 text-xs font-bold text-verdant-green hover:bg-[#daf4e3]"
+                          >
+                            <MessageCircle className="h-4 w-4" />
+                            <span>WA Anggota</span>
+                          </a>
+                        ) : (
+                          <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit border border-hairline bg-fog px-3.5 py-2 text-xs font-semibold text-[#737373]">
+                            <MessageCircle className="h-4 w-4" />
+                            <span>No. WA belum ada</span>
+                          </span>
+                        )}
+
                         <button
                           type="button"
                           disabled={busyId === order.id}
                           onClick={() => void handleAction(order.id, 'SELESAI')}
                           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-verdant-green px-4 py-2 text-xs font-bold text-paper-white hover:opacity-95 disabled:opacity-50"
                         >
-                          {order.status === 'SIAP_DIAMBIL' ? (
-                            <CheckCheck className="h-4 w-4" />
-                          ) : (
-                            <Check className="h-4 w-4" />
-                          )}
+                          <CheckCheck className="h-4 w-4" />
                           <span>Selesaikan (Sudah Input POS)</span>
                         </button>
-
-                        <button
-                          type="button"
-                          disabled={busyId === order.id}
-                          onClick={() => void handleAction(order.id, 'DIBATALKAN')}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-fog px-3.5 py-2 text-xs font-bold text-alert-red hover:bg-[#ffecef] disabled:opacity-50"
-                        >
-                          <XCircle className="h-4 w-4" />
-                          <span>Batalkan</span>
-                        </button>
                       </>
+                    )}
+
+                    {(order.status === 'PENDING' || order.status === 'SIAP_DIAMBIL') && (
+                      <button
+                        type="button"
+                        disabled={busyId === order.id}
+                        onClick={() => void handleAction(order.id, 'DIBATALKAN')}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-fog px-3.5 py-2 text-xs font-bold text-alert-red hover:bg-[#ffecef] disabled:opacity-50"
+                      >
+                        <XCircle className="h-4 w-4" />
+                        <span>Batalkan</span>
+                      </button>
                     )}
                   </div>
                 </div>

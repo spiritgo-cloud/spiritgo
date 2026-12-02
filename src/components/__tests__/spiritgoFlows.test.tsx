@@ -102,22 +102,30 @@ describe('SpiritGo UI integration flows (Seam D)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: /Antrean/i })).toBeInTheDocument();
     const pendingCardText = formatMonthlyOrderCode(2);
-    expect(await screen.findByText(pendingCardText)).toBeInTheDocument();
-    expect(screen.queryByText(/WA Terkirim/i)).not.toBeInTheDocument();
+    const pendingCardEl = (await screen.findByText(pendingCardText)).closest('article');
+    expect(pendingCardEl).not.toBeNull();
+    const pendingCard = within(pendingCardEl!);
 
-    const readyBtn = screen.getByRole('button', { name: /Tandai Siap Diambil/i });
+    expect(screen.queryByText(/WA Terkirim/i)).not.toBeInTheDocument();
+    expect(pendingCard.queryByRole('link', { name: /WA Anggota/i })).not.toBeInTheDocument();
+    expect(pendingCard.getByRole('button', { name: /Langsung Selesai/i })).toBeInTheDocument();
+
+    const readyBtn = pendingCard.getByRole('button', { name: /Tandai Siap Diambil/i });
     await user.click(readyBtn);
 
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /Tandai Siap Diambil/i })).not.toBeInTheDocument();
+      expect(pendingCard.queryByRole('button', { name: /Tandai Siap Diambil/i })).not.toBeInTheDocument();
     });
 
-    const completeButtons = screen.getAllByRole('button', { name: /Selesaikan \(Sudah Input POS\)/i });
-    expect(completeButtons.length).toBeGreaterThanOrEqual(1);
-    await user.click(completeButtons[0]);
+    const waLink = await pendingCard.findByRole('link', { name: /WA Anggota/i });
+    expect(waLink.getAttribute('href')).toContain('SIAP%20DIAMBIL');
+
+    const completeBtn = pendingCard.getByRole('button', { name: /Selesaikan \(Sudah Input POS\)/i });
+    await user.click(completeBtn);
 
     await waitFor(() => {
-      expect(screen.getAllByText('Selesai').length).toBeGreaterThanOrEqual(2);
+      expect(pendingCard.queryByRole('link', { name: /WA Anggota/i })).not.toBeInTheDocument();
+      expect(pendingCard.getByText('Selesai')).toBeInTheDocument();
     });
   });
 

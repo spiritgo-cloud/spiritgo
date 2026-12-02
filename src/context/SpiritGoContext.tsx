@@ -14,7 +14,11 @@ import {
 } from '../types/spiritgo';
 import * as svc from '../services/spiritgoService';
 import { CompressedImageResult } from '../utils/imageOptimizer';
-import { playNotificationSound, primeNotificationAudio } from '../utils/sound';
+import {
+  isNotificationAudioUnlocked,
+  playNotificationSound,
+  primeNotificationAudio,
+} from '../utils/sound';
 
 export interface ToastMessage {
   id: number;
@@ -201,11 +205,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
               return prev !== undefined && prev !== 'SELESAI' && o.status === 'SELESAI';
             });
 
-            if (newlyReady.length > 0) {
-              if (soundEnabledRef.current) playNotificationSound();
-              const codes = newlyReady.map((o) => o.order_code).join(', ');
-              notify('info', `Pesanan ${codes} Anda sudah SIAP DIAMBIL di loket koperasi!`);
-            } else if (newlyDone.length > 0 && soundEnabledRef.current) {
+            if ((newlyReady.length > 0 || newlyDone.length > 0) && soundEnabledRef.current) {
               playNotificationSound();
             }
           }
@@ -220,16 +220,24 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     [notify],
   );
 
-  // Prime notification MP3 cleanly on first user interaction to satisfy browser autoplay policy
+  // Prime notification MP3 cleanly on valid user activation (click/touchend/keydown)
+  // and keep listeners active until browser actually unlocks playback.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const unlock = () => primeNotificationAudio();
-    window.addEventListener('pointerdown', unlock, { once: true, passive: true });
-    window.addEventListener('keydown', unlock, { once: true, passive: true });
-    return () => {
-      window.removeEventListener('pointerdown', unlock);
+    if (typeof window === 'undefined' || isNotificationAudioUnlocked()) return;
+    const cleanup = () => {
+      window.removeEventListener('click', unlock);
+      window.removeEventListener('touchend', unlock);
       window.removeEventListener('keydown', unlock);
     };
+    const unlock = () => {
+      void primeNotificationAudio().then((ok) => {
+        if (ok) cleanup();
+      });
+    };
+    window.addEventListener('click', unlock, { passive: true });
+    window.addEventListener('touchend', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    return cleanup;
   }, []);
 
   // Restore session on mount
@@ -380,10 +388,9 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
       const order = await svc.checkoutOrder(user, cart, notes);
       setCart([]);
       await loadDataForUser(user);
-      if (soundEnabled) playNotificationSound();
       return order;
     },
-    [cart, loadDataForUser, soundEnabled, user],
+    [cart, loadDataForUser, user],
   );
 
   const changeOrderStatus = useCallback(

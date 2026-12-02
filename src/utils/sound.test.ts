@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   __resetSoundStateForTests,
+  isNotificationAudioUnlocked,
   NOTIFICATION_SOUND_PATH,
   playNotificationSound,
   primeNotificationAudio,
@@ -12,7 +13,7 @@ describe('sound utility', () => {
     vi.unstubAllGlobals();
   });
 
-  it('plays the configured MP3 notification with cooldown protection against double bursts', () => {
+  it('plays the configured MP3 notification with cooldown protection against double bursts', async () => {
     const playSpy = vi.fn().mockResolvedValue(undefined);
     const pauseSpy = vi.fn();
     const audioInstances: Array<{ src: string; muted: boolean; currentTime: number }> = [];
@@ -32,7 +33,10 @@ describe('sound utility', () => {
 
     vi.stubGlobal('Audio', MockAudio);
 
-    primeNotificationAudio();
+    expect(isNotificationAudioUnlocked()).toBe(false);
+    const unlocked = await primeNotificationAudio();
+    expect(unlocked).toBe(true);
+    expect(isNotificationAudioUnlocked()).toBe(true);
     expect(audioInstances[0]?.src).toBe(NOTIFICATION_SOUND_PATH);
     expect(playSpy).toHaveBeenCalledTimes(1);
 
@@ -48,5 +52,28 @@ describe('sound utility', () => {
     // Call after cooldown plays again
     expect(playNotificationSound(6300)).toBe(true);
     expect(playSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps audioUnlocked false if browser rejects priming so later interactions retry cleanly', async () => {
+    const playSpy = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('NotAllowedError'))
+      .mockResolvedValueOnce(undefined);
+
+    class MockAudio {
+      preload = '';
+      muted = false;
+      currentTime = 0;
+      play = playSpy;
+      pause = vi.fn();
+    }
+
+    vi.stubGlobal('Audio', MockAudio);
+
+    expect(await primeNotificationAudio()).toBe(false);
+    expect(isNotificationAudioUnlocked()).toBe(false);
+
+    expect(await primeNotificationAudio()).toBe(true);
+    expect(isNotificationAudioUnlocked()).toBe(true);
   });
 });

@@ -16,37 +16,33 @@ function getAudioInstance(): HTMLAudioElement | null {
   return sharedAudio;
 }
 
+export function isNotificationAudioUnlocked(): boolean {
+  return audioUnlocked;
+}
+
 /**
- * Membuka izin autoplay audio browser secara senyap pada interaksi pengguna pertama
- * agar event Supabase Realtime berikutnya tetap dapat membunyikan MP3 notifikasi.
+ * Membuka izin autoplay audio browser secara senyap pada interaksi pengguna yang sah
+ * (click/touchend/keydown) agar event Supabase Realtime berikutnya dapat membunyikan MP3.
  */
-export function primeNotificationAudio(): void {
-  if (audioUnlocked) return;
+export async function primeNotificationAudio(): Promise<boolean> {
+  if (audioUnlocked) return true;
   const audio = getAudioInstance();
-  if (!audio) return;
+  if (!audio) return false;
 
   try {
     audio.muted = true;
     const playPromise = audio.play();
     if (playPromise && typeof playPromise.then === 'function') {
-      void playPromise
-        .then(() => {
-          audio.pause();
-          audio.currentTime = 0;
-          audio.muted = false;
-          audioUnlocked = true;
-        })
-        .catch(() => {
-          audio.muted = false;
-        });
-    } else {
-      audio.pause();
-      audio.currentTime = 0;
-      audio.muted = false;
-      audioUnlocked = true;
+      await playPromise;
     }
+    audio.pause();
+    audio.currentTime = 0;
+    audio.muted = false;
+    audioUnlocked = true;
+    return true;
   } catch {
     audio.muted = false;
+    return false;
   }
 }
 
@@ -56,19 +52,27 @@ export function playNotificationSound(nowMs: number = Date.now()): boolean {
   const audio = getAudioInstance();
   if (!audio) return false;
 
+  const previousPlayedAt = lastPlayedAtMs;
   lastPlayedAtMs = nowMs;
-  audioUnlocked = true;
   try {
     audio.muted = false;
     audio.currentTime = 0;
     const playPromise = audio.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      void playPromise.catch(() => {
-        // Abaikan bila browser memblokir autoplay sebelum interaksi
-      });
+    if (playPromise && typeof playPromise.then === 'function') {
+      void playPromise.then(
+        () => {
+          audioUnlocked = true;
+        },
+        () => {
+          lastPlayedAtMs = previousPlayedAt;
+        },
+      );
+    } else {
+      audioUnlocked = true;
     }
     return true;
   } catch {
+    lastPlayedAtMs = previousPlayedAt;
     return false;
   }
 }

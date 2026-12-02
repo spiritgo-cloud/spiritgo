@@ -386,7 +386,7 @@ describe('SpiritGo UI integration flows (Seam D)', () => {
     expect(await screen.findByText(/Gambar Default Aktif/i)).toBeInTheDocument();
   });
 
-  it('suppresses noisy cart/checkout/login toasts and plays MP3 on checkout, ready, and cashier completion', async () => {
+  it('suppresses noisy toasts and checkout sound, and shows persistent ready banner with MP3 on ready and completion', async () => {
     const user = userEvent.setup();
     __resetSoundStateForTests();
     const playSpy = vi.fn();
@@ -420,35 +420,36 @@ describe('SpiritGo UI integration flows (Seam D)', () => {
       );
       expect(screen.queryByText(/ditambahkan ke keranjang/i)).not.toBeInTheDocument();
 
-      // Checkout -> no toast, but shows confirmation dialog & plays MP3 notification
+      // Checkout -> no toast and NO member sound on own checkout
       const desktopNav = screen.getByRole('navigation', { name: /Navigasi anggota/i });
       await user.click(within(desktopNav).getByRole('button', { name: /Keranjang/i }));
       await user.click(await screen.findByRole('button', { name: /Checkout Pesanan Sekarang/i }));
       const checkoutDialog = await screen.findByRole('dialog');
       expect(within(checkoutDialog).getByText(formatMonthlyOrderCode(3))).toBeInTheDocument();
       expect(screen.queryByText(/Pesanan .* berhasil dibuat!/i)).not.toBeInTheDocument();
-      expect(playSpy).toHaveBeenCalledTimes(1);
+      expect(playSpy).not.toHaveBeenCalled();
 
-      // Simulate cashier marking member's seeded PENDING order (ord-init-2) as SIAP_DIAMBIL -> MP3 + toast
+      // Simulate cashier marking member's seeded PENDING order (ord-init-2) as SIAP_DIAMBIL -> MP3 + persistent green banner
       nowMs += 3000;
       const stateBeforeReady = loadSimState();
       const adminActor = stateBeforeReady.users.find((u) => u.role === 'admin')!;
       simUpdateOrderStatus(stateBeforeReady, 'ord-init-2', 'SIAP_DIAMBIL', adminActor, nowMs);
       window.dispatchEvent(new StorageEvent('storage', { key: SIM_STORAGE_KEY }));
 
-      expect(
-        await screen.findByText(/sudah SIAP DIAMBIL di loket koperasi!/i),
-      ).toBeInTheDocument();
-      expect(playSpy).toHaveBeenCalledTimes(2);
+      const readyBanner = await screen.findByRole('status');
+      expect(readyBanner).toHaveTextContent(/sudah SIAP DIAMBIL di loket koperasi!/i);
+      expect(within(readyBanner).getByRole('button', { name: /Lihat Pesanan/i })).toBeInTheDocument();
+      expect(playSpy).toHaveBeenCalledTimes(1);
 
-      // Simulate cashier completing ord-init-2 -> MP3 plays on member screen
+      // Simulate cashier completing ord-init-2 -> MP3 plays on member screen & ready banner auto-clears
       nowMs += 3000;
       const stateBeforeDone = loadSimState();
       simUpdateOrderStatus(stateBeforeDone, 'ord-init-2', 'SELESAI', adminActor, nowMs);
       window.dispatchEvent(new StorageEvent('storage', { key: SIM_STORAGE_KEY }));
 
       await waitFor(() => {
-        expect(playSpy).toHaveBeenCalledTimes(3);
+        expect(playSpy).toHaveBeenCalledTimes(2);
+        expect(screen.queryByText(/sudah SIAP DIAMBIL di loket koperasi!/i)).not.toBeInTheDocument();
       });
     } finally {
       vi.unstubAllGlobals();

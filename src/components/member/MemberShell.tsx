@@ -3,6 +3,7 @@ import {
   ClipboardList,
   Home,
   LayoutDashboard,
+  PackageCheck,
   ShoppingCart,
   User,
 } from 'lucide-react';
@@ -30,6 +31,14 @@ export function MemberShell({
         (o) =>
           o.user_id === user?.id && (o.status === 'PENDING' || o.status === 'SIAP_DIAMBIL'),
       ).length,
+    [orders, user?.id],
+  );
+
+  const readyOrders = useMemo(
+    () =>
+      orders.filter(
+        (o) => o.user_id === user?.id && o.status === 'SIAP_DIAMBIL',
+      ),
     [orders, user?.id],
   );
 
@@ -119,6 +128,36 @@ export function MemberShell({
 
       {/* Main Content */}
       <main className="mx-auto max-w-spirit px-4 py-6 sm:px-5">
+        {readyOrders.length > 0 && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-5 flex flex-col justify-between gap-3 rounded-spirit border border-[#b7ebc8] bg-[#eaf9ef] px-4 py-3.5 sm:flex-row sm:items-center"
+          >
+            <div className="flex items-start gap-3">
+              <PackageCheck className="mt-0.5 h-5 w-5 shrink-0 text-verdant-green" />
+              <div className="text-xs sm:text-sm">
+                <p className="font-extrabold text-verdant-green">
+                  {readyOrders.length === 1
+                    ? `Pesanan ${readyOrders[0].order_code} sudah SIAP DIAMBIL di loket koperasi!`
+                    : `${readyOrders.length} pesanan (${readyOrders.map((o) => o.order_code).join(', ')}) sudah SIAP DIAMBIL di loket koperasi!`}
+                </p>
+                <p className="mt-0.5 text-xs font-medium text-[#2f5e40]">
+                  Silakan datang ke loket koperasi dengan menyebutkan kode pesanan Anda.
+                </p>
+              </div>
+            </div>
+            {activeTab !== 'orders' && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('orders')}
+                className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-spirit bg-verdant-green px-4 py-2 text-xs font-bold text-paper-white hover:opacity-95"
+              >
+                Lihat Pesanan
+              </button>
+            )}
+          </div>
+        )}
         {activeTab === 'home' && <CatalogView onGoToCart={() => setActiveTab('cart')} />}
         {activeTab === 'cart' && (
           <CartView

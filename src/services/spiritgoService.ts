@@ -13,7 +13,13 @@ import {
   StoreSettings,
   UserRole,
 } from '../types/spiritgo';
-import { canActorManageTargetUser, isAdminOnlyRole, isStaffRole } from '../utils/permissions';
+import {
+  canActorCreateRole,
+  canActorManageTargetUser,
+  canActorViewUser,
+  isAdminOnlyRole,
+  isStaffRole,
+} from '../utils/permissions';
 import { nikToInternalEmail } from '../utils/formatters';
 import {
   blobToDataUrl,
@@ -165,7 +171,9 @@ export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayloa
       categories: [...state.categories].sort((a, b) => a.urutan - b.urutan),
       products: [...state.products],
       orders: [...orders],
-      users: isStaff ? state.users.map(stripPassword) : [user],
+      users: isStaff
+        ? state.users.filter((u) => canActorViewUser(user, u)).map(stripPassword)
+        : [user],
       settings: state.settings,
       stockImports: isStaff ? state.stockImports : [],
       activityLogs: isStaff ? [...(state.activityLogs ?? [])] : [],
@@ -201,7 +209,9 @@ export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayloa
     ]);
     if (uRes.error) throw new Error(uRes.error.message);
     if (impRes.error) throw new Error(impRes.error.message);
-    if (uRes.data) users = uRes.data as AppUser[];
+    if (uRes.data) {
+      users = (uRes.data as AppUser[]).filter((u) => canActorViewUser(user, u));
+    }
     if (impRes.data) stockImports = impRes.data as StockImportLog[];
     if (!logRes.error && logRes.data) activityLogs = logRes.data as ActivityLog[];
   }
@@ -705,8 +715,8 @@ export async function createMember(
   if (!cleanNik) throw new Error('NIK anggota wajib diisi.');
   if (!cleanName) throw new Error('Nama lengkap anggota wajib diisi.');
   if (cleanPass.length < 6) throw new Error('Password / PIN minimal 6 karakter.');
-  if (actor && !canActorManageTargetUser(actor.role, input.role, input.role)) {
-    throw new Error('Kasir tidak diizinkan membuat akun dengan peran Admin.');
+  if (actor && !canActorCreateRole(actor.role, input.role)) {
+    throw new Error('Kasir hanya dapat membuat akun dengan peran Anggota.');
   }
 
   const sb = getSupabaseClient();
@@ -770,8 +780,14 @@ export async function updateMember(
     const state = loadSimState();
     const target = state.users.find((u) => u.id === input.userId);
     if (!target) throw new Error('Data anggota tidak ditemukan.');
-    if (actor && !canActorManageTargetUser(actor.role, target.role, input.role)) {
-      throw new Error('Kasir tidak diizinkan mengubah akun Admin atau menaikkan peran ke Admin.');
+    if (
+      actor &&
+      !canActorManageTargetUser(actor.role, target.role, input.role, {
+        actorId: actor.id,
+        targetId: target.id,
+      })
+    ) {
+      throw new Error('Kasir hanya dapat mengedit data Anggota (bukan Admin atau Kasir lain).');
     }
     if (
       state.users.some(
@@ -825,8 +841,14 @@ export async function resetMemberPassword(
     if (!target) {
       throw new Error('Data anggota tidak ditemukan.');
     }
-    if (actor && !canActorManageTargetUser(actor.role, target.role)) {
-      throw new Error('Kasir tidak diizinkan mereset PIN akun Admin.');
+    if (
+      actor &&
+      !canActorManageTargetUser(actor.role, target.role, target.role, {
+        actorId: actor.id,
+        targetId: target.id,
+      })
+    ) {
+      throw new Error('Kasir hanya dapat mereset PIN akun Anggota atau akun miliknya sendiri.');
     }
     state.users = state.users.map((u) => (u.id === userId ? { ...u, password: cleanPass } : u));
     saveSimState(state);
@@ -854,8 +876,14 @@ export async function toggleMemberActive(
     if (!target) {
       throw new Error('Data anggota tidak ditemukan.');
     }
-    if (actor && !canActorManageTargetUser(actor.role, target.role)) {
-      throw new Error('Kasir tidak diizinkan mengubah status akun Admin.');
+    if (
+      actor &&
+      !canActorManageTargetUser(actor.role, target.role, target.role, {
+        actorId: actor.id,
+        targetId: target.id,
+      })
+    ) {
+      throw new Error('Kasir hanya dapat mengubah status aktif akun Anggota.');
     }
     state.users = state.users.map((u) => (u.id === userId ? { ...u, is_active: isActive } : u));
     saveSimState(state);

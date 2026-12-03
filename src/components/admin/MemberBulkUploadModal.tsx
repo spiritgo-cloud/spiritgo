@@ -15,7 +15,7 @@ import {
   UserRole,
 } from '../../types/spiritgo';
 import { downloadMemberTemplate, parseMemberSpreadsheetFile } from '../../utils/memberParser';
-import { canActorManageTargetUser, getRoleLabel } from '../../utils/permissions';
+import { canActorCreateRole, getRoleLabel } from '../../utils/permissions';
 
 interface MemberBulkUploadModalProps {
   open: boolean;
@@ -76,11 +76,11 @@ export function MemberBulkUploadModal({
     try {
       const parsed = await parseMemberSpreadsheetFile(file, existingUsers);
       const guarded = parsed.map((row) => {
-        if (row.action === 'create' && !canActorManageTargetUser(actorRole, row.role, row.role)) {
+        if (row.action === 'create' && !canActorCreateRole(actorRole, row.role)) {
           return {
             ...row,
             action: 'invalid' as const,
-            error: 'Kasir tidak diizinkan membuat akun dengan peran Admin.',
+            error: 'Kasir hanya dapat menambahkan akun dengan peran Anggota.',
           };
         }
         return row;

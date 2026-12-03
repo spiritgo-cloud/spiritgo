@@ -13,7 +13,12 @@ import {
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { AppUser, UserRole } from '../../types/spiritgo';
-import { canActorManageTargetUser, getRoleLabel, isAdminOnlyRole } from '../../utils/permissions';
+import {
+  canActorManageTargetUser,
+  canActorViewUser,
+  getRoleLabel,
+  isAdminOnlyRole,
+} from '../../utils/permissions';
 import { downloadMemberTemplate } from '../../utils/memberParser';
 import { TwoToneHeading } from '../common/BrandMark';
 import { MemberBulkUploadModal } from './MemberBulkUploadModal';
@@ -67,14 +72,16 @@ export function MembersView() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return users.filter(
-      (u) =>
-        !q ||
+    return users.filter((u) => {
+      if (currentUser && !canActorViewUser(currentUser, u)) return false;
+      if (!q) return true;
+      return (
         u.nama_lengkap.toLowerCase().includes(q) ||
         u.nik.toLowerCase().includes(q) ||
-        u.no_wa.includes(q),
-    );
-  }, [search, users]);
+        u.no_wa.includes(q)
+      );
+    });
+  }, [currentUser, search, users]);
 
   function openCreateModal() {
     setEditingUserId(null);
@@ -259,8 +266,11 @@ export function MembersView() {
                     </span>
                   </td>
                   <td className="py-3 text-right">
-                    {!canActorManageTargetUser(currentUser?.role ?? 'anggota', m.role) ? (
-                      <span className="text-[11px] font-medium text-[#737373]">Khusus Admin</span>
+                    {!canActorManageTargetUser(currentUser?.role ?? 'anggota', m.role, m.role, {
+                      actorId: currentUser?.id,
+                      targetId: m.id,
+                    }) ? (
+                      <span className="text-[11px] font-medium text-[#737373]">Hanya Admin</span>
                     ) : (
                       <div className="relative inline-block text-left" data-member-menu>
                         <button
@@ -451,7 +461,9 @@ export function MembersView() {
                     className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite disabled:opacity-60"
                   >
                     <option value="anggota">Anggota</option>
-                    <option value="kasir">Kasir</option>
+                    {(isAdminOnlyRole(currentUser?.role) || (editingSelf && role === 'kasir')) && (
+                      <option value="kasir">Kasir</option>
+                    )}
                     {(isAdminOnlyRole(currentUser?.role) || role === 'admin') && (
                       <option value="admin">Admin</option>
                     )}

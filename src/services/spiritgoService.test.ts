@@ -234,8 +234,20 @@ describe('spiritgoService auth, member & category boundaries', () => {
     );
   });
 
-  it('restricts database reset and Admin account changes from Kasir and records staff activity logs', async () => {
+  it('restricts database reset and Admin/other-Kasir account changes from Kasir while keeping Kasir visibility to self + anggota and logging staff', async () => {
     const budi = await loginWithNik('10293', '123456');
+    const admin = await loginWithNik('90001', 'admin123');
+    await createMember(
+      {
+        nik: '90003',
+        nama_lengkap: 'Kasir Dua',
+        no_wa: '081211112222',
+        role: 'kasir',
+        password: 'password1',
+      },
+      admin,
+    );
+
     const kasir = await loginWithNik('90002', 'kasir123');
 
     await expect(clearCatalogAndTransactions(kasir)).rejects.toThrow(/Hanya Admin/i);
@@ -250,7 +262,19 @@ describe('spiritgoService auth, member & category boundaries', () => {
         },
         kasir,
       ),
-    ).rejects.toThrow(/Admin/i);
+    ).rejects.toThrow(/hanya dapat membuat akun dengan peran Anggota/i);
+    await expect(
+      createMember(
+        {
+          nik: '90098',
+          nama_lengkap: 'Kasir Illegal',
+          no_wa: '08120000',
+          role: 'kasir',
+          password: 'password1',
+        },
+        kasir,
+      ),
+    ).rejects.toThrow(/hanya dapat membuat akun dengan peran Anggota/i);
 
     await recordActivityLog(budi, {
       category: 'SETTINGS',
@@ -265,5 +289,9 @@ describe('spiritgoService auth, member & category boundaries', () => {
     const kasirBoot = await fetchBootstrapData(kasir);
     expect(kasirBoot.activityLogs).toHaveLength(1);
     expect(kasirBoot.activityLogs[0].summary).toBe('Kasir ubah jam tutup');
+    expect(kasirBoot.users.some((u) => u.role === 'admin')).toBe(false);
+    expect(kasirBoot.users.some((u) => u.nik === '90003')).toBe(false);
+    expect(kasirBoot.users.some((u) => u.id === kasir.id)).toBe(true);
+    expect(kasirBoot.users.some((u) => u.id === budi.id)).toBe(true);
   });
 });

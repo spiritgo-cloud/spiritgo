@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import App from '../../App';
-import { loadSimState } from '../../services/localSimulationAdapter';
+import { loadSimState, saveSimState } from '../../services/localSimulationAdapter';
 import { setupSpiritGoFlowClock } from './testHelpers';
 
 describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
@@ -345,6 +345,19 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
   });
 
   it('grants Kasir operational access without Pengaturan Database, protects Admin accounts, and logs settings/member edits without member actions', async () => {
+    const seeded = loadSimState();
+    seeded.users.push({
+      id: 'user-kasir-2',
+      nik: '90003',
+      nama_lengkap: 'Kasir Kedua',
+      no_wa: '6281211112222',
+      role: 'kasir',
+      is_active: true,
+      password: 'password1',
+      created_at: '2026-11-28T00:00:00Z',
+    });
+    saveSimState(seeded);
+
     const user = userEvent.setup();
     render(<App />);
 
@@ -370,22 +383,27 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     await user.click(screen.getByRole('button', { name: /Simpan Pengaturan/i }));
     expect(await screen.findByText(/Pengaturan toko disimpan\./i)).toBeInTheDocument();
 
-    // 2. Kasir can manage Anggota, cannot edit Admin, cannot pick Admin role
+    // 2. Kasir sees ONLY own Kasir account + Anggota; Admin & other Kasir are completely hidden; can only add/upload Anggota
     await user.click(
       within(screen.getByRole('navigation', { name: /Menu Admin Kasir/i })).getByRole('button', {
         name: /Data Anggota/i,
       }),
     );
-    const adminRow = (await screen.findByText('Siti Rahma (Admin)')).closest('tr')!;
-    expect(within(adminRow).getByText('Khusus Admin')).toBeInTheDocument();
-    expect(
-      within(adminRow).queryByRole('button', { name: /Aksi untuk Siti Rahma/i }),
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText('Budi Santoso')).toBeInTheDocument();
+    const memberTable = screen.getByRole('table');
+    expect(within(memberTable).getByText('Andi Pratama (Kasir)')).toBeInTheDocument();
+    expect(within(memberTable).queryByText('Siti Rahma (Admin)')).not.toBeInTheDocument();
+    expect(within(memberTable).queryByText('Kasir Kedua')).not.toBeInTheDocument();
+
+    const searchMemberInput = screen.getByPlaceholderText(/Cari nama, NIK, atau no\. WA/i);
+    await user.type(searchMemberInput, '90001');
+    expect(within(memberTable).queryByText('Siti Rahma (Admin)')).not.toBeInTheDocument();
+    await user.clear(searchMemberInput);
 
     await user.click(screen.getByRole('button', { name: /Tambah Anggota/i }));
     const roleSelect = screen.getByLabelText(/Peran/i) as HTMLSelectElement;
     const roleOptions = Array.from(roleSelect.options).map((o) => o.value);
-    expect(roleOptions).toEqual(['anggota', 'kasir']);
+    expect(roleOptions).toEqual(['anggota']);
     await user.click(screen.getByRole('button', { name: /Tutup form anggota/i }));
 
     // Edit Budi (Anggota) -> recorded in Log Aktivitas

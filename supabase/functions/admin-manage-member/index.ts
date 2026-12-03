@@ -77,9 +77,9 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
-      if (!callerIsAdmin && role === 'admin') {
+      if (!callerIsAdmin && role !== 'anggota') {
         return new Response(
-          JSON.stringify({ error: 'Kasir tidak diizinkan membuat akun dengan peran Admin.' }),
+          JSON.stringify({ error: 'Kasir hanya dapat membuat akun dengan peran Anggota.' }),
           { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
         );
       }
@@ -158,16 +158,16 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
-      if (!callerIsAdmin) {
+      if (!callerIsAdmin && user_id !== callerAuth.user.id) {
         const { data: targetProfile } = await adminClient
           .from('users')
           .select('role')
           .eq('id', user_id)
           .maybeSingle();
-        if (targetProfile?.role === 'admin' || role === 'admin') {
+        if (targetProfile?.role !== 'anggota' || role !== 'anggota') {
           return new Response(
             JSON.stringify({
-              error: 'Kasir tidak diizinkan mengubah akun Admin atau menaikkan peran ke Admin.',
+              error: 'Kasir hanya dapat mengedit data Anggota (bukan Admin atau Kasir lain).',
             }),
             { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
           );
@@ -227,15 +227,17 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
-      if (!callerIsAdmin) {
+      if (!callerIsAdmin && user_id !== callerAuth.user.id) {
         const { data: targetProfile } = await adminClient
           .from('users')
           .select('role')
           .eq('id', user_id)
           .maybeSingle();
-        if (targetProfile?.role === 'admin') {
+        if (targetProfile?.role !== 'anggota') {
           return new Response(
-            JSON.stringify({ error: 'Kasir tidak diizinkan mereset PIN akun Admin.' }),
+            JSON.stringify({
+              error: 'Kasir hanya dapat mereset PIN akun Anggota atau akun miliknya sendiri.',
+            }),
             { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
           );
         }
@@ -271,9 +273,11 @@ Deno.serve(async (req) => {
           .select('role')
           .eq('id', user_id)
           .maybeSingle();
-        if (targetProfile?.role === 'admin') {
+        if (targetProfile?.role !== 'anggota') {
           return new Response(
-            JSON.stringify({ error: 'Kasir tidak diizinkan mengubah status akun Admin.' }),
+            JSON.stringify({
+              error: 'Kasir hanya dapat mengubah status aktif akun Anggota.',
+            }),
             { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
           );
         }

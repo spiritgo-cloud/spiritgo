@@ -599,4 +599,144 @@ describe('SpiritGo UI integration flows (Seam D)', () => {
     expect(dewi?.password).toBe('123456');
     expect(dewi?.no_wa).toBe('6281234567890');
   });
+
+  it('organizes POS stock import into Import Stok and Riwayat Import sub-tabs with HPP policy workspace', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(adminNav).getByRole('button', { name: /Import Stok POS/i }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: /Import/i })).toBeInTheDocument();
+
+    // Sub-tabs: Import Stok & Riwayat Import with seeded count badge (1)
+    const importTab = screen.getByRole('tab', { name: /Import Stok/i });
+    const historyTab = screen.getByRole('tab', { name: /Riwayat Import/i });
+    expect(importTab).toHaveAttribute('aria-selected', 'true');
+    expect(historyTab).toHaveAttribute('aria-selected', 'false');
+    expect(within(historyTab).getByText('1')).toBeInTheDocument();
+
+    // Import Stok shows upload dropzone, template button, and HPP policy summary without history clutter
+    expect(screen.getByRole('button', { name: /Unduh Template POS/i })).toBeInTheDocument();
+    expect(screen.getByText(/Kebijakan Harga HPP/i)).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(/Pertahankan harga jual SpiritGo untuk produk lama/i),
+    ).toBeChecked();
+    expect(screen.getByLabelText(/Margin produk baru \(%\)/i)).toHaveValue(0);
+    expect(screen.queryByText('export_pos_harian_kemarin.xlsx')).not.toBeInTheDocument();
+
+    // Switching to Riwayat Import displays seeded log and hides upload dropzone
+    await user.click(historyTab);
+    expect(historyTab).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByText('export_pos_harian_kemarin.xlsx')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Unduh Template POS/i })).not.toBeInTheDocument();
+
+    // Switching back to Import Stok restores upload workspace
+    await user.click(importTab);
+    expect(await screen.findByRole('button', { name: /Unduh Template POS/i })).toBeInTheDocument();
+    expect(screen.queryByText('export_pos_harian_kemarin.xlsx')).not.toBeInTheDocument();
+  });
+
+  it('uploads POS spreadsheet, applies HPP policy & category override in preview, commits to catalog, and records log in Riwayat Import', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(adminNav).getByRole('button', { name: /Import Stok POS/i }));
+
+    // Build real .xlsx file with cost price (HPP), new uncategorized SKU, and invalid row
+    const ws = XLSX.utils.json_to_sheet([
+      {
+        kode_barang_update: 'SMB-001',
+        nama_barang_update: 'Minyak Goreng Bimoli 2L',
+        stok_sekarang: 30,
+        harga_beli_update: 30000,
+      },
+      {
+        kode_barang_update: 'NEW-888',
+        nama_barang_update: 'Susu Oat 1L',
+        stok_sekarang: 12,
+        harga_beli_update: 20000,
+        kategori: '',
+      },
+      {
+        kode_barang_update: '',
+        nama_barang_update: 'Baris Tanpa Kode',
+        stok_sekarang: 5,
+        harga_beli_update: 1000,
+      },
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'upload');
+    const xlsxBytes = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+    const file = new File([xlsxBytes], 'pos_sore_test.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+
+    const fileInput = screen.getByLabelText(/Unggah file export POS/i);
+    await user.upload(fileInput, file);
+
+    // Preview table appears below top panels & HPP badge activates
+    expect(await screen.findByText(/Pratinjau: pos_sore_test\.xlsx/i)).toBeInTheDocument();
+    expect(screen.getByText(/Format HPP Terdeteksi/i)).toBeInTheDocument();
+    expect(screen.getByText('1 Update Stok')).toBeInTheDocument();
+    expect(screen.getByText('1 Produk Baru')).toBeInTheDocument();
+    expect(screen.getByText('1 Baris Error')).toBeInTheDocument();
+
+    // Existing SKU keeps SpiritGo selling price (Rp 35.000) while showing Beli POS Rp 30.000
+    const existingRow = screen.getByText('Minyak Goreng Bimoli 2L').closest('tr')!;
+    expect(within(existingRow).getByText('Rp 35.000')).toBeInTheDocument();
+    expect(within(existingRow).getByText(/Beli POS: Rp 30\.000/i)).toBeInTheDocument();
+
+    // Adjusting HPP margin for new products (10%) updates Susu Oat 1L from Rp 20.000 to Rp 22.000
+    const marginInput = screen.getByLabelText(/Margin produk baru \(%\)/i);
+    await user.clear(marginInput);
+    await user.type(marginInput, '10');
+    const newRow = screen.getByText('Susu Oat 1L').closest('tr')!;
+    await waitFor(() => {
+      expect(within(newRow).getByText('Rp 22.000')).toBeInTheDocument();
+    });
+
+    // Preview filter pills work cleanly
+    await user.click(screen.getByRole('button', { name: /Error \(1\)/i }));
+    expect(screen.getByText('Baris Tanpa Kode')).toBeInTheDocument();
+    expect(screen.queryByText('Susu Oat 1L')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Perlu Kategori \(1\)/i }));
+    expect(screen.getByText('Susu Oat 1L')).toBeInTheDocument();
+    expect(screen.queryByText('Minyak Goreng Bimoli 2L')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Semua \(3\)/i }));
+    expect(screen.getByText('Minyak Goreng Bimoli 2L')).toBeInTheDocument();
+
+    // Override category for NEW-888 and commit 2 valid rows
+    await user.selectOptions(
+      screen.getByLabelText(/Kategori untuk Susu Oat 1L/i),
+      'Susu, Kopi & Sirup',
+    );
+    await user.click(screen.getByRole('button', { name: /Simpan 2 Baris ke Katalog/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Pratinjau: pos_sore_test\.xlsx/i)).not.toBeInTheDocument();
+    });
+
+    // Riwayat Import badge increments to 2 and shows the new import log
+    const historyTab = screen.getByRole('tab', { name: /Riwayat Import/i });
+    expect(within(historyTab).getByText('2')).toBeInTheDocument();
+    await user.click(historyTab);
+
+    const newLogRow = (await screen.findByText('pos_sore_test.xlsx')).closest('div')!.parentElement!;
+    expect(within(newLogRow).getByText('1 diperbarui')).toBeInTheDocument();
+    expect(within(newLogRow).getByText('1 baru')).toBeInTheDocument();
+
+    // Verify new product appears in Master Katalog
+    await user.click(
+      within(screen.getByRole('navigation', { name: /Menu Admin Kasir/i })).getByRole('button', {
+        name: /Master Katalog/i,
+      }),
+    );
+    expect(await screen.findByText('Susu Oat 1L')).toBeInTheDocument();
+  });
 });

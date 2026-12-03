@@ -22,9 +22,11 @@ import {
 import { TwoToneHeading } from '../common/BrandMark';
 
 type PreviewFilter = 'all' | 'update' | 'insert' | 'uncategorized' | 'invalid';
+type ImportSubTab = 'import' | 'history';
 
 export function PosImportView() {
   const { products, categories, stockImports, importPosRows, notify } = useSpiritGo();
+  const [subTab, setSubTab] = useState<ImportSubTab>('import');
   const [fileName, setFileName] = useState('');
   const [rawPreviewRows, setRawPreviewRows] = useState<PosImportPreviewRow[]>([]);
   const [categoryOverrides, setCategoryOverrides] = useState<Record<number, string>>({});
@@ -191,113 +193,137 @@ export function PosImportView() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void downloadSamplePosTemplate()}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-fog px-5 py-2.5 text-xs font-bold text-graphite hover:bg-[#ececec]"
+        <div
+          className="inline-flex self-start rounded-spirit bg-fog p-1 sm:self-auto"
+          role="tablist"
+          aria-label="Sub-menu Import Stok POS"
         >
-          <Download className="h-4 w-4 text-ember-orange" />
-          <span>Unduh Template POS (.xlsx)</span>
-        </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'import'}
+            onClick={() => setSubTab('import')}
+            className={`min-h-[42px] rounded-spirit px-5 py-2 text-xs font-bold transition-colors ${
+              subTab === 'import' ? 'bg-graphite text-paper-white' : 'text-[#595959] hover:text-graphite'
+            }`}
+          >
+            Import Stok
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'history'}
+            onClick={() => setSubTab('history')}
+            className={`inline-flex min-h-[42px] items-center gap-2 rounded-spirit px-5 py-2 text-xs font-bold transition-colors ${
+              subTab === 'history' ? 'bg-graphite text-paper-white' : 'text-[#595959] hover:text-graphite'
+            }`}
+          >
+            <span>Riwayat Import</span>
+            {stockImports.length > 0 && (
+              <span
+                className={`rounded-spirit px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                  subTab === 'history'
+                    ? 'bg-[#454545] text-paper-white'
+                    : 'bg-paper-white text-graphite'
+                }`}
+              >
+                {stockImports.length}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
-      {/* Dropzone */}
-      <label className="flex cursor-pointer flex-col items-center justify-center rounded-spirit border-2 border-dashed border-border-strong bg-fog px-6 py-10 text-center transition-colors hover:border-ember-orange">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-paper-white text-ember-orange">
-          <Upload className="h-6 w-6" />
-        </div>
-        <p className="mt-3 text-base font-bold text-graphite">
-          {parsing
-            ? 'Membaca file POS...'
-            : 'Pilih atau letakkan file .xls / .xlsx / .csv hasil export POS'}
-        </p>
-        <p className="mt-1 text-xs text-[#595959]">
-          Mendukung template resmi POS (<code className="font-mono">upload</code> +{' '}
-          <code className="font-mono">kategori</code>) maupun file{' '}
-          <code className="font-mono">.xls/.xlsx/.csv</code>. Kategori diambil langsung dari kolom/sheet{' '}
-          <code className="font-mono">kategori</code> tanpa menebak; baris kosong jatuh ke{' '}
-          <code className="font-mono">Lainnya</code>.
-        </p>
-        <input
-          type="file"
-          accept=".xlsx,.xls,.csv"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) void handleFile(f);
-            e.target.value = '';
-          }}
-        />
-      </label>
-
-      {/* Preview Table */}
-      {previewRows.length > 0 && (
-        <section className="space-y-4 rounded-spirit border border-hairline bg-paper-white p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <FileSpreadsheet className="h-5 w-5 text-ember-orange" />
-              <div>
-                <h2 className="text-base font-bold text-graphite">Pratinjau: {fileName}</h2>
-                <div className="mt-0.5 flex flex-wrap gap-3 text-xs font-bold">
-                  <span className="text-sky-blue tabular-nums">{summary.updates} Update Stok</span>
-                  <span className="text-verdant-green tabular-nums">{summary.inserts} Produk Baru</span>
-                  {summary.invalids > 0 && (
-                    <span className="text-alert-red tabular-nums">{summary.invalids} Baris Error</span>
-                  )}
+      {subTab === 'import' ? (
+        <div className="space-y-6">
+          {/* Compact 2-Column Top Workspace */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Left Column: Upload Dropzone + Template Download */}
+            <section className="flex flex-col justify-between gap-4 rounded-spirit border border-hairline bg-paper-white p-5 lg:col-span-6">
+              <label className="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-[20px] border-2 border-dashed border-border-strong bg-fog px-5 py-6 text-center transition-colors hover:border-ember-orange">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-paper-white text-ember-orange">
+                  <Upload className="h-5 w-5" />
                 </div>
-              </div>
-            </div>
+                <p className="mt-3 text-sm font-bold text-graphite">
+                  {parsing
+                    ? 'Membaca file POS...'
+                    : 'Pilih atau letakkan file .xls / .xlsx / .csv hasil export POS'}
+                </p>
+                <p className="mt-1 text-xs text-[#595959]">
+                  Mendukung template resmi POS (<code className="font-mono">upload</code> +{' '}
+                  <code className="font-mono">kategori</code>) maupun file export harian kasir.
+                </p>
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  aria-label="Unggah file export POS"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleFile(f);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
 
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setRawPreviewRows([]);
-                  setFileName('');
-                }}
-                className="min-h-[44px] rounded-spirit bg-fog px-4 py-2 text-xs font-bold text-graphite"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={committing || summary.updates + summary.inserts === 0}
-                onClick={() => void handleCommit()}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-verdant-green px-5 py-2 text-xs font-bold text-paper-white hover:opacity-95 disabled:opacity-50"
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                <span>
-                  {committing
-                    ? 'Menyimpan...'
-                    : `Simpan ${summary.updates + summary.inserts} Baris ke Katalog`}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs text-[#737373]">
+                  Butuh acuan kolom? Gunakan template resmi SpiritGo.
                 </span>
-              </button>
-            </div>
-          </div>
-
-          {hasCostOnlySource && (
-            <div className="space-y-3 rounded-[20px] border border-[#f6d9a6] bg-[#fff6e5] p-4 text-xs text-graphite">
-              <div>
-                <p className="font-extrabold text-amber">
-                  Format Export POS Terdeteksi (Kolom Harga Beli / HPP)
-                </p>
-                <p className="mt-0.5 text-[#595959]">
-                  File ini berisi <code className="font-mono">harga_beli_update</code>, bukan harga jual
-                  eceran. Atur kebijakan harga agar harga jual anggota tetap akurat:
-                </p>
+                <button
+                  type="button"
+                  onClick={() => void downloadSamplePosTemplate()}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-fog px-4 py-2 text-xs font-bold text-graphite hover:bg-[#ececec]"
+                >
+                  <Download className="h-4 w-4 text-ember-orange" />
+                  <span>Unduh Template POS (.xlsx)</span>
+                </button>
               </div>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <label className="flex cursor-pointer items-center gap-2 font-semibold text-graphite">
+            </section>
+
+            {/* Right Column: HPP Pricing Policy & Sync Rules Summary */}
+            <section className="flex flex-col justify-between gap-4 rounded-spirit border border-hairline bg-paper-white p-5 lg:col-span-6">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-graphite">
+                    Kebijakan Harga HPP &amp; Aturan Sinkronisasi
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#595959]">
+                    Berlaku otomatis jika file POS hanya memuat harga beli (
+                    <code className="font-mono">harga_beli_update</code>).
+                  </p>
+                </div>
+                <span
+                  className={`rounded-spirit px-3 py-1 text-[11px] font-bold ${
+                    hasCostOnlySource
+                      ? 'border border-[#f6d9a6] bg-[#fff6e5] text-amber'
+                      : 'bg-fog text-[#595959]'
+                  }`}
+                >
+                  {hasCostOnlySource ? 'Format HPP Terdeteksi' : 'Siap Atur Kebijakan'}
+                </span>
+              </div>
+
+              <div
+                className={`space-y-3 rounded-[20px] border p-4 text-xs text-graphite ${
+                  hasCostOnlySource
+                    ? 'border-[#f6d9a6] bg-[#fff6e5]'
+                    : 'border-hairline bg-fog'
+                }`}
+              >
+                <label className="flex cursor-pointer items-start gap-2.5 font-semibold text-graphite">
                   <input
                     type="checkbox"
                     checked={preserveExistingPrice}
                     onChange={(e) => setPreserveExistingPrice(e.target.checked)}
-                    className="h-4 w-4 accent-ember-orange"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-ember-orange"
                   />
-                  <span>Pertahankan harga jual SpiritGo untuk produk lama (hanya perbarui stok &amp; nama)</span>
+                  <span>
+                    Pertahankan harga jual SpiritGo untuk produk lama (hanya perbarui stok &amp; nama)
+                  </span>
                 </label>
 
-                <label className="flex items-center gap-2 font-semibold text-graphite">
+                <label className="flex flex-wrap items-center justify-between gap-2 font-semibold text-graphite">
                   <span>Margin produk baru (%):</span>
                   <input
                     type="number"
@@ -305,14 +331,71 @@ export function PosImportView() {
                     max={200}
                     value={costMarginPercent}
                     onChange={(e) => setCostMarginPercent(Math.max(0, Number(e.target.value) || 0))}
-                    className="min-h-[38px] w-20 rounded-spirit border border-hairline bg-paper-white px-3 text-right font-bold tabular-nums"
+                    className="min-h-[38px] w-24 rounded-spirit border border-hairline bg-paper-white px-3 text-right font-bold tabular-nums"
                   />
                 </label>
               </div>
-            </div>
-          )}
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <ul className="space-y-1.5 text-xs text-[#595959]">
+                <li>
+                  • Stok desimal dibulatkan ke bawah (<code className="font-mono">floor</code>) agar
+                  ketersediaan tetap aman.
+                </li>
+                <li>
+                  • Kategori diambil langsung dari kolom/sheet{' '}
+                  <code className="font-mono">kategori</code>; baris kosong masuk ke{' '}
+                  <code className="font-mono">Lainnya</code> dan bisa diubah di pratinjau.
+                </li>
+              </ul>
+            </section>
+          </div>
+
+          {/* Full-width Preview Table */}
+          {previewRows.length > 0 && (
+            <section className="space-y-4 rounded-spirit border border-hairline bg-paper-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <FileSpreadsheet className="h-5 w-5 text-ember-orange" />
+                  <div>
+                    <h2 className="text-base font-bold text-graphite">Pratinjau: {fileName}</h2>
+                    <div className="mt-0.5 flex flex-wrap gap-3 text-xs font-bold">
+                      <span className="text-sky-blue tabular-nums">{summary.updates} Update Stok</span>
+                      <span className="text-verdant-green tabular-nums">{summary.inserts} Produk Baru</span>
+                      {summary.invalids > 0 && (
+                        <span className="text-alert-red tabular-nums">{summary.invalids} Baris Error</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRawPreviewRows([]);
+                      setFileName('');
+                    }}
+                    className="min-h-[44px] rounded-spirit bg-fog px-4 py-2 text-xs font-bold text-graphite"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    disabled={committing || summary.updates + summary.inserts === 0}
+                    onClick={() => void handleCommit()}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-verdant-green px-5 py-2 text-xs font-bold text-paper-white hover:opacity-95 disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>
+                      {committing
+                        ? 'Menyimpan...'
+                        : `Simpan ${summary.updates + summary.inserts} Baris ke Katalog`}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
@@ -533,36 +616,47 @@ export function PosImportView() {
           </div>
         </section>
       )}
-
-      {/* Riwayat Import */}
-      <section className="rounded-spirit bg-fog p-5 space-y-3">
-        <div className="flex items-center gap-2">
-          <History className="h-4 w-4 text-ember-orange" />
-          <h2 className="text-sm font-bold text-graphite">Riwayat Sinkronisasi Stok POS</h2>
         </div>
-
-        {stockImports.length === 0 ? (
-          <p className="text-xs text-[#595959]">Belum ada riwayat unggah POS.</p>
-        ) : (
-          <div className="space-y-2">
-            {stockImports.map((imp) => (
-              <div
-                key={imp.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[18px] bg-paper-white px-4 py-3 text-xs"
-              >
-                <div>
-                  <span className="font-bold text-graphite">{imp.file_name}</span>
-                  <span className="ml-2 text-[#737373]">{formatDateTimeShort(imp.created_at)}</span>
-                </div>
-                <div className="flex gap-3 font-bold tabular-nums">
-                  <span className="text-sky-blue">{imp.updated_count} diperbarui</span>
-                  <span className="text-verdant-green">{imp.inserted_count} baru</span>
-                </div>
-              </div>
-            ))}
+      ) : (
+        /* Riwayat Import */
+        <section className="space-y-4 rounded-spirit border border-hairline bg-paper-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <History className="h-4 w-4 text-ember-orange" />
+              <h2 className="text-sm font-bold text-graphite">Riwayat Sinkronisasi Stok POS</h2>
+            </div>
+            <span className="rounded-spirit bg-fog px-3 py-1 text-xs font-bold text-[#595959] tabular-nums">
+              {stockImports.length} catatan
+            </span>
           </div>
-        )}
-      </section>
+
+          {stockImports.length === 0 ? (
+            <p className="rounded-[18px] bg-fog px-4 py-4 text-xs text-[#595959]">
+              Belum ada riwayat unggah POS.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {stockImports.map((imp) => (
+                <div
+                  key={imp.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[18px] bg-fog px-4 py-3 text-xs"
+                >
+                  <div>
+                    <span className="font-bold text-graphite">{imp.file_name}</span>
+                    <span className="ml-2 text-[#737373] tabular-nums">
+                      {formatDateTimeShort(imp.created_at)}
+                    </span>
+                  </div>
+                  <div className="flex gap-3 font-bold tabular-nums">
+                    <span className="text-sky-blue">{imp.updated_count} diperbarui</span>
+                    <span className="text-verdant-green">{imp.inserted_count} baru</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

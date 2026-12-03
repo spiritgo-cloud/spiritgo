@@ -1,5 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Database, Eye, EyeOff, RotateCcw, Save, Trash2 } from 'lucide-react';
+import {
+  Clock,
+  Database,
+  Eye,
+  EyeOff,
+  HardDrive,
+  RotateCcw,
+  Save,
+  Store,
+  ToggleRight,
+  Trash2,
+} from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { normalizeTime24, validateCheckoutWindow } from '../../utils/formatters';
 import { TwoToneHeading } from '../common/BrandMark';
@@ -65,12 +76,18 @@ export function SettingsView() {
   const {
     settings,
     backendMode,
+    categories,
+    products,
+    users,
+    orders,
+    stockImports,
     saveSettings,
     clearTransactionsOnly,
     clearCatalogAndOrders,
     resetDemo,
     notify,
   } = useSpiritGo();
+  const [subTab, setSubTab] = useState<'store' | 'database'>('store');
   const [confirmClearTx, setConfirmClearTx] = useState(false);
   const [txPassword, setTxPassword] = useState('');
   const [showTxPass, setShowTxPass] = useState(false);
@@ -100,6 +117,14 @@ export function SettingsView() {
     opening_time: openingTime,
     closing_time: closingTime,
   });
+
+  const recordSummary = [
+    { label: 'Kategori', count: categories.length },
+    { label: 'Produk', count: products.length },
+    { label: 'Anggota', count: users.length },
+    { label: 'Pesanan', count: orders.length },
+    { label: 'Riwayat Import POS', count: stockImports.length },
+  ];
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -158,120 +183,269 @@ export function SettingsView() {
 
   return (
     <div className="space-y-6">
-      <TwoToneHeading
-        accent="Pengaturan"
-        rest="Toko"
-        accentTone="orange"
-        as="h1"
-        className="text-[28px]"
-      />
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <TwoToneHeading
+          accent="Pengaturan"
+          rest="Toko & Database"
+          accentTone="orange"
+          as="h1"
+          className="text-[28px]"
+        />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <form
-          onSubmit={handleSave}
-          className="space-y-5 rounded-spirit border border-hairline bg-paper-white p-6 lg:col-span-7"
+        <div
+          role="tablist"
+          aria-label="Sub-tab Pengaturan"
+          className="inline-flex rounded-spirit bg-fog p-1"
         >
-          <div>
-            <label htmlFor="st-name" className="mb-1.5 block text-xs font-bold text-graphite">
-              Nama Koperasi / Toko
-            </label>
-            <input
-              id="st-name"
-              type="text"
-              required
-              value={storeName}
-              onChange={(e) => setStoreName(e.target.value)}
-              className="min-h-[46px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="st-wa" className="mb-1.5 block text-xs font-bold text-graphite">
-              Nomor WhatsApp Admin Kasir (Tujuan Click-to-Chat Checkout)
-            </label>
-            <input
-              id="st-wa"
-              type="text"
-              required
-              value={waNumber}
-              onChange={(e) => setWaNumber(e.target.value)}
-              placeholder="6287771998277"
-              className="min-h-[46px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite tabular-nums"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="st-exp" className="mb-1.5 block text-xs font-bold text-graphite">
-              Batas Waktu Pengambilan (Menit)
-            </label>
-            <input
-              id="st-exp"
-              type="number"
-              min={15}
-              max={480}
-              required
-              value={expiryMinutes}
-              onChange={(e) => setExpiryMinutes(Number(e.target.value))}
-              className="min-h-[46px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite tabular-nums"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Time24Picker
-                idPrefix="st-open"
-                label="Jam Buka Operasional (WITA, 24 Jam)"
-                value={openingTime}
-                onChange={setOpeningTime}
-              />
-              <Time24Picker
-                idPrefix="st-close"
-                label="Jam Tutup Operasional (WITA, 24 Jam)"
-                value={closingTime}
-                onChange={setClosingTime}
-              />
-            </div>
-            <p className="rounded-[14px] bg-fog px-3.5 py-2 text-xs text-[#595959] tabular-nums">
-              Aturan checkout aktif:{' '}
-              <strong className="text-graphite">
-                {previewWindow.earliestHhmm}–{previewWindow.latestHhmm} WITA
-              </strong>{' '}
-              (paling cepat 1 jam sebelum buka, paling lambat 30 menit sebelum tutup).
-            </p>
-          </div>
-
-          <label className="flex cursor-pointer items-center justify-between rounded-spirit bg-fog p-4">
-            <div>
-              <div className="text-sm font-bold text-graphite">Status Layanan Pre-Order</div>
-              <div className="text-xs text-[#595959]">
-                Jika dimatikan, anggota sementara tidak bisa menekan tombol Checkout.
-              </div>
-            </div>
-            <input
-              type="checkbox"
-              checked={isOpen}
-              onChange={(e) => setIsOpen(e.target.checked)}
-              className="h-5 w-5 accent-verdant-green"
-            />
-          </label>
-
           <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex min-h-[48px] items-center gap-2 rounded-spirit bg-graphite px-6 py-3 text-sm font-bold text-paper-white hover:bg-charcoal"
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'store'}
+            onClick={() => setSubTab('store')}
+            className={`min-h-[42px] rounded-spirit px-5 py-2 text-xs font-bold transition-colors ${
+              subTab === 'store' ? 'bg-graphite text-paper-white' : 'text-[#595959] hover:text-graphite'
+            }`}
           >
-            <Save className="h-4 w-4" />
-            <span>{saving ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
+            Pengaturan Toko
           </button>
-        </form>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'database'}
+            onClick={() => setSubTab('database')}
+            className={`min-h-[42px] rounded-spirit px-5 py-2 text-xs font-bold transition-colors ${
+              subTab === 'database' ? 'bg-graphite text-paper-white' : 'text-[#595959] hover:text-graphite'
+            }`}
+          >
+            Pengaturan Database
+          </button>
+        </div>
+      </div>
 
-        <div className="space-y-6 lg:col-span-5">
-          <NotificationVolumeControl
-            title="Volume Suara Notifikasi Kasir"
-            subtitle="Atur keras suara notifikasi saat ada pesanan baru masuk di perangkat kasir ini."
-          />
+      {subTab === 'store' ? (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <form onSubmit={handleSave} className="space-y-4 lg:col-span-7">
+            <section className="space-y-4 rounded-spirit border border-hairline bg-paper-white p-5">
+              <div className="flex items-start gap-2.5">
+                <Store className="mt-0.5 h-5 w-5 shrink-0 text-ember-orange" />
+                <div>
+                  <h2 className="text-base font-bold text-graphite">Identitas &amp; Kontak WhatsApp</h2>
+                  <p className="mt-0.5 text-xs text-[#595959]">
+                    Nama resmi koperasi dan nomor WhatsApp admin kasir untuk tujuan pesan checkout anggota.
+                  </p>
+                </div>
+              </div>
 
-          <section className="space-y-4 rounded-spirit bg-fog p-6">
+              <div className="space-y-4">
+                <div>
+                  <label htmlFor="st-name" className="mb-1.5 block text-xs font-bold text-graphite">
+                    Nama Koperasi / Toko
+                  </label>
+                  <input
+                    id="st-name"
+                    type="text"
+                    required
+                    value={storeName}
+                    onChange={(e) => setStoreName(e.target.value)}
+                    className="min-h-[46px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite focus:border focus:border-ember-orange focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="st-wa" className="mb-1.5 block text-xs font-bold text-graphite">
+                    Nomor WhatsApp Admin Kasir (Tujuan Click-to-Chat Checkout)
+                  </label>
+                  <input
+                    id="st-wa"
+                    type="text"
+                    required
+                    value={waNumber}
+                    onChange={(e) => setWaNumber(e.target.value)}
+                    placeholder="6287771998277"
+                    className="min-h-[46px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section className="space-y-4 rounded-spirit border border-hairline bg-paper-white p-5">
+              <div className="flex items-start gap-2.5">
+                <Clock className="mt-0.5 h-5 w-5 shrink-0 text-ember-orange" />
+                <div>
+                  <h2 className="text-base font-bold text-graphite">
+                    Jam Operasional WITA &amp; Batas Pengambilan
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#595959]">
+                    Tentukan jendela waktu operasional koperasi (zona WITA) dan durasi tunggu pengambilan pesanan.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Time24Picker
+                    idPrefix="st-open"
+                    label="Jam Buka Operasional (WITA, 24 Jam)"
+                    value={openingTime}
+                    onChange={setOpeningTime}
+                  />
+                  <Time24Picker
+                    idPrefix="st-close"
+                    label="Jam Tutup Operasional (WITA, 24 Jam)"
+                    value={closingTime}
+                    onChange={setClosingTime}
+                  />
+                </div>
+                <p className="rounded-[14px] bg-fog px-3.5 py-2 text-xs text-[#595959] tabular-nums">
+                  Aturan checkout aktif:{' '}
+                  <strong className="text-graphite">
+                    {previewWindow.earliestHhmm}–{previewWindow.latestHhmm} WITA
+                  </strong>{' '}
+                  (paling cepat 1 jam sebelum buka, paling lambat 30 menit sebelum tutup).
+                </p>
+
+                <div>
+                  <label htmlFor="st-exp" className="mb-1.5 block text-xs font-bold text-graphite">
+                    Batas Waktu Pengambilan (Menit)
+                  </label>
+                  <input
+                    id="st-exp"
+                    type="number"
+                    min={15}
+                    max={480}
+                    required
+                    value={expiryMinutes}
+                    onChange={(e) => setExpiryMinutes(Number(e.target.value))}
+                    className="min-h-[46px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section className="space-y-3 rounded-spirit border border-hairline bg-paper-white p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <ToggleRight
+                    className={`mt-0.5 h-5 w-5 shrink-0 ${
+                      isOpen ? 'text-verdant-green' : 'text-[#737373]'
+                    }`}
+                  />
+                  <div>
+                    <h2 className="text-base font-bold text-graphite">Status Layanan Pre-Order</h2>
+                    <p className="mt-0.5 text-xs text-[#595959]">
+                      Jika dimatikan, anggota sementara tidak bisa menekan tombol Checkout.
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 rounded-spirit px-3 py-1 text-xs font-extrabold ${
+                    isOpen
+                      ? 'bg-[#eaf9ef] text-verdant-green'
+                      : 'border border-hairline bg-fog text-[#737373]'
+                  }`}
+                >
+                  {isOpen ? 'Aktif' : 'Nonaktif'}
+                </span>
+              </div>
+
+              <label
+                htmlFor="st-preorder"
+                className="flex cursor-pointer items-center justify-between rounded-[18px] bg-fog px-4 py-3"
+              >
+                <span className="text-xs font-bold text-graphite">
+                  Izinkan anggota membuat pesanan baru (Pre-Order)
+                </span>
+                <input
+                  id="st-preorder"
+                  type="checkbox"
+                  aria-label="Status Layanan Pre-Order"
+                  checked={isOpen}
+                  onChange={(e) => setIsOpen(e.target.checked)}
+                  className="h-5 w-5 accent-verdant-green"
+                />
+              </label>
+            </section>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-spirit bg-graphite px-6 py-3 text-sm font-bold text-paper-white hover:bg-charcoal disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" />
+                <span>{saving ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
+              </button>
+            </div>
+          </form>
+
+          <div className="lg:col-span-5">
+            <NotificationVolumeControl
+              surface="white"
+              title="Volume Suara Notifikasi Kasir"
+              subtitle="Atur keras suara notifikasi saat ada pesanan baru masuk di perangkat kasir ini."
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="space-y-6 lg:col-span-5">
+            <section className="space-y-3 rounded-spirit border border-hairline bg-paper-white p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <HardDrive
+                    className={`mt-0.5 h-5 w-5 shrink-0 ${
+                      backendMode === 'supabase' ? 'text-verdant-green' : 'text-ember-orange'
+                    }`}
+                  />
+                  <div>
+                    <h2 className="text-base font-bold text-graphite">Mode Penyimpanan Aktif</h2>
+                    <p className="mt-0.5 text-xs text-[#595959]">
+                      {backendMode === 'supabase'
+                        ? 'Data katalog, anggota, dan pesanan tersinkron langsung ke layanan cloud.'
+                        : 'Aplikasi berjalan pada penyimpanan lokal browser untuk simulasi dan uji coba.'}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 rounded-spirit border px-3 py-1 text-xs font-extrabold ${
+                    backendMode === 'supabase'
+                      ? 'border-[#b7ebc8] bg-[#eaf9ef] text-verdant-green'
+                      : 'border-[#f5dca8] bg-[#fff6e5] text-[#945300]'
+                  }`}
+                >
+                  {backendMode === 'supabase' ? 'Supabase Cloud' : 'Simulasi Lokal'}
+                </span>
+              </div>
+            </section>
+
+            <section
+              aria-label="Ringkasan Data Tersimpan"
+              className="space-y-4 rounded-spirit border border-hairline bg-paper-white p-5"
+            >
+              <div>
+                <h2 className="text-base font-bold text-graphite">Ringkasan Data Tersimpan</h2>
+                <p className="mt-0.5 text-xs text-[#595959]">
+                  Jumlah entri aktif yang saat ini tersimpan di sistem.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                {recordSummary.map((item) => (
+                  <div
+                    key={item.label}
+                    className="flex flex-col justify-between rounded-[18px] bg-fog px-4 py-3 last:col-span-2"
+                  >
+                    <span className="text-xs font-semibold text-[#595959]">{item.label}</span>
+                    <span className="mt-1 text-xl font-extrabold text-graphite tabular-nums">
+                      {item.count}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+
+          <section className="space-y-4 rounded-spirit bg-fog p-6 lg:col-span-7">
             <div className="flex items-center gap-2.5">
               <Database className="h-5 w-5 text-ember-orange" />
               <h2 className="text-base font-bold text-graphite">Pemeliharaan Data Toko</h2>
@@ -425,7 +599,7 @@ export function SettingsView() {
             )}
           </section>
         </div>
-      </div>
+      )}
     </div>
   );
 }

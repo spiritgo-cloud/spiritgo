@@ -19,6 +19,7 @@ import {
   formatRupiah,
   formatWitaPeriodLabel,
   getArchivePeriodOptions,
+  getOrderStatusMeta,
   getOrderWaLockLabel,
   getOrderWitaPeriodYm,
   getProductDetailDescription,
@@ -1029,5 +1030,21 @@ describe('formatters', () => {
         prioritizePriceDrops: true,
       }).map((p) => p.kode_barang),
     ).toEqual(['P1', 'P2', 'P3', 'P4']);
+  });
+
+  it('provides distinct Editorial Ledger (Opsi 1) queue card styles and white non-clashing pills per order status', () => {
+    const statuses = ['PENDING', 'SIAP_DIAMBIL', 'SELESAI', 'DIBATALKAN', 'KADALUARSA'] as const;
+    const metas = statuses.map((s) => getOrderStatusMeta(s));
+
+    const queueBgSet = new Set(metas.map((m) => m.queueBgClass));
+    expect(queueBgSet.size).toBe(5);
+
+    const queueBorderSet = new Set(metas.map((m) => m.queueBorderClass));
+    expect(queueBorderSet.size).toBe(5);
+
+    for (const meta of metas) {
+      expect(meta.queuePillClass).toContain('bg-paper-white');
+      expect(meta.queueBorderClass).toContain('border-l-4');
+    }
   });
 });

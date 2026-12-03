@@ -190,7 +190,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
           <div>
             <TwoToneHeading
               accent={viewTab === 'live' ? 'Antrean' : 'Arsip'}
-              rest={viewTab === 'live' ? 'Pesanan Live' : 'Bulanan'}
+              rest={viewTab === 'live' ? 'Pesanan Masuk' : 'Bulanan'}
               accentTone="orange"
               as="h1"
               className="text-[28px]"
@@ -240,7 +240,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                 : 'text-[#595959] hover:text-graphite'
             }`}
           >
-            Antrean Live ({partition.liveItems.length})
+            Pesanan Masuk ({partition.liveItems.length})
           </button>
           <button
             type="button"

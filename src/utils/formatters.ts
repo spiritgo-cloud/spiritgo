@@ -145,6 +145,9 @@ export function formatCountdown(
 export function getOrderStatusMeta(status: OrderStatus): {
   label: string;
   pillClass: string;
+  queueBgClass: string;
+  queueBorderClass: string;
+  queuePillClass: string;
   dotColor: string;
   isActive: boolean;
 } {
@@ -153,6 +156,9 @@ export function getOrderStatusMeta(status: OrderStatus): {
       return {
         label: 'Menunggu Disiapkan',
         pillClass: 'bg-[#fff6e5] text-[#945300] border border-[#f5dca8]',
+        queueBgClass: 'bg-[#fffcf5]',
+        queueBorderClass: 'border-[#eadec7] border-l-4 border-l-ember-orange',
+        queuePillClass: 'bg-paper-white text-[#945300] border border-[#e8c68e]',
         dotColor: '#ff5406',
         isActive: true,
       };
@@ -160,6 +166,9 @@ export function getOrderStatusMeta(status: OrderStatus): {
       return {
         label: 'Siap Diambil',
         pillClass: 'bg-[#eaf9ef] text-[#00b33f] border border-[#b7ebc8]',
+        queueBgClass: 'bg-[#f6fbf8]',
+        queueBorderClass: 'border-[#c8e4d1] border-l-4 border-l-verdant-green',
+        queuePillClass: 'bg-paper-white text-[#00822c] border border-[#9fdcb4]',
         dotColor: '#00b33f',
         isActive: true,
       };
@@ -167,6 +176,9 @@ export function getOrderStatusMeta(status: OrderStatus): {
       return {
         label: 'Selesai',
         pillClass: 'bg-fog text-graphite border border-hairline',
+        queueBgClass: 'bg-[#f6f6f6]',
+        queueBorderClass: 'border-[#e2e2e2] border-l-4 border-l-[#595959]',
+        queuePillClass: 'bg-paper-white text-graphite border border-border-strong',
         dotColor: '#2f2f2f',
         isActive: false,
       };
@@ -174,6 +186,9 @@ export function getOrderStatusMeta(status: OrderStatus): {
       return {
         label: 'Dibatalkan',
         pillClass: 'bg-[#ffecef] text-[#ff001e] border border-[#ffc6ce]',
+        queueBgClass: 'bg-[#fdf8f8]',
+        queueBorderClass: 'border-[#ebd0d4] border-l-4 border-l-alert-red',
+        queuePillClass: 'bg-paper-white text-[#d90429] border border-[#f3b6bf]',
         dotColor: '#ff001e',
         isActive: false,
       };
@@ -181,6 +196,9 @@ export function getOrderStatusMeta(status: OrderStatus): {
       return {
         label: 'Kadaluarsa',
         pillClass: 'bg-[#ffecef] text-[#ff001e] border border-[#ffc6ce]',
+        queueBgClass: 'bg-[#faf7f4]',
+        queueBorderClass: 'border-[#e2d7cc] border-l-4 border-l-[#945300]',
+        queuePillClass: 'bg-paper-white text-[#d90429] border border-[#f3b6bf]',
         dotColor: '#ff001e',
         isActive: false,
       };

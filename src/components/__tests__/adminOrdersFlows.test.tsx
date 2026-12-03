@@ -23,11 +23,20 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
     expect(await screen.findByText(/Masuk Anggota & Kasir/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Admin · NIK 90001/i }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: /Antrean/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Antrean Pesanan Masuk/i }),
+    ).toBeInTheDocument();
+    const adminNav = screen.getByRole('navigation', { name: /Menu Admin Kasir/i });
+    expect(within(adminNav).getByRole('button', { name: /Pesanan Masuk/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Pesanan Masuk \(/i })).toBeInTheDocument();
+
     const pendingCardText = formatMonthlyOrderCode(2);
     const pendingCardEl = (await screen.findByText(pendingCardText)).closest('article');
     expect(pendingCardEl).not.toBeNull();
+    expect(pendingCardEl!.className).toContain('bg-[#fffcf5]');
+    expect(pendingCardEl!.className).toContain('border-l-ember-orange');
     const pendingCard = within(pendingCardEl!);
+    expect(pendingCard.getByText('Menunggu Disiapkan').className).toContain('bg-paper-white');
 
     expect(screen.queryByText(/WA Terkirim/i)).not.toBeInTheDocument();
     expect(pendingCard.queryByRole('link', { name: /Kirim Pesan/i })).not.toBeInTheDocument();
@@ -41,6 +50,9 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
         pendingCard.queryByRole('button', { name: /Tandai Siap Diambil/i }),
       ).not.toBeInTheDocument();
     });
+    expect(pendingCardEl!.className).toContain('bg-[#f6fbf8]');
+    expect(pendingCardEl!.className).toContain('border-l-verdant-green');
+    expect(pendingCard.getByText('Siap Diambil').className).toContain('bg-paper-white');
 
     const waLink = await pendingCard.findByRole('link', { name: /Kirim Pesan/i });
     expect(waLink.getAttribute('href')).toContain('SIAP%20DIAMBIL');
@@ -54,6 +66,9 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
       expect(pendingCard.queryByRole('link', { name: /Kirim Pesan/i })).not.toBeInTheDocument();
       expect(pendingCard.getByText('Selesai')).toBeInTheDocument();
     });
+    expect(pendingCardEl!.className).toContain('bg-[#f6f6f6]');
+    expect(pendingCardEl!.className).toContain('border-l-[#595959]');
+    expect(pendingCard.getByText('Selesai').className).toContain('bg-paper-white');
   });
 
   it('separates Antrean Live from read-only Arsip Bulanan, tracks Limpahan Bulan Lalu, and scopes monthly Selesai KPI', async () => {
@@ -156,8 +171,9 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
     expect(screen.getByText('SPG-1000040')).toBeInTheDocument();
     expect(screen.queryByText('SPG-0900012')).not.toBeInTheDocument();
 
-    // Read-only: no status-change action buttons in archive cards
+    // Read-only: no status-change action buttons in archive cards, and status card tint applies
     const archivedCarryoverCard = screen.getByText('SPG-1000040').closest('article')!;
+    expect(archivedCarryoverCard.className).toContain('bg-[#f6f6f6]');
     expect(
       within(archivedCarryoverCard).queryByRole('button', {
         name: /Tandai Siap Diambil|Langsung Selesai|Selesaikan|Batalkan/i,
@@ -167,10 +183,12 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
     // Period KPI summary for Oktober 2026: 2 completed, Rp 65.500 (35.500 + 30.000), 0 cancelled/expired
     expect(screen.getByText('Rp 65.500')).toBeInTheDocument();
 
-    // 4. Filter by Semua Bulan in selected year -> September DIBATALKAN order appears
+    // 4. Filter by Semua Bulan in selected year -> September DIBATALKAN order appears with its status tint
     const monthSelect = screen.getByLabelText(/Filter bulan arsip/i);
     await user.selectOptions(monthSelect, 'ALL');
-    expect(await screen.findByText('SPG-0900012')).toBeInTheDocument();
+    const cancelledArchiveCard = (await screen.findByText('SPG-0900012')).closest('article')!;
+    expect(cancelledArchiveCard.className).toContain('bg-[#fdf8f8]');
+    expect(cancelledArchiveCard.className).toContain('border-l-alert-red');
 
     // 5. Search by order code / NIK and verify Export button state
     const exportBtn = screen.getByRole('button', { name: /Ekspor Excel/i });

@@ -55,8 +55,8 @@ export function OrderQueueRow({
 
   return (
     <article
-      className={`overflow-hidden rounded-xl border bg-paper-white ${
-        isHighlighted ? 'border-2 border-ember-orange' : 'border-hairline'
+      className={`overflow-hidden rounded-xl border transition-colors ${meta.queueBgClass} ${
+        isHighlighted ? 'border-2 border-ember-orange' : meta.queueBorderClass
       }`}
     >
       {/* Compact Row */}
@@ -68,7 +68,7 @@ export function OrderQueueRow({
               {order.order_code}
             </span>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[11px] font-semibold ${meta.pillClass}`}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[11px] font-semibold ${meta.queuePillClass}`}
             >
               <span
                 className="h-1.5 w-1.5 rounded-full"
@@ -84,7 +84,9 @@ export function OrderQueueRow({
             {!readOnly && meta.isActive && (
               <span
                 className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                  countdown.urgent ? 'bg-[#ffecef] text-alert-red' : 'bg-fog text-graphite'
+                  countdown.urgent
+                    ? 'border border-[#ffc6ce] bg-[#ffecef] text-alert-red'
+                    : 'border border-hairline bg-paper-white text-graphite'
                 }`}
               >
                 <Clock className="h-3 w-3" />
@@ -114,7 +116,7 @@ export function OrderQueueRow({
           </span>
 
           {readOnly ? (
-            <span className="rounded-lg bg-fog px-2.5 py-1 text-[11px] font-semibold text-[#737373]">
+            <span className="rounded-lg border border-hairline bg-paper-white px-2.5 py-1 text-[11px] font-semibold text-[#595959]">
               Arsip · Baca Saja
             </span>
           ) : (
@@ -158,7 +160,7 @@ export function OrderQueueRow({
                       <span>Kirim Pesan</span>
                     </a>
                   ) : (
-                    <span className="inline-flex min-h-[36px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-hairline bg-fog px-3 py-1.5 text-xs font-semibold text-[#737373]">
+                    <span className="inline-flex min-h-[36px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-hairline bg-paper-white px-3 py-1.5 text-xs font-semibold text-[#737373]">
                       <WhatsAppIcon className="h-3.5 w-3.5 shrink-0" />
                       <span>No. WA belum ada</span>
                     </span>
@@ -195,7 +197,7 @@ export function OrderQueueRow({
             aria-expanded={expanded}
             aria-label={`Detail pesanan ${order.order_code}`}
             onClick={() => setExpanded((prev) => !prev)}
-            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-fog px-2.5 py-1.5 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec]"
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-hairline bg-paper-white px-2.5 py-1.5 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
           >
             <span>Detail</span>
             {expanded ? (
@@ -209,10 +211,13 @@ export function OrderQueueRow({
 
       {/* Expandable Item & Notes Detail */}
       {expanded && (
-        <div className="space-y-2 border-t border-hairline bg-fog/60 px-4 py-3">
+        <div className="space-y-2 border-t border-hairline bg-[#fafafa] px-4 py-3">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {grouped.map((grp) => (
-              <div key={grp.category} className="space-y-1 rounded-lg bg-paper-white px-3 py-2">
+              <div
+                key={grp.category}
+                className="space-y-1 rounded-lg border border-hairline bg-paper-white px-3 py-2"
+              >
                 <div className="text-[11px] font-semibold text-ember-orange">{grp.category}</div>
                 <ul className="space-y-1">
                   {grp.items.map((item) => (

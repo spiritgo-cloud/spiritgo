@@ -43,7 +43,7 @@ export function AdminShell({
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
   }> = [
-    { id: 'orders', label: 'Antrean Pesanan', icon: ClipboardList, badge: pendingCount },
+    { id: 'orders', label: 'Pesanan Masuk', icon: ClipboardList, badge: pendingCount },
     { id: 'import', label: 'Import Stok POS', icon: FileSpreadsheet },
     { id: 'catalog', label: 'Master Katalog', icon: Package },
     { id: 'members', label: 'Data Anggota', icon: Users },

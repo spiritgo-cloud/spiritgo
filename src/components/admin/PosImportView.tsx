@@ -240,7 +240,7 @@ export function PosImportView() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Left Column: Upload Dropzone + Template Download */}
             <section className="flex flex-col justify-between gap-4 rounded-spirit border border-hairline bg-paper-white p-5 lg:col-span-6">
-              <label className="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-[20px] border-2 border-dashed border-border-strong bg-fog px-5 py-6 text-center transition-colors hover:border-ember-orange">
+              <label className="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-spirit border-2 border-dashed border-border-strong bg-fog px-5 py-6 text-center transition-colors hover:border-ember-orange">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-paper-white text-ember-orange">
                   <Upload className="h-5 w-5" />
                 </div>
@@ -305,10 +305,8 @@ export function PosImportView() {
               </div>
 
               <div
-                className={`space-y-3 rounded-[20px] border p-4 text-xs text-graphite ${
-                  hasCostOnlySource
-                    ? 'border-[#f6d9a6] bg-[#fff6e5]'
-                    : 'border-hairline bg-fog'
+                className={`space-y-3 rounded-spirit border bg-fog p-4 text-xs text-graphite ${
+                  hasCostOnlySource ? 'border-[#f5dca8]' : 'border-hairline'
                 }`}
               >
                 <label className="flex cursor-pointer items-start gap-2.5 font-semibold text-graphite">
@@ -323,17 +321,20 @@ export function PosImportView() {
                   </span>
                 </label>
 
-                <label className="flex flex-wrap items-center justify-between gap-2 font-semibold text-graphite">
-                  <span>Margin produk baru (%):</span>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="pos-cost-margin" className="block font-semibold text-graphite">
+                    Margin produk baru (%):
+                  </label>
                   <input
+                    id="pos-cost-margin"
                     type="number"
                     min={0}
                     max={200}
                     value={costMarginPercent}
                     onChange={(e) => setCostMarginPercent(Math.max(0, Number(e.target.value) || 0))}
-                    className="min-h-[38px] w-24 rounded-spirit border border-hairline bg-paper-white px-3 text-right font-bold tabular-nums"
+                    className="min-h-[42px] w-full rounded-spirit border border-hairline bg-paper-white px-4 font-bold text-graphite tabular-nums focus:border-ember-orange focus:outline-none sm:w-36"
                   />
-                </label>
+                </div>
               </div>
 
               <ul className="space-y-1.5 text-xs text-[#595959]">
@@ -631,7 +632,7 @@ export function PosImportView() {
           </div>
 
           {stockImports.length === 0 ? (
-            <p className="rounded-[18px] bg-fog px-4 py-4 text-xs text-[#595959]">
+            <p className="rounded-spirit bg-fog px-4 py-4 text-xs text-[#595959]">
               Belum ada riwayat unggah POS.
             </p>
           ) : (
@@ -639,7 +640,7 @@ export function PosImportView() {
               {stockImports.map((imp) => (
                 <div
                   key={imp.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[18px] bg-fog px-4 py-3 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-spirit bg-fog px-4 py-3 text-xs"
                 >
                   <div>
                     <span className="font-bold text-graphite">{imp.file_name}</span>

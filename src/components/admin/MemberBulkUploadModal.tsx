@@ -187,7 +187,7 @@ export function MemberBulkUploadModal({
           )}
 
           {importing && (
-            <div className="space-y-2 rounded-[20px] border border-hairline bg-fog p-4">
+            <div className="space-y-2 rounded-spirit border border-hairline bg-fog p-4">
               <div className="flex items-center justify-between text-xs font-bold text-graphite">
                 <span>Menambahkan akun anggota baru secara bertahap...</span>
                 <span className="tabular-nums">
@@ -204,7 +204,7 @@ export function MemberBulkUploadModal({
           )}
 
           {importResult && (
-            <div className="space-y-3 rounded-[20px] border border-hairline bg-fog p-4">
+            <div className="space-y-3 rounded-spirit border border-hairline bg-fog p-4">
               <div className="flex items-center gap-2 text-sm font-bold text-graphite">
                 <CheckCircle2 className="h-5 w-5 text-verdant-green" />
                 <span>Ringkasan Upload Massal Anggota</span>
@@ -223,9 +223,15 @@ export function MemberBulkUploadModal({
                 )}
               </div>
               {importResult.failed.length > 0 && (
-                <div className="space-y-1.5 rounded-[14px] border border-[#f5c2c7] bg-[#ffecef] p-3 text-xs text-alert-red">
-                  <p className="font-bold">Detail baris gagal saat penyimpanan:</p>
-                  <ul className="list-disc space-y-1 pl-4">
+                <div className="space-y-2 rounded-spirit border border-[#f5c2c7] bg-paper-white p-4 text-xs text-graphite">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-spirit border border-[#f5c2c7] bg-[#ffecef] px-2.5 py-0.5 text-[11px] font-bold text-alert-red">
+                      <AlertTriangle className="h-3 w-3" />
+                      Gagal Simpan
+                    </span>
+                    <p className="font-bold text-graphite">Detail baris gagal saat penyimpanan:</p>
+                  </div>
+                  <ul className="list-disc space-y-1 pl-4 text-[#595959]">
                     {importResult.failed.map((item) => (
                       <li key={`${item.rowIndex}-${item.nik}`} className="tabular-nums">
                         Baris {item.rowIndex} · NIK {item.nik} ({item.nama_lengkap}): {item.error}
@@ -257,7 +263,7 @@ export function MemberBulkUploadModal({
                 </div>
               </div>
 
-              <div className="max-h-[300px] overflow-auto rounded-[20px] border border-hairline">
+              <div className="max-h-[300px] overflow-auto rounded-spirit border border-hairline">
                 <table className="w-full min-w-[680px] text-left text-xs">
                   <thead className="sticky top-0 bg-fog text-[#737373]">
                     <tr className="border-b border-hairline font-bold">

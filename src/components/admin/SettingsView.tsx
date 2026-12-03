@@ -350,7 +350,7 @@ export function SettingsView() {
 
               <label
                 htmlFor="st-preorder"
-                className="flex cursor-pointer items-center justify-between rounded-[18px] bg-fog px-4 py-3"
+                className="flex cursor-pointer items-center justify-between rounded-spirit bg-fog px-4 py-3"
               >
                 <span className="text-xs font-bold text-graphite">
                   Izinkan anggota membuat pesanan baru (Pre-Order)
@@ -433,7 +433,7 @@ export function SettingsView() {
                 {recordSummary.map((item) => (
                   <div
                     key={item.label}
-                    className="flex flex-col justify-between rounded-[18px] bg-fog px-4 py-3 last:col-span-2"
+                    className="flex flex-col justify-between rounded-spirit bg-fog px-4 py-3 last:col-span-2"
                   >
                     <span className="text-xs font-semibold text-[#595959]">{item.label}</span>
                     <span className="mt-1 text-xl font-extrabold text-graphite tabular-nums">

@@ -60,98 +60,10 @@ export function buildMemberPreviewRows(
     const role: UserRole = roleLower === 'admin' ? 'admin' : 'anggota';
     const password = rawPassword || '123456';
 
-    if (!nik) {
-      result.push({
-        rowIndex,
-        nik: `(Baris ${rowIndex})`,
-        nama_lengkap: nama_lengkap || '-',
-        no_wa,
-        role,
-        rawRole,
-        password,
-        action: 'invalid',
-        error: 'Kolom NIK wajib diisi.',
-      });
-      return;
-    }
-
-    if (!nama_lengkap) {
-      result.push({
-        rowIndex,
-        nik,
-        nama_lengkap: '-',
-        no_wa,
-        role,
-        rawRole,
-        password,
-        action: 'invalid',
-        error: 'Kolom Nama Lengkap wajib diisi.',
-      });
-      return;
-    }
-
-    const nikLower = nik.toLowerCase();
-    if (seenNiksInFile.has(nikLower)) {
-      result.push({
-        rowIndex,
-        nik,
-        nama_lengkap,
-        no_wa,
-        role,
-        rawRole,
-        password,
-        action: 'invalid',
-        error: `NIK ${nik} duplikat di dalam file.`,
-      });
-      return;
-    }
-    seenNiksInFile.add(nikLower);
-
-    if (existingNikSet.has(nikLower)) {
-      result.push({
-        rowIndex,
-        nik,
-        nama_lengkap,
-        no_wa,
-        role,
-        rawRole,
-        password,
-        action: 'skip',
-      });
-      return;
-    }
-
-    if (rawRole !== '' && roleLower !== 'anggota' && roleLower !== 'admin') {
-      result.push({
-        rowIndex,
-        nik,
-        nama_lengkap,
-        no_wa,
-        role: 'anggota',
-        rawRole,
-        password,
-        action: 'invalid',
-        error: `Role "${rawRole}" tidak valid (isi anggota atau admin).`,
-      });
-      return;
-    }
-
-    if (rawPassword !== '' && rawPassword.length < 6) {
-      result.push({
-        rowIndex,
-        nik,
-        nama_lengkap,
-        no_wa,
-        role,
-        rawRole,
-        password,
-        action: 'invalid',
-        error: 'Password / PIN minimal 6 karakter.',
-      });
-      return;
-    }
-
-    result.push({
+    const buildRow = (
+      action: MemberImportPreviewRow['action'],
+      overrides: Partial<MemberImportPreviewRow> = {},
+    ): MemberImportPreviewRow => ({
       rowIndex,
       nik,
       nama_lengkap,
@@ -159,8 +71,67 @@ export function buildMemberPreviewRows(
       role,
       rawRole,
       password,
-      action: 'create',
+      action,
+      ...overrides,
     });
+
+    if (!nik) {
+      result.push(
+        buildRow('invalid', {
+          nik: `(Baris ${rowIndex})`,
+          nama_lengkap: nama_lengkap || '-',
+          error: 'Kolom NIK wajib diisi.',
+        }),
+      );
+      return;
+    }
+
+    if (!nama_lengkap) {
+      result.push(
+        buildRow('invalid', {
+          nama_lengkap: '-',
+          error: 'Kolom Nama Lengkap wajib diisi.',
+        }),
+      );
+      return;
+    }
+
+    const nikLower = nik.toLowerCase();
+    if (seenNiksInFile.has(nikLower)) {
+      result.push(
+        buildRow('invalid', {
+          error: `NIK ${nik} duplikat di dalam file.`,
+        }),
+      );
+      return;
+    }
+    seenNiksInFile.add(nikLower);
+
+    if (existingNikSet.has(nikLower)) {
+      result.push(buildRow('skip'));
+      return;
+    }
+
+    if (rawRole !== '' && roleLower !== 'anggota' && roleLower !== 'admin') {
+      result.push(
+        buildRow('invalid', {
+          role: 'anggota',
+          error: `Role "${rawRole}" tidak valid (isi anggota atau admin).`,
+        }),
+      );
+      return;
+    }
+
+    if (rawPassword !== '' && rawPassword.length < 6) {
+      result.push(
+        buildRow('invalid', {
+          error: 'Password / PIN minimal 6 karakter.',
+        }),
+      );
+      return;
+    }
+
+    result.push(buildRow('create'));
   });
 
   return result;

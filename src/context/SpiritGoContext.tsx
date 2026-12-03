@@ -16,6 +16,7 @@ import {
 } from '../types/spiritgo';
 import * as svc from '../services/spiritgoService';
 import { CompressedImageResult } from '../utils/imageOptimizer';
+import { extractCreatableMembers } from '../utils/memberParser';
 import {
   clampSoundVolume,
   isNotificationAudioUnlocked,
@@ -586,9 +587,9 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
         onProgress?: (progress: { processed: number; total: number }) => void;
       },
     ): Promise<MemberBulkImportResult> => {
-      const creatableRows = rows.filter((r) => r.action === 'create');
+      const creatableMembers = extractCreatableMembers(rows);
       const skipped = rows.filter((r) => r.action === 'skip').length;
-      const total = creatableRows.length;
+      const total = creatableMembers.length;
 
       let created = 0;
       let processed = 0;
@@ -596,21 +597,16 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
 
       options?.onProgress?.({ processed: 0, total });
 
-      for (const row of creatableRows) {
+      for (const [idx, member] of creatableMembers.entries()) {
         try {
-          await svc.createMember({
-            nik: row.nik,
-            nama_lengkap: row.nama_lengkap,
-            no_wa: row.no_wa,
-            role: row.role,
-            password: row.password,
-          });
+          await svc.createMember(member);
           created += 1;
         } catch (err) {
+          const matchedRow = rows.find((r) => r.nik === member.nik && r.action === 'create');
           failed.push({
-            rowIndex: row.rowIndex,
-            nik: row.nik,
-            nama_lengkap: row.nama_lengkap,
+            rowIndex: matchedRow?.rowIndex ?? idx + 1,
+            nik: member.nik,
+            nama_lengkap: member.nama_lengkap,
             error: (err as Error).message || 'Gagal menambah anggota.',
           });
         } finally {

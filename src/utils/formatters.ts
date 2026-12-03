@@ -623,6 +623,12 @@ export function summarizeCatalogCategories(products: Product[]): CatalogCategory
   };
 }
 
+export function compareOrdersNewestFirst(a: Order, b: Order): number {
+  const aTime = Date.parse(a.created_at) || 0;
+  const bTime = Date.parse(b.created_at) || 0;
+  return bTime - aTime || b.order_code.localeCompare(a.order_code);
+}
+
 /**
  * Urutan antrean Kasir/Admin (FIFO):
  * 1. Pesanan aktif (PENDING / SIAP_DIAMBIL) selalu di atas dan urut FIFO (terlama -> terbaru).
@@ -637,12 +643,7 @@ export function sortAdminOrdersFifo(orders: Order[]): Order[] {
     const bActive = isActiveOrder(b.status);
     if (aActive !== bActive) return aActive ? -1 : 1;
 
-    const aTime = Date.parse(a.created_at) || 0;
-    const bTime = Date.parse(b.created_at) || 0;
-    if (aActive) {
-      return aTime - bTime || a.order_code.localeCompare(b.order_code);
-    }
-    return bTime - aTime || b.order_code.localeCompare(a.order_code);
+    return aActive ? compareOrdersNewestFirst(b, a) : compareOrdersNewestFirst(a, b);
   });
 }
 
@@ -716,11 +717,7 @@ export function partitionAdminOrdersByWitaMonth(
     };
   });
 
-  const archivedOrders = [...archivedRaw].sort(
-    (a, b) =>
-      (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0) ||
-      b.order_code.localeCompare(a.order_code),
-  );
+  const archivedOrders = [...archivedRaw].sort(compareOrdersNewestFirst);
 
   return {
     currentPeriodYm,
@@ -821,11 +818,7 @@ export function filterArchivedOrders(
     );
   });
 
-  return filtered.sort(
-    (a, b) =>
-      (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0) ||
-      b.order_code.localeCompare(a.order_code),
-  );
+  return filtered.sort(compareOrdersNewestFirst);
 }
 
 export interface ArchivePeriodSummary {

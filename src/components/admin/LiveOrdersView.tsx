@@ -39,14 +39,23 @@ import { TwoToneHeading } from '../common/BrandMark';
 type ViewTab = 'live' | 'archive';
 type FilterTab = 'ALL' | 'PENDING' | 'SIAP_DIAMBIL' | 'SELESAI' | 'CLOSED';
 
+function isOrderHighlighted(
+  orderCode: string,
+  highlightedOrderCode?: string | null,
+): boolean {
+  return Boolean(
+    highlightedOrderCode && orderCode.toLowerCase() === highlightedOrderCode.toLowerCase(),
+  );
+}
+
 interface AdminOrderCardProps {
   order: Order;
   isCarryover?: boolean;
   readOnly?: boolean;
   nowMs: number;
-  busy: boolean;
+  busy?: boolean;
   isHighlighted: boolean;
-  onAction: (orderId: string, nextStatus: OrderStatus) => Promise<void>;
+  onAction?: (orderId: string, nextStatus: OrderStatus) => Promise<void>;
 }
 
 function AdminOrderCard({
@@ -54,7 +63,7 @@ function AdminOrderCard({
   isCarryover = false,
   readOnly = false,
   nowMs,
-  busy,
+  busy = false,
   isHighlighted,
   onAction,
 }: AdminOrderCardProps) {
@@ -174,7 +183,7 @@ function AdminOrderCard({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void onAction(order.id, 'SIAP_DIAMBIL')}
+                  onClick={() => void onAction?.(order.id, 'SIAP_DIAMBIL')}
                   className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-ember-orange px-4 py-2 text-xs font-bold text-paper-white hover:bg-signal-red-orange disabled:opacity-50"
                 >
                   <PackageCheck className="h-4 w-4" />
@@ -183,7 +192,7 @@ function AdminOrderCard({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void onAction(order.id, 'SELESAI')}
+                  onClick={() => void onAction?.(order.id, 'SELESAI')}
                   className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite hover:bg-fog disabled:opacity-50"
                 >
                   <Check className="h-4 w-4 text-verdant-green" />
@@ -214,7 +223,7 @@ function AdminOrderCard({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void onAction(order.id, 'SELESAI')}
+                  onClick={() => void onAction?.(order.id, 'SELESAI')}
                   className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-verdant-green px-4 py-2 text-xs font-bold text-paper-white hover:opacity-95 disabled:opacity-50"
                 >
                   <CheckCheck className="h-4 w-4" />
@@ -227,7 +236,7 @@ function AdminOrderCard({
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void onAction(order.id, 'DIBATALKAN')}
+                onClick={() => void onAction?.(order.id, 'DIBATALKAN')}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-fog px-3.5 py-2 text-xs font-bold text-alert-red hover:bg-[#ffecef] disabled:opacity-50"
               >
                 <XCircle className="h-4 w-4" />
@@ -280,9 +289,8 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
 
   useEffect(() => {
     if (!highlightedOrderCode) return;
-    const targetLower = highlightedOrderCode.toLowerCase();
-    const inArchived = partition.archivedOrders.find(
-      (o) => o.order_code.toLowerCase() === targetLower,
+    const inArchived = partition.archivedOrders.find((o) =>
+      isOrderHighlighted(o.order_code, highlightedOrderCode),
     );
     if (inArchived) {
       const ym = getOrderWitaPeriodYm(inArchived.created_at);
@@ -291,7 +299,9 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
       if (y) setArchiveYear(y);
       if (m) setArchiveMonth(m);
     } else if (
-      partition.liveItems.some((item) => item.order.order_code.toLowerCase() === targetLower)
+      partition.liveItems.some((item) =>
+        isOrderHighlighted(item.order.order_code, highlightedOrderCode),
+      )
     ) {
       setViewTab('live');
     }
@@ -494,10 +504,15 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
           </div>
 
           {partition.carryoverCount > 0 && (
-            <div className="rounded-spirit border border-[#f5dca8] bg-[#fff6e5] px-4 py-3 text-xs font-bold text-[#945300] tabular-nums">
-              Terdapat {partition.carryoverCount} pesanan aktif Limpahan Bulan Lalu yang masih
-              menunggu penyelesaian. Pesanan akan otomatis berpindah ke Arsip Bulanan setelah
-              berstatus final.
+            <div className="flex flex-wrap items-center gap-2.5 rounded-spirit border border-[#f5dca8] bg-paper-white px-4 py-3 text-xs tabular-nums">
+              <span className="inline-flex shrink-0 items-center rounded-spirit border border-[#f5dca8] bg-[#fff6e5] px-2.5 py-0.5 text-[11px] font-bold text-[#945300]">
+                Limpahan Bulan Lalu
+              </span>
+              <p className="font-semibold text-[#595959]">
+                Terdapat <strong className="font-bold text-graphite">{partition.carryoverCount}</strong>{' '}
+                pesanan aktif Limpahan Bulan Lalu yang masih menunggu penyelesaian. Pesanan akan
+                otomatis berpindah ke Arsip Bulanan setelah berstatus final.
+              </p>
             </div>
           )}
 
@@ -537,23 +552,17 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-              {filteredLiveItems.map(({ order, isCarryover }) => {
-                const isHighlighted = Boolean(
-                  highlightedOrderCode &&
-                    order.order_code.toLowerCase() === highlightedOrderCode.toLowerCase(),
-                );
-                return (
-                  <AdminOrderCard
-                    key={order.id}
-                    order={order}
-                    isCarryover={isCarryover}
-                    nowMs={nowMs}
-                    busy={busyId === order.id}
-                    isHighlighted={isHighlighted}
-                    onAction={handleAction}
-                  />
-                );
-              })}
+              {filteredLiveItems.map(({ order, isCarryover }) => (
+                <AdminOrderCard
+                  key={order.id}
+                  order={order}
+                  isCarryover={isCarryover}
+                  nowMs={nowMs}
+                  busy={busyId === order.id}
+                  isHighlighted={isOrderHighlighted(order.order_code, highlightedOrderCode)}
+                  onAction={handleAction}
+                />
+              ))}
             </div>
           )}
         </div>
@@ -671,23 +680,15 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                  {filteredArchivedOrders.map((order) => {
-                    const isHighlighted = Boolean(
-                      highlightedOrderCode &&
-                        order.order_code.toLowerCase() === highlightedOrderCode.toLowerCase(),
-                    );
-                    return (
-                      <AdminOrderCard
-                        key={order.id}
-                        order={order}
-                        readOnly
-                        nowMs={nowMs}
-                        busy={false}
-                        isHighlighted={isHighlighted}
-                        onAction={handleAction}
-                      />
-                    );
-                  })}
+                  {filteredArchivedOrders.map((order) => (
+                    <AdminOrderCard
+                      key={order.id}
+                      order={order}
+                      readOnly
+                      nowMs={nowMs}
+                      isHighlighted={isOrderHighlighted(order.order_code, highlightedOrderCode)}
+                    />
+                  ))}
                 </div>
               )}
             </>

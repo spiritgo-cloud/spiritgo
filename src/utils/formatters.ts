@@ -550,18 +550,92 @@ export type CatalogSortMode = 'default' | 'available' | 'price-asc';
 
 export type CatalogStockFilter = 'all' | 'available' | 'low' | 'out_of_stock';
 
+export interface ProductPriceDropMeta {
+  hasPriceDrop: boolean;
+  previousPrice: number | null;
+  discountPercent: number;
+  badgeLabel: string;
+}
+
+/** Menghitung meta penurunan harga ("Hemat X%"). Hanya aktif bila stok tersedia (> 0) & harga turun. */
+export function getProductPriceDropMeta(
+  product: Pick<Product, 'harga_satuan' | 'harga_sebelumnya' | 'stok_tersedia'>,
+): ProductPriceDropMeta {
+  const prev = product.harga_sebelumnya;
+  if (
+    product.stok_tersedia <= 0 ||
+    typeof prev !== 'number' ||
+    !Number.isFinite(prev) ||
+    prev <= product.harga_satuan ||
+    product.harga_satuan < 0
+  ) {
+    return {
+      hasPriceDrop: false,
+      previousPrice: null,
+      discountPercent: 0,
+      badgeLabel: '',
+    };
+  }
+  const rawPct = Math.round(((prev - product.harga_satuan) / prev) * 100);
+  const discountPercent = Math.max(1, Math.min(99, rawPct));
+  return {
+    hasPriceDrop: true,
+    previousPrice: prev,
+    discountPercent,
+    badgeLabel: `Hemat ${discountPercent}%`,
+  };
+}
+
+/**
+ * Menentukan nilai `harga_sebelumnya` berikutnya saat produk diedit atau disinkronkan dari POS:
+ * - Harga turun  -> simpan harga lama
+ * - Harga naik   -> reset ke null
+ * - Harga sama   -> pertahankan harga_sebelumnya (Pilihan 1)
+ */
+export function resolveNextPreviousPrice(
+  previousProduct: Pick<Product, 'harga_satuan' | 'harga_sebelumnya'> | undefined,
+  nextPrice: number,
+  clearPriceDrop = false,
+): number | null {
+  if (clearPriceDrop || !previousProduct) return null;
+  if (nextPrice < previousProduct.harga_satuan) {
+    return previousProduct.harga_satuan;
+  }
+  if (nextPrice > previousProduct.harga_satuan) {
+    return null;
+  }
+  return previousProduct.harga_sebelumnya ?? null;
+}
+
 /**
  * Sorts products so in-stock items (`stok_tersedia > 0`) always precede out-of-stock items (`<= 0`).
- * Within each stock tier, `default` preserves original sequence, while `price-asc` / `available` sort numerically.
+ * When `prioritizePriceDrops` is true (category `ALL` in `default` sort), discounted items float to the top by highest % saved.
  */
 export function sortCatalogProducts(
   items: Product[],
   sortMode: CatalogSortMode = 'default',
+  options?: { prioritizePriceDrops?: boolean },
 ): Product[] {
+  const prioritizePriceDrops = Boolean(options?.prioritizePriceDrops) && sortMode === 'default';
   return [...items].sort((a, b) => {
     const aOut = a.stok_tersedia > 0 ? 0 : 1;
     const bOut = b.stok_tersedia > 0 ? 0 : 1;
     if (aOut !== bOut) return aOut - bOut;
+
+    if (prioritizePriceDrops && aOut === 0) {
+      const aDrop = getProductPriceDropMeta(a);
+      const bDrop = getProductPriceDropMeta(b);
+      if (aDrop.hasPriceDrop !== bDrop.hasPriceDrop) {
+        return aDrop.hasPriceDrop ? -1 : 1;
+      }
+      if (
+        aDrop.hasPriceDrop &&
+        bDrop.hasPriceDrop &&
+        bDrop.discountPercent !== aDrop.discountPercent
+      ) {
+        return bDrop.discountPercent - aDrop.discountPercent;
+      }
+    }
 
     if (sortMode === 'price-asc') return a.harga_satuan - b.harga_satuan;
     if (sortMode === 'available') return b.stok_tersedia - a.stok_tersedia;
@@ -586,12 +660,17 @@ export function filterAndSortCatalogProducts(
     categoryMap?: Map<string, Category>;
     includeInactive?: boolean;
     includeOutOfStock?: boolean;
+    prioritizePriceDrops?: boolean;
   },
 ): Product[] {
   const q = options.searchQuery.trim().toLowerCase();
   const sortMode = options.sortMode ?? 'default';
   const stockFilter = options.stockFilter ?? 'all';
   const includeOutOfStock = options.includeOutOfStock ?? true;
+  const prioritizePriceDrops =
+    Boolean(options.prioritizePriceDrops) &&
+    options.selectedCategoryId === 'ALL' &&
+    sortMode === 'default';
 
   const filtered = products.filter((p) => {
     if (!options.includeInactive && !p.is_active) return false;
@@ -615,7 +694,7 @@ export function filterAndSortCatalogProducts(
     );
   });
 
-  return sortCatalogProducts(filtered, sortMode);
+  return sortCatalogProducts(filtered, sortMode, { prioritizePriceDrops });
 }
 
 export interface CatalogCategorySummary {

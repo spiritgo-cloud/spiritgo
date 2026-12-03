@@ -20,6 +20,7 @@ import {
   CatalogStockFilter,
   filterAndSortCatalogProducts,
   formatRupiah,
+  getProductPriceDropMeta,
   getStockStatusMeta,
 } from '../../utils/formatters';
 import {
@@ -125,6 +126,7 @@ export function MasterCatalogView() {
   const [editingProd, setEditingProd] = useState<Partial<Product> | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [removeBgSingle, setRemoveBgSingle] = useState(false);
+  const [clearPriceDrop, setClearPriceDrop] = useState(false);
   const [catalogPassPrompt, setCatalogPassPrompt] = useState<
     null | { mode: 'delete-photo' } | { mode: 'delete-category'; category: Category }
   >(null);
@@ -196,12 +198,23 @@ export function MasterCatalogView() {
 
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
-  const isEditingExistingProduct = useMemo(
+  const savedEditingProduct = useMemo(
     () =>
-      Boolean(
-        editingProd?.kode_barang && products.some((p) => p.kode_barang === editingProd.kode_barang),
-      ),
+      editingProd?.kode_barang
+        ? (products.find((p) => p.kode_barang === editingProd.kode_barang) ?? null)
+        : null,
     [editingProd?.kode_barang, products],
+  );
+  const isEditingExistingProduct = Boolean(savedEditingProduct);
+  const savedPriceDropMeta = useMemo(
+    () =>
+      savedEditingProduct
+        ? getProductPriceDropMeta({
+            ...savedEditingProduct,
+            stok_tersedia: Math.max(1, savedEditingProduct.stok_tersedia),
+          })
+        : null,
+    [savedEditingProduct],
   );
 
   function applyDeleteProductPhoto() {
@@ -375,11 +388,13 @@ export function MasterCatalogView() {
         {
           removeBackground: removeBgSingle,
           precompressed: processedPreview?.result,
+          clearPriceDrop,
         },
       );
       setEditingProd(null);
       setImageFile(null);
       setRemoveBgSingle(false);
+      setClearPriceDrop(false);
     } catch (err) {
       notify('error', (err as Error).message);
     } finally {
@@ -502,7 +517,7 @@ export function MasterCatalogView() {
 
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
                   setEditingProd({
                     kode_barang: '',
                     nama_barang: '',
@@ -511,8 +526,9 @@ export function MasterCatalogView() {
                     stok_tersedia: 0,
                     deskripsi: '',
                     is_active: true,
-                  })
-                }
+                  });
+                  setClearPriceDrop(false);
+                }}
                 className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-ember-orange px-3.5 py-2 text-xs font-semibold text-paper-white transition-colors hover:bg-signal-red-orange"
               >
                 <Plus className="h-4 w-4" />
@@ -600,6 +616,7 @@ export function MasterCatalogView() {
                 {filteredProducts.map((prod) => {
                   const cat = catMap.get(prod.category_id);
                   const stockMeta = getStockStatusMeta(prod.stok_tersedia);
+                  const priceDropMeta = getProductPriceDropMeta(prod);
                   const checked = selectedCodes.includes(prod.kode_barang);
 
                   return (
@@ -642,7 +659,17 @@ export function MasterCatalogView() {
                         </span>
                       </td>
                       <td className="py-3 pr-3 font-semibold text-graphite tabular-nums">
-                        {formatRupiah(prod.harga_satuan)}
+                        <div>{formatRupiah(prod.harga_satuan)}</div>
+                        {priceDropMeta.hasPriceDrop && priceDropMeta.previousPrice !== null && (
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span className="text-[#737373] line-through">
+                              {formatRupiah(priceDropMeta.previousPrice)}
+                            </span>
+                            <span className="rounded bg-[#fff1eb] px-1.5 py-0.5 font-semibold text-ember-orange">
+                              {priceDropMeta.badgeLabel}
+                            </span>
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 pr-3">
                         <div className="flex items-center gap-2">
@@ -673,6 +700,7 @@ export function MasterCatalogView() {
                           onClick={() => {
                             setEditingProd(prod);
                             setImageFile(null);
+                            setClearPriceDrop(false);
                           }}
                           className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-fog px-3.5 py-1.5 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec]"
                         >
@@ -835,13 +863,14 @@ export function MasterCatalogView() {
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-hairline bg-paper-white p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-graphite">
-                {products.some((p) => p.kode_barang === editingProd.kode_barang)
-                  ? 'Edit Produk'
-                  : 'Tambah Produk Baru'}
+                {isEditingExistingProduct ? 'Edit Produk' : 'Tambah Produk Baru'}
               </h2>
               <button
                 type="button"
-                onClick={() => setEditingProd(null)}
+                onClick={() => {
+                  setEditingProd(null);
+                  setClearPriceDrop(false);
+                }}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-fog"
               >
                 <X className="h-4 w-4" />
@@ -927,6 +956,30 @@ export function MasterCatalogView() {
                   />
                 </div>
               </div>
+
+              {savedEditingProduct &&
+                savedPriceDropMeta?.hasPriceDrop &&
+                savedPriceDropMeta.previousPrice !== null &&
+                Number(editingProd.harga_satuan ?? 0) === savedEditingProduct.harga_satuan && (
+                  <div className="rounded-xl border border-hairline bg-[#fff1eb] p-3">
+                    <div className="text-xs font-semibold text-graphite">
+                      Label promo aktif:{' '}
+                      <span className="text-ember-orange">{savedPriceDropMeta.badgeLabel}</span>{' '}
+                      <span className="font-normal text-[#595959]">
+                        (dari {formatRupiah(savedPriceDropMeta.previousPrice)})
+                      </span>
+                    </div>
+                    <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs font-medium text-graphite">
+                      <input
+                        type="checkbox"
+                        checked={clearPriceDrop}
+                        onChange={(e) => setClearPriceDrop(e.target.checked)}
+                        className="h-4 w-4 rounded border-hairline accent-ember-orange"
+                      />
+                      <span>Hapus label Hemat % (kembalikan ke tampilan harga normal)</span>
+                    </label>
+                  </div>
+                )}
 
               <div className="space-y-2">
                 <label className="block text-xs font-semibold text-graphite">

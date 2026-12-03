@@ -9,7 +9,11 @@ import {
   simExpireOverdueOrders,
   simUpdateOrderStatus,
 } from '../../services/localSimulationAdapter';
-import { formatMonthlyOrderCode } from '../../utils/formatters';
+import {
+  filterAndSortCatalogProducts,
+  formatMonthlyOrderCode,
+  formatRupiah,
+} from '../../utils/formatters';
 import { __resetSoundStateForTests, SOUND_VOLUME_STORAGE_KEY } from '../../utils/sound';
 import { setupSpiritGoFlowClock, TEST_OPEN_WITA_MS } from './testHelpers';
 
@@ -541,5 +545,97 @@ describe('SpiritGo member UI flows (Seam D)', () => {
 
     expect(await screen.findByText('Biskuit Roma Kelapa 300g')).toBeInTheDocument();
     expect(within(updatedCatNav).getByRole('button', { name: /^Habis$/i })).toBeInTheDocument();
+  });
+
+  it('floats price-dropped items with Hemat % to top only in Semua + Standar, preserves badge in Termurah & specific category', async () => {
+    const simState = loadSimState();
+    const catMap = new Map(simState.categories.map((c) => [c.id, c]));
+    const activeInStock = simState.products.filter((p) => p.is_active && p.stok_tersedia > 0);
+    const cheapest = activeInStock.reduce((min, cur) =>
+      cur.harga_satuan < min.harga_satuan ? cur : min,
+    );
+    const baselineAll = filterAndSortCatalogProducts(simState.products, {
+      selectedCategoryId: 'ALL',
+      searchQuery: '',
+      sortMode: 'default',
+      categoryMap: catMap,
+      includeOutOfStock: true,
+    });
+
+    const target = activeInStock
+      .slice()
+      .reverse()
+      .find((p) => {
+        if (p.kode_barang === cheapest.kode_barang) return false;
+        if (baselineAll[0]?.kode_barang === p.kode_barang) return false;
+        if (Math.round(p.harga_satuan * 0.8) <= cheapest.harga_satuan) return false;
+        const catOrder = filterAndSortCatalogProducts(simState.products, {
+          selectedCategoryId: p.category_id,
+          searchQuery: '',
+          sortMode: 'default',
+          categoryMap: catMap,
+          includeOutOfStock: true,
+        });
+        return catOrder.length >= 2 && catOrder[0].kode_barang !== p.kode_barang;
+      })!;
+
+    const oldPrice = target.harga_satuan;
+    const newPrice = Math.round(oldPrice * 0.8);
+    target.harga_sebelumnya = oldPrice;
+    target.harga_satuan = newPrice;
+
+    // Also include a non-discounted product with harga_sebelumnya = null (simulating price rise / normal item)
+    const normalItem = activeInStock.find((p) => p.kode_barang === baselineAll[0].kode_barang)!;
+    normalItem.harga_sebelumnya = null;
+    saveSimState(simState);
+
+    const targetCategoryName = catMap.get(target.category_id)!.nama_kategori;
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+
+    const gridSection = await screen.findByRole('region', { name: /Daftar produk koperasi/i });
+    const getCards = () => Array.from(gridSection.querySelectorAll('article'));
+
+    await waitFor(() => {
+      expect(getCards().length).toBeGreaterThan(1);
+      expect(getCards()[0]).toHaveTextContent(target.nama_barang);
+    });
+
+    const firstCard = getCards()[0];
+    expect(within(firstCard).getByText('Hemat 20%')).toBeInTheDocument();
+    expect(within(firstCard).getByText(formatRupiah(oldPrice))).toBeInTheDocument();
+    expect(within(firstCard).getByText(formatRupiah(newPrice))).toBeInTheDocument();
+
+    // Detail modal also shows Hemat 20% and old price
+    await user.click(within(firstCard).getByText(target.nama_barang));
+    const detailModal = await screen.findByRole('dialog');
+    expect(within(detailModal).getByText('Hemat 20%')).toBeInTheDocument();
+    expect(within(detailModal).getByText(formatRupiah(oldPrice))).toBeInTheDocument();
+    await user.click(within(detailModal).getByRole('button', { name: /Tutup detail produk/i }));
+
+    // Switching to Termurah sorts strictly by lowest price while keeping the Hemat 20% badge
+    await user.click(screen.getByRole('button', { name: /^Termurah$/i }));
+    await waitFor(() => {
+      expect(getCards()[0]).toHaveTextContent(cheapest.nama_barang);
+    });
+    expect(getCards()[0]).not.toHaveTextContent(target.nama_barang);
+    const termurahTargetCard = getCards().find((c) => c.textContent?.includes(target.nama_barang))!;
+    expect(within(termurahTargetCard).getByText('Hemat 20%')).toBeInTheDocument();
+
+    // Switching to Standar and filtering a specific category keeps normal order (does not float target to top)
+    await user.click(screen.getByRole('button', { name: /^Standar$/i }));
+    const catSidebar = screen.getByRole('region', { name: /Filter kategori produk/i });
+    await user.click(within(catSidebar).getByRole('button', { name: targetCategoryName }));
+
+    await waitFor(() => {
+      const catCards = getCards();
+      expect(catCards.length).toBeGreaterThanOrEqual(2);
+      expect(catCards[0]).not.toHaveTextContent(target.nama_barang);
+    });
+    const catTargetCard = getCards().find((c) => c.textContent?.includes(target.nama_barang))!;
+    expect(within(catTargetCard).getByText('Hemat 20%')).toBeInTheDocument();
   });
 });

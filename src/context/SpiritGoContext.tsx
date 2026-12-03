@@ -118,7 +118,11 @@ interface SpiritGoContextValue {
       is_active?: boolean;
     },
     imageFile?: File | null,
-    options?: { removeBackground?: boolean; precompressed?: CompressedImageResult },
+    options?: {
+      removeBackground?: boolean;
+      precompressed?: CompressedImageResult;
+      clearPriceDrop?: boolean;
+    },
   ) => Promise<void>;
   bulkUploadPhotos: (
     items: Array<{ kodeBarang: string; file: File }>,
@@ -697,7 +701,11 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
         is_active?: boolean;
       },
       imageFile?: File | null,
-      options?: { removeBackground?: boolean; precompressed?: CompressedImageResult },
+      options?: {
+        removeBackground?: boolean;
+        precompressed?: CompressedImageResult;
+        clearPriceDrop?: boolean;
+      },
     ) => {
       const prev = products.find((p) => p.kode_barang === input.kode_barang.trim());
       const removedPhoto =

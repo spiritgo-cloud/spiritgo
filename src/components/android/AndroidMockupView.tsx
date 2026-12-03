@@ -29,6 +29,7 @@ import {
   getOrderStatusMeta,
   getOrderWaLockLabel,
   getProductDetailDescription,
+  getProductPriceDropMeta,
   getStockStatusMeta,
   getStoreOpenStatusMeta,
   getUnsentWhatsAppOrders,
@@ -186,6 +187,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
         sortMode: hpSortMode,
         categoryMap: catMap,
         includeOutOfStock: showOutOfStockProducts,
+        prioritizePriceDrops: selectedCat === 'ALL',
       }),
     [catMap, hpSortMode, previewProducts, search, selectedCat, showOutOfStockProducts],
   );
@@ -536,6 +538,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                           <div className="grid grid-cols-2 gap-2.5">
                             {visibleProducts.map((p) => {
                               const stockMeta = getStockStatusMeta(p.stok_tersedia);
+                              const priceDropMeta = getProductPriceDropMeta(p);
                               return (
                                 <div
                                   key={p.kode_barang}
@@ -550,22 +553,35 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                     }}
                                     className="text-left"
                                   >
-                                    <img
-                                      src={getProductImageUrl(
-                                        p,
-                                        catMap.get(p.category_id)?.accent_color,
+                                    <div className="relative">
+                                      <img
+                                        src={getProductImageUrl(
+                                          p,
+                                          catMap.get(p.category_id)?.accent_color,
+                                        )}
+                                        alt={p.nama_barang}
+                                        loading="lazy"
+                                        decoding="async"
+                                        className="aspect-square w-full rounded-[16px] bg-fog object-cover"
+                                      />
+                                      {priceDropMeta.hasPriceDrop && (
+                                        <span className="absolute left-1.5 top-1.5 rounded-lg bg-ember-orange px-2 py-0.5 text-[10px] font-bold text-paper-white tabular-nums">
+                                          {priceDropMeta.badgeLabel}
+                                        </span>
                                       )}
-                                      alt={p.nama_barang}
-                                      loading="lazy"
-                                      decoding="async"
-                                      className="aspect-square w-full rounded-[16px] bg-fog object-cover"
-                                    />
+                                    </div>
                                     <p className="mt-2 line-clamp-2 min-h-[30px] text-[11px] font-bold leading-tight text-graphite">
                                       {p.nama_barang}
                                     </p>
                                   </button>
                                   <div className="mt-2 flex items-center justify-between gap-1">
-                                    <div>
+                                    <div className="min-w-0">
+                                      {priceDropMeta.hasPriceDrop &&
+                                        priceDropMeta.previousPrice !== null && (
+                                          <div className="text-[10px] font-semibold text-[#737373] line-through tabular-nums">
+                                            {formatRupiah(priceDropMeta.previousPrice)}
+                                          </div>
+                                        )}
                                       <div className="text-xs font-extrabold text-graphite tabular-nums">
                                         {formatRupiah(p.harga_satuan)}
                                       </div>
@@ -741,6 +757,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                     detailProd &&
                     (() => {
                       const detailStockMeta = getStockStatusMeta(detailProd.stok_tersedia);
+                      const detailPriceDropMeta = getProductPriceDropMeta(detailProd);
                       return (
                         <div className="flex flex-1 flex-col justify-between p-4">
                           <div className="space-y-3">
@@ -769,10 +786,23 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                               <h3 className="text-lg font-extrabold text-graphite">
                                 {detailProd.nama_barang}
                               </h3>
-                              <div className="mt-1 flex items-center justify-between gap-2">
-                                <span className="text-xl font-extrabold text-ember-orange tabular-nums">
-                                  {formatRupiah(detailProd.harga_satuan)}
-                                </span>
+                              <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-xl font-extrabold text-ember-orange tabular-nums">
+                                    {formatRupiah(detailProd.harga_satuan)}
+                                  </span>
+                                  {detailPriceDropMeta.hasPriceDrop &&
+                                    detailPriceDropMeta.previousPrice !== null && (
+                                      <>
+                                        <span className="text-xs font-semibold text-[#737373] line-through tabular-nums">
+                                          {formatRupiah(detailPriceDropMeta.previousPrice)}
+                                        </span>
+                                        <span className="rounded-lg bg-[#fff1eb] px-2 py-0.5 text-[10px] font-bold text-ember-orange tabular-nums">
+                                          {detailPriceDropMeta.badgeLabel}
+                                        </span>
+                                      </>
+                                    )}
+                                </div>
                                 <span
                                   className={`text-xs font-bold tabular-nums ${detailStockMeta.colorClass}`}
                                 >

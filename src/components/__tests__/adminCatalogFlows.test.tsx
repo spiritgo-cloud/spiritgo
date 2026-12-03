@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import App from '../../App';
+import { formatRupiah } from '../../utils/formatters';
 import { setupSpiritGoFlowClock } from './testHelpers';
 
 describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
@@ -360,5 +361,91 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     );
     expect(await screen.findByText(/Menghapus foto produk/i)).toBeInTheDocument();
     expect(screen.getByText(/Menghapus kategori "Mainan & Hobby"/i)).toBeInTheDocument();
+  });
+
+  it('highlights price drops when admin lowers price, promotes to Semua + Standar top for member, and clears on Hapus label Hemat %', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+    const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(adminNav).getByRole('button', { name: /Master Katalog/i }));
+
+    // Pick a product near the end of the table with stock > 0
+    const allRows = await screen.findAllByRole('row');
+    const inStockRows = allRows.slice(1).filter((r) => !/\b0 pcs\b/i.test(r.textContent ?? ''));
+    const chosenRow = inStockRows[inStockRows.length - 1];
+    const chosenName = within(chosenRow)
+      .getAllByRole('button')[0]
+      .getAttribute('aria-label')!
+      .replace(/^Pilih\s+/, '');
+
+    await user.click(within(chosenRow).getByRole('button', { name: /^Edit$/i }));
+    const editDialog = await screen.findByRole('dialog');
+    const priceInput = within(editDialog).getAllByRole('spinbutton')[0] as HTMLInputElement;
+    const originalPrice = Number(priceInput.value);
+    const discountedPrice = Math.round(originalPrice * 0.8);
+
+    await user.clear(priceInput);
+    await user.type(priceInput, String(discountedPrice));
+    await user.click(within(editDialog).getByRole('button', { name: /Simpan Produk/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    const updatedRow = screen.getByText(chosenName).closest('tr')!;
+    expect(within(updatedRow).getByText('Hemat 20%')).toBeInTheDocument();
+    expect(within(updatedRow).getByText(formatRupiah(originalPrice))).toBeInTheDocument();
+
+    // Switch to Member account: product appears first in Semua + Standar with Hemat 20%
+    await user.click(screen.getByRole('button', { name: /Keluar/i }));
+    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+
+    const memberGrid = await screen.findByRole('region', { name: /Daftar produk koperasi/i });
+    await waitFor(() => {
+      const firstCard = memberGrid.querySelector('article');
+      expect(firstCard).not.toBeNull();
+      expect(firstCard).toHaveTextContent(chosenName);
+    });
+    const promotedCard = memberGrid.querySelector('article')!;
+    expect(within(promotedCard).getByText('Hemat 20%')).toBeInTheDocument();
+
+    // Switch back to Admin and manually clear Hemat 20%
+    const memberNav = screen.getByRole('navigation', { name: /Navigasi anggota/i });
+    await user.click(within(memberNav).getByRole('button', { name: /Profil/i }));
+    await user.click(await screen.findByRole('button', { name: /Keluar/i }));
+
+    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+    const adminNav2 = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(adminNav2).getByRole('button', { name: /Master Katalog/i }));
+
+    const rowAgain = (await screen.findByText(chosenName)).closest('tr')!;
+    await user.click(within(rowAgain).getByRole('button', { name: /^Edit$/i }));
+
+    const clearDialog = await screen.findByRole('dialog');
+    const clearCheckbox = within(clearDialog).getByRole('checkbox', {
+      name: /Hapus label Hemat %/i,
+    });
+    await user.click(clearCheckbox);
+    await user.click(within(clearDialog).getByRole('button', { name: /Simpan Produk/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    const clearedRow = screen.getByText(chosenName).closest('tr')!;
+    expect(within(clearedRow).queryByText(/Hemat/i)).not.toBeInTheDocument();
+
+    // Verify member catalog returns product to normal position without Hemat %
+    await user.click(screen.getByRole('button', { name: /Keluar/i }));
+    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+
+    const memberGridAfter = await screen.findByRole('region', { name: /Daftar produk koperasi/i });
+    await waitFor(() => {
+      const cards = Array.from(memberGridAfter.querySelectorAll('article'));
+      expect(cards.length).toBeGreaterThan(1);
+      expect(cards[0]).not.toHaveTextContent(chosenName);
+    });
+    expect(within(memberGridAfter).queryByText(/Hemat 20%/i)).not.toBeInTheDocument();
   });
 });

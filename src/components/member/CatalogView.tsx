@@ -7,6 +7,7 @@ import {
   filterAndSortCatalogProducts,
   formatPickupDurationLabel,
   formatRupiah,
+  getProductPriceDropMeta,
   getStockStatusMeta,
   getStoreOpenStatusMeta,
   summarizeCatalogCategories,
@@ -101,6 +102,7 @@ export function CatalogView({
         sortMode,
         categoryMap,
         includeOutOfStock: showOutOfStockProducts,
+        prioritizePriceDrops: selectedCategoryId === 'ALL',
       }),
     [categoryMap, products, searchQuery, selectedCategoryId, showOutOfStockProducts, sortMode],
   );
@@ -469,6 +471,7 @@ export function CatalogView({
               {filteredProducts.map((prod) => {
                 const cat = categoryMap.get(prod.category_id);
                 const stockMeta = getStockStatusMeta(prod.stok_tersedia);
+                const priceDropMeta = getProductPriceDropMeta(prod);
                 const qtyInCart = cartQtyMap.get(prod.kode_barang) ?? 0;
 
                 return (
@@ -492,10 +495,16 @@ export function CatalogView({
                               prod.stok_tersedia <= 0 ? 'grayscale opacity-75' : ''
                             }`}
                           />
-                          {prod.stok_tersedia <= 0 && (
+                          {prod.stok_tersedia <= 0 ? (
                             <span className="absolute left-2 top-2 rounded-lg bg-alert-red px-2.5 py-0.5 text-[11px] font-semibold text-paper-white">
                               Habis
                             </span>
+                          ) : (
+                            priceDropMeta.hasPriceDrop && (
+                              <span className="absolute left-2 top-2 rounded-lg bg-ember-orange px-2.5 py-0.5 text-[11px] font-semibold text-paper-white tabular-nums">
+                                {priceDropMeta.badgeLabel}
+                              </span>
+                            )
                           )}
                         </div>
 
@@ -514,7 +523,12 @@ export function CatalogView({
                     </div>
 
                     <div className="mt-3 flex items-end justify-between gap-2">
-                      <div>
+                      <div className="min-w-0">
+                        {priceDropMeta.hasPriceDrop && priceDropMeta.previousPrice !== null && (
+                          <div className="text-[11px] font-medium text-[#737373] line-through tabular-nums">
+                            {formatRupiah(priceDropMeta.previousPrice)}
+                          </div>
+                        )}
                         <div className="text-[15px] font-semibold text-graphite tabular-nums">
                           {formatRupiah(prod.harga_satuan)}
                         </div>

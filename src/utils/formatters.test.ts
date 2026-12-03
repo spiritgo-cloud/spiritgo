@@ -22,6 +22,7 @@ import {
   getOrderWaLockLabel,
   getOrderWitaPeriodYm,
   getProductDetailDescription,
+  getProductPriceDropMeta,
   getStockStatusMeta,
   getStoreOpenStatusMeta,
   getUnsentWhatsAppOrders,
@@ -31,6 +32,7 @@ import {
   normalizeIndoPhone,
   partitionAdminOrdersByWitaMonth,
   pickupHoursToMinutes,
+  resolveNextPreviousPrice,
   sortAdminOrdersFifo,
   sortCatalogProducts,
   summarizeArchivedOrders,
@@ -944,5 +946,88 @@ describe('formatters', () => {
     expect(pickupHoursToMinutes(12)).toBe(720);
     expect(pickupHoursToMinutes(20)).toBe(720);
     expect(formatPickupDurationLabel(180)).toBe('3 jam');
+  });
+
+  it('computes Hemat X% price-drop metadata and prioritizes discounted in-stock items only in ALL category default sort', () => {
+    const prodNormal = {
+      kode_barang: 'P1',
+      category_id: 'cat-1',
+      nama_barang: 'Gula Normal',
+      deskripsi: '',
+      harga_satuan: 15000,
+      harga_sebelumnya: null,
+      stok_tersedia: 10,
+      image_url: '',
+      is_active: true,
+      updated_at: '2026-11-28T00:00:00Z',
+    };
+    const prodDrop10 = {
+      ...prodNormal,
+      kode_barang: 'P2',
+      nama_barang: 'Beras Hemat 10%',
+      harga_satuan: 45000,
+      harga_sebelumnya: 50000,
+    };
+    const prodDrop25 = {
+      ...prodNormal,
+      kode_barang: 'P3',
+      nama_barang: 'Minyak Hemat 25%',
+      harga_satuan: 30000,
+      harga_sebelumnya: 40000,
+    };
+    const prodDropOutOfStock = {
+      ...prodNormal,
+      kode_barang: 'P4',
+      nama_barang: 'Biskuit Habis',
+      harga_satuan: 8000,
+      harga_sebelumnya: 10000,
+      stok_tersedia: 0,
+    };
+
+    expect(getProductPriceDropMeta(prodDrop25)).toEqual({
+      hasPriceDrop: true,
+      previousPrice: 40000,
+      discountPercent: 25,
+      badgeLabel: 'Hemat 25%',
+    });
+    expect(getProductPriceDropMeta(prodDropOutOfStock).hasPriceDrop).toBe(false);
+
+    // Price drop rule: drop -> save prev, same -> preserve prev, rise -> null, clearFlag -> null
+    expect(resolveNextPreviousPrice(prodNormal, 12000)).toBe(15000);
+    expect(resolveNextPreviousPrice(prodDrop10, 45000)).toBe(50000);
+    expect(resolveNextPreviousPrice(prodDrop10, 48000)).toBeNull();
+    expect(resolveNextPreviousPrice(prodDrop10, 45000, true)).toBeNull();
+
+    const items = [prodNormal, prodDrop10, prodDropOutOfStock, prodDrop25];
+
+    // ALL + default + prioritizePriceDrops: P3 (25%), P2 (10%), P1 (normal), P4 (out of stock)
+    expect(
+      filterAndSortCatalogProducts(items, {
+        selectedCategoryId: 'ALL',
+        searchQuery: '',
+        sortMode: 'default',
+        prioritizePriceDrops: true,
+      }).map((p) => p.kode_barang),
+    ).toEqual(['P3', 'P2', 'P1', 'P4']);
+
+    // ALL + price-asc (Termurah): pure price ascending while keeping stock>0 above stock=0
+    expect(
+      filterAndSortCatalogProducts(items, {
+        selectedCategoryId: 'ALL',
+        searchQuery: '',
+        sortMode: 'price-asc',
+        prioritizePriceDrops: true,
+      }).map((p) => p.kode_barang),
+    ).toEqual(['P1', 'P3', 'P2', 'P4']);
+
+    // Specific category + default: normal order (price-drop does NOT jump to top)
+    expect(
+      filterAndSortCatalogProducts(items, {
+        selectedCategoryId: 'cat-1',
+        searchQuery: '',
+        sortMode: 'default',
+        prioritizePriceDrops: true,
+      }).map((p) => p.kode_barang),
+    ).toEqual(['P1', 'P2', 'P3', 'P4']);
   });
 });

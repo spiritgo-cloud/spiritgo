@@ -22,6 +22,7 @@ import {
   computePickupExpiryIso,
   formatMonthlyOrderCode,
   getWitaDateParts,
+  resolveNextPreviousPrice,
   validateCheckoutWindow,
 } from '../utils/formatters';
 
@@ -855,6 +856,7 @@ export function simUpsertPosStock(
         ...prev,
         nama_barang: nama,
         category_id: cat ? cat.id : prev.category_id,
+        harga_sebelumnya: resolveNextPreviousPrice(prev, row.harga_satuan),
         harga_satuan: row.harga_satuan,
         stok_tersedia: row.stok_akhir,
         is_active: true,
@@ -869,6 +871,7 @@ export function simUpsertPosStock(
         nama_barang: nama,
         deskripsi: '',
         harga_satuan: row.harga_satuan,
+        harga_sebelumnya: null,
         stok_tersedia: row.stok_akhir,
         image_url: createProductIllustration(kode, nama, resolvedCat.accent_color),
         is_active: true,

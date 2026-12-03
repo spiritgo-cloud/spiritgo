@@ -43,6 +43,7 @@ export interface Product {
   nama_barang: string;
   deskripsi: string;
   harga_satuan: number;
+  harga_sebelumnya?: number | null;
   stok_tersedia: number;
   image_url: string;
   is_active: boolean;

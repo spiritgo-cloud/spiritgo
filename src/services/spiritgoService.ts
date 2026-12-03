@@ -20,7 +20,7 @@ import {
   isAdminOnlyRole,
   isStaffRole,
 } from '../utils/permissions';
-import { nikToInternalEmail } from '../utils/formatters';
+import { nikToInternalEmail, resolveNextPreviousPrice } from '../utils/formatters';
 import {
   blobToDataUrl,
   buildFixedProductImagePath,
@@ -484,7 +484,11 @@ export async function saveProduct(
     is_active?: boolean;
   },
   imageFile?: File | null,
-  options?: { removeBackground?: boolean; precompressed?: CompressedImageResult },
+  options?: {
+    removeBackground?: boolean;
+    precompressed?: CompressedImageResult;
+    clearPriceDrop?: boolean;
+  },
 ): Promise<void> {
   const sb = getSupabaseClient();
   let imageUrl = (input.image_url ?? '').trim();
@@ -531,14 +535,20 @@ export async function saveProduct(
       );
     }
 
-    const exists = state.products.some((p) => p.kode_barang === input.kode_barang);
+    const existingProd = state.products.find((p) => p.kode_barang === input.kode_barang.trim());
+    const nextPreviousPrice = resolveNextPreviousPrice(
+      existingProd,
+      input.harga_satuan,
+      options?.clearPriceDrop,
+    );
     const nowIso = new Date().toISOString();
-    if (exists) {
+    if (existingProd) {
       state.products = state.products.map((p) =>
-        p.kode_barang === input.kode_barang
+        p.kode_barang === existingProd.kode_barang
           ? {
               ...p,
               ...input,
+              harga_sebelumnya: nextPreviousPrice,
               image_url: imageUrl,
               is_active: input.is_active ?? p.is_active,
               updated_at: nowIso,
@@ -552,6 +562,7 @@ export async function saveProduct(
         nama_barang: input.nama_barang.trim(),
         deskripsi: input.deskripsi.trim(),
         harga_satuan: input.harga_satuan,
+        harga_sebelumnya: null,
         stok_tersedia: input.stok_tersedia,
         image_url: imageUrl,
         is_active: input.is_active ?? true,
@@ -562,12 +573,26 @@ export async function saveProduct(
     return;
   }
 
+  const cleanCode = input.kode_barang.trim();
+  const { data: existingDbProd } = await sb
+    .from('products')
+    .select('harga_satuan, harga_sebelumnya')
+    .eq('kode_barang', cleanCode)
+    .maybeSingle();
+
+  const nextPreviousPrice = resolveNextPreviousPrice(
+    (existingDbProd as Pick<Product, 'harga_satuan' | 'harga_sebelumnya'> | null) ?? undefined,
+    input.harga_satuan,
+    options?.clearPriceDrop,
+  );
+
   const { error } = await sb.from('products').upsert({
-    kode_barang: input.kode_barang.trim(),
+    kode_barang: cleanCode,
     category_id: input.category_id,
     nama_barang: input.nama_barang.trim(),
     deskripsi: input.deskripsi.trim(),
     harga_satuan: input.harga_satuan,
+    harga_sebelumnya: nextPreviousPrice,
     stok_tersedia: input.stok_tersedia,
     image_url: imageUrl,
     is_active: input.is_active ?? true,

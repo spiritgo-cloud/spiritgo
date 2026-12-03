@@ -4,6 +4,7 @@ import { Category, Product } from '../../types/spiritgo';
 import {
   formatRupiah,
   getProductDetailDescription,
+  getProductPriceDropMeta,
   getStockStatusMeta,
 } from '../../utils/formatters';
 import { getProductImageUrl } from '../../utils/productArt';
@@ -22,6 +23,7 @@ export function ProductDetailModal({
   const [qty, setQty] = useState(1);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const stockMeta = getStockStatusMeta(product.stok_tersedia);
+  const priceDropMeta = getProductPriceDropMeta(product);
 
   useEffect(() => {
     closeBtnRef.current?.focus();
@@ -77,9 +79,21 @@ export function ProductDetailModal({
               {product.nama_barang}
             </h2>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[24px] font-semibold text-graphite tabular-nums">
-                {formatRupiah(product.harga_satuan)}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[24px] font-semibold text-graphite tabular-nums">
+                  {formatRupiah(product.harga_satuan)}
+                </span>
+                {priceDropMeta.hasPriceDrop && priceDropMeta.previousPrice !== null && (
+                  <>
+                    <span className="text-sm font-medium text-[#737373] line-through tabular-nums">
+                      {formatRupiah(priceDropMeta.previousPrice)}
+                    </span>
+                    <span className="rounded-lg bg-[#fff1eb] px-2.5 py-1 text-xs font-semibold text-ember-orange tabular-nums">
+                      {priceDropMeta.badgeLabel}
+                    </span>
+                  </>
+                )}
+              </div>
               <span
                 className={`rounded-lg bg-fog px-3.5 py-1.5 text-xs font-semibold tabular-nums ${stockMeta.colorClass}`}
               >

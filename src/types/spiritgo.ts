@@ -114,3 +114,29 @@ export interface PosImportPreviewRow extends PosRawRow {
   fractionalStockFrom?: number;
   error?: string;
 }
+
+export interface MemberBulkRow {
+  nik: string;
+  nama_lengkap: string;
+  no_wa: string;
+  role: UserRole;
+  password: string;
+}
+
+export interface MemberImportPreviewRow extends MemberBulkRow {
+  rowIndex: number;
+  rawRole: string;
+  action: 'create' | 'skip' | 'invalid';
+  error?: string;
+}
+
+export interface MemberBulkImportResult {
+  created: number;
+  skipped: number;
+  failed: Array<{
+    rowIndex: number;
+    nik: string;
+    nama_lengkap: string;
+    error: string;
+  }>;
+}

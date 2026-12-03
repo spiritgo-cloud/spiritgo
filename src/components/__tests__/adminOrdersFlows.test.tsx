@@ -23,7 +23,7 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
     const pendingCard = within(pendingCardEl!);
 
     expect(screen.queryByText(/WA Terkirim/i)).not.toBeInTheDocument();
-    expect(pendingCard.queryByRole('link', { name: /WA Anggota/i })).not.toBeInTheDocument();
+    expect(pendingCard.queryByRole('link', { name: /Kirim Pesan/i })).not.toBeInTheDocument();
     expect(pendingCard.getByRole('button', { name: /Langsung Selesai/i })).toBeInTheDocument();
 
     const readyBtn = pendingCard.getByRole('button', { name: /Tandai Siap Diambil/i });
@@ -35,16 +35,16 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
       ).not.toBeInTheDocument();
     });
 
-    const waLink = await pendingCard.findByRole('link', { name: /WA Anggota/i });
+    const waLink = await pendingCard.findByRole('link', { name: /Kirim Pesan/i });
     expect(waLink.getAttribute('href')).toContain('SIAP%20DIAMBIL');
 
     const completeBtn = pendingCard.getByRole('button', {
-      name: /Selesaikan \(Sudah Input POS\)/i,
+      name: /^Selesaikan$/i,
     });
     await user.click(completeBtn);
 
     await waitFor(() => {
-      expect(pendingCard.queryByRole('link', { name: /WA Anggota/i })).not.toBeInTheDocument();
+      expect(pendingCard.queryByRole('link', { name: /Kirim Pesan/i })).not.toBeInTheDocument();
       expect(pendingCard.getByText('Selesai')).toBeInTheDocument();
     });
   });

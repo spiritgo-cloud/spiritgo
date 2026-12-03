@@ -5,7 +5,6 @@ import {
   CheckCheck,
   Clock,
   Download,
-  MessageCircle,
   PackageCheck,
   RefreshCw,
   Search,
@@ -35,6 +34,14 @@ import {
   summarizeArchivedOrders,
 } from '../../utils/formatters';
 import { TwoToneHeading } from '../common/BrandMark';
+
+function WhatsAppIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M12.03 2C6.5 2 2 6.5 2 12.03c0 1.77.46 3.5 1.34 5.02L2 22l5.09-1.33A9.98 9.98 0 0 0 12.03 22C17.55 22 22 17.52 22 12.03S17.55 2 12.03 2zm5.82 14.18c-.25.7-1.45 1.34-2 1.42-.51.08-1.16.11-1.87-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.28-5.06-4.48-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.6-.37.8-.37h.58c.19 0 .44-.07.69.52.25.6.86 2.09.94 2.24.08.15.13.33.02.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.54-.15.15-.31.32-.13.62.18.3.79 1.3 1.7 2.11 1.17 1.04 2.15 1.36 2.45 1.51.3.15.48.13.66-.08.18-.2.75-.88.95-1.18.2-.3.4-.25.68-.15.28.1 1.76.83 2.06.98.3.15.5.23.58.35.08.13.08.73-.17 1.43z" />
+    </svg>
+  );
+}
 
 type ViewTab = 'live' | 'archive';
 type FilterTab = 'ALL' | 'PENDING' | 'SIAP_DIAMBIL' | 'SELESAI' | 'CLOSED';
@@ -154,40 +161,43 @@ function AdminOrderCard({
       </div>
 
       {/* Bottom Summary & Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3">
-        <div>
+      <div className="space-y-3 border-t border-hairline pt-3">
+        <div className="flex items-baseline justify-between gap-2">
           <span className="text-xs font-medium text-[#737373]">
             {readOnly ? 'Total Transaksi' : 'Total Estimasi'}
           </span>
-          <div className="text-lg font-semibold text-graphite tabular-nums">
-            {formatRupiah(order.total_harga)}
+          <div className="flex items-center gap-2">
+            <span className="text-lg font-semibold text-graphite tabular-nums">
+              {formatRupiah(order.total_harga)}
+            </span>
+            {readOnly && (
+              <span className="rounded-lg bg-fog px-2.5 py-1 text-[11px] font-semibold text-[#737373]">
+                Arsip · Baca Saja
+              </span>
+            )}
           </div>
         </div>
 
-        {readOnly ? (
-          <span className="rounded-lg bg-fog px-3 py-1.5 text-[11px] font-semibold text-[#737373]">
-            Arsip · Baca Saja
-          </span>
-        ) : (
-          <div className="flex flex-wrap gap-2">
+        {!readOnly && (
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
             {order.status === 'PENDING' && (
               <>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => void onAction?.(order.id, 'SIAP_DIAMBIL')}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-ember-orange px-4 py-2 text-xs font-semibold text-paper-white transition-colors hover:bg-signal-red-orange disabled:opacity-50"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-ember-orange px-3.5 py-2 text-xs font-semibold text-paper-white transition-colors hover:bg-signal-red-orange disabled:opacity-50"
                 >
-                  <PackageCheck className="h-4 w-4" />
+                  <PackageCheck className="h-4 w-4 shrink-0" />
                   <span>Tandai Siap Diambil</span>
                 </button>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => void onAction?.(order.id, 'SELESAI')}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog disabled:opacity-50"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog disabled:opacity-50"
                 >
-                  <Check className="h-4 w-4 text-verdant-green" />
+                  <Check className="h-4 w-4 shrink-0 text-verdant-green" />
                   <span>Langsung Selesai</span>
                 </button>
               </>
@@ -200,14 +210,14 @@ function AdminOrderCard({
                     href={buildWhatsAppUrl(order.member_wa, buildMemberReadyWhatsAppMessage(order))}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#b7ebc8] bg-[#eaf9ef] px-4 py-2 text-xs font-semibold text-verdant-green transition-colors hover:bg-[#daf4e3]"
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
                   >
-                    <MessageCircle className="h-4 w-4" />
-                    <span>WA Anggota</span>
+                    <WhatsAppIcon className="h-4 w-4 shrink-0 text-verdant-green" />
+                    <span>Kirim Pesan</span>
                   </a>
                 ) : (
-                  <span className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-hairline bg-fog px-3.5 py-2 text-xs font-semibold text-[#737373]">
-                    <MessageCircle className="h-4 w-4" />
+                  <span className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-hairline bg-fog px-3.5 py-2 text-xs font-semibold text-[#737373]">
+                    <WhatsAppIcon className="h-4 w-4 shrink-0" />
                     <span>No. WA belum ada</span>
                   </span>
                 )}
@@ -216,10 +226,10 @@ function AdminOrderCard({
                   type="button"
                   disabled={busy}
                   onClick={() => void onAction?.(order.id, 'SELESAI')}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-verdant-green px-4 py-2 text-xs font-semibold text-paper-white transition-opacity hover:opacity-95 disabled:opacity-50"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-verdant-green px-3.5 py-2 text-xs font-semibold text-paper-white transition-opacity hover:opacity-95 disabled:opacity-50"
                 >
-                  <CheckCheck className="h-4 w-4" />
-                  <span>Selesaikan (Sudah Input POS)</span>
+                  <CheckCheck className="h-4 w-4 shrink-0" />
+                  <span>Selesaikan</span>
                 </button>
               </>
             )}
@@ -229,9 +239,9 @@ function AdminOrderCard({
                 type="button"
                 disabled={busy}
                 onClick={() => void onAction?.(order.id, 'DIBATALKAN')}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-fog px-3.5 py-2 text-xs font-semibold text-alert-red transition-colors hover:bg-[#ffecef] disabled:opacity-50"
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-alert-red transition-colors hover:bg-[#ffecef] disabled:opacity-50"
               >
-                <XCircle className="h-4 w-4" />
+                <XCircle className="h-4 w-4 shrink-0" />
                 <span>Batalkan</span>
               </button>
             )}

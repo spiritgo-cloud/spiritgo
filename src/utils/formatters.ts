@@ -512,6 +512,8 @@ export function formatDateTimeShort(iso: string): string {
 
 export type CatalogSortMode = 'default' | 'available' | 'price-asc';
 
+export type CatalogStockFilter = 'all' | 'available' | 'low' | 'out_of_stock';
+
 /**
  * Sorts products so in-stock items (`stok_tersedia > 0`) always precede out-of-stock items (`<= 0`).
  * Within each stock tier, `default` preserves original sequence, while `price-asc` / `available` sort numerically.
@@ -531,18 +533,27 @@ export function sortCatalogProducts(
   });
 }
 
+function matchesStockFilter(stok: number, stockFilter: CatalogStockFilter): boolean {
+  if (stockFilter === 'available') return stok > 0;
+  if (stockFilter === 'low') return stok > 0 && stok <= 5;
+  if (stockFilter === 'out_of_stock') return stok <= 0;
+  return true;
+}
+
 export function filterAndSortCatalogProducts(
   products: Product[],
   options: {
     selectedCategoryId: string;
     searchQuery: string;
     sortMode?: CatalogSortMode;
+    stockFilter?: CatalogStockFilter;
     categoryMap?: Map<string, Category>;
     includeInactive?: boolean;
   },
 ): Product[] {
   const q = options.searchQuery.trim().toLowerCase();
   const sortMode = options.sortMode ?? 'default';
+  const stockFilter = options.stockFilter ?? 'all';
 
   const filtered = products.filter((p) => {
     if (!options.includeInactive && !p.is_active) return false;
@@ -554,6 +565,7 @@ export function filterAndSortCatalogProducts(
     ) {
       return false;
     }
+    if (!matchesStockFilter(p.stok_tersedia, stockFilter)) return false;
     if (sortMode === 'available' && p.stok_tersedia <= 0) return false;
     if (!q) return true;
     const catName = options.categoryMap?.get(p.category_id)?.nama_kategori.toLowerCase() ?? '';

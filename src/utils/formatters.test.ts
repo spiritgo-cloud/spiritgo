@@ -444,4 +444,87 @@ describe('formatters', () => {
     expect(msg).toContain('SIAP DIAMBIL di loket koperasi');
     expect(msg).toContain('17:30 WITA');
   });
+
+  it('filters catalog products by stockFilter combined with category and search while keeping OUT_OF_STOCK fallback', () => {
+    const mk = (
+      kode: string,
+      category_id: string,
+      nama: string,
+      stok: number,
+      is_active = true,
+    ): Product => ({
+      kode_barang: kode,
+      category_id,
+      nama_barang: nama,
+      deskripsi: '',
+      harga_satuan: 10000,
+      stok_tersedia: stok,
+      image_url: '',
+      is_active,
+      updated_at: '',
+    });
+
+    const items = [
+      mk('SMB-001', 'cat-sembako', 'Minyak Goreng 2L', 18),
+      mk('SMB-004', 'cat-sembako', 'Indomie Goreng', 4),
+      mk('SMB-009', 'cat-sembako', 'Gula Pasir 1kg', 0),
+      mk('MNM-003', 'cat-minuman', 'Biskuit Kelapa', 0),
+      mk('MNM-004', 'cat-minuman', 'Teh Kotak', 5),
+      mk('ATK-002', 'cat-atk', 'Kertas A4', -1, false),
+    ];
+
+    expect(
+      filterAndSortCatalogProducts(items, {
+        selectedCategoryId: 'ALL',
+        searchQuery: '',
+        stockFilter: 'all',
+        includeInactive: true,
+      }).map((p) => p.kode_barang),
+    ).toEqual(['SMB-001', 'SMB-004', 'MNM-004', 'SMB-009', 'MNM-003', 'ATK-002']);
+
+    expect(
+      filterAndSortCatalogProducts(items, {
+        selectedCategoryId: 'ALL',
+        searchQuery: '',
+        stockFilter: 'available',
+        includeInactive: true,
+      }).map((p) => p.kode_barang),
+    ).toEqual(['SMB-001', 'SMB-004', 'MNM-004']);
+
+    expect(
+      filterAndSortCatalogProducts(items, {
+        selectedCategoryId: 'ALL',
+        searchQuery: '',
+        stockFilter: 'low',
+        includeInactive: true,
+      }).map((p) => p.kode_barang),
+    ).toEqual(['SMB-004', 'MNM-004']);
+
+    expect(
+      filterAndSortCatalogProducts(items, {
+        selectedCategoryId: 'ALL',
+        searchQuery: '',
+        stockFilter: 'out_of_stock',
+        includeInactive: true,
+      }).map((p) => p.kode_barang),
+    ).toEqual(['SMB-009', 'MNM-003', 'ATK-002']);
+
+    // Combined AND: stockFilter + category + searchQuery
+    expect(
+      filterAndSortCatalogProducts(items, {
+        selectedCategoryId: 'cat-sembako',
+        searchQuery: 'gula',
+        stockFilter: 'out_of_stock',
+        includeInactive: true,
+      }).map((p) => p.kode_barang),
+    ).toEqual(['SMB-009']);
+
+    // Defensive backward compatibility for legacy callers (CatalogView & AndroidMockupView)
+    expect(
+      filterAndSortCatalogProducts(items, {
+        selectedCategoryId: 'OUT_OF_STOCK',
+        searchQuery: '',
+      }).map((p) => p.kode_barang),
+    ).toEqual(['SMB-009', 'MNM-003']);
+  });
 });

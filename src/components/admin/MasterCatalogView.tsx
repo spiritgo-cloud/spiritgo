@@ -15,7 +15,12 @@ import {
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { Category, Product } from '../../types/spiritgo';
-import { filterAndSortCatalogProducts, formatRupiah, getStockStatusMeta } from '../../utils/formatters';
+import {
+  CatalogStockFilter,
+  filterAndSortCatalogProducts,
+  formatRupiah,
+  getStockStatusMeta,
+} from '../../utils/formatters';
 import {
   compressProductImage,
   CompressedImageResult,
@@ -109,6 +114,7 @@ export function MasterCatalogView() {
   const [subTab, setSubTab] = useState<'products' | 'categories'>('products');
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('ALL');
+  const [stockFilter, setStockFilter] = useState<CatalogStockFilter>('all');
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [bulkCatId, setBulkCatId] = useState('');
 
@@ -186,16 +192,34 @@ export function MasterCatalogView() {
       filterAndSortCatalogProducts(products, {
         selectedCategoryId: catFilter,
         searchQuery: search,
+        stockFilter,
         categoryMap: catMap,
         includeInactive: true,
       }),
-    [catFilter, catMap, products, search],
+    [catFilter, catMap, products, search, stockFilter],
   );
 
-  const outOfStockCount = useMemo(
-    () => products.filter((p) => p.stok_tersedia <= 0).length,
-    [products],
-  );
+  const stockCounts = useMemo(() => {
+    let available = 0;
+    let low = 0;
+    let outOfStock = 0;
+    for (const p of products) {
+      if (p.stok_tersedia <= 0) {
+        outOfStock += 1;
+      } else {
+        available += 1;
+        if (p.stok_tersedia <= 5) {
+          low += 1;
+        }
+      }
+    }
+    return {
+      all: products.length,
+      available,
+      low,
+      outOfStock,
+    };
+  }, [products]);
 
   const productCountByCat = useMemo(() => {
     const counts = new Map<string, number>();
@@ -344,9 +368,9 @@ export function MasterCatalogView() {
 
       {subTab === 'products' ? (
         <div className="space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-1 flex-col gap-2 sm:flex-row">
-              <div className="relative flex-1">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap">
+              <div className="relative min-w-[200px] flex-1">
                 <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373]" />
                 <input
                   type="search"
@@ -357,9 +381,10 @@ export function MasterCatalogView() {
                 />
               </div>
               <select
+                aria-label="Filter kategori"
                 value={catFilter}
                 onChange={(e) => setCatFilter(e.target.value)}
-                className="min-h-[44px] rounded-spirit bg-fog px-4 text-sm font-semibold text-graphite"
+                className="min-h-[44px] rounded-spirit bg-fog px-4 text-sm font-semibold text-graphite tabular-nums"
               >
                 <option value="ALL">Semua Kategori ({products.length})</option>
                 {categories.map((c) => (
@@ -367,7 +392,21 @@ export function MasterCatalogView() {
                     {c.nama_kategori} ({productCountByCat.get(c.id) ?? 0})
                   </option>
                 ))}
-                <option value="OUT_OF_STOCK">Habis ({outOfStockCount})</option>
+              </select>
+              <select
+                aria-label="Filter status stok"
+                value={stockFilter}
+                onChange={(e) => setStockFilter(e.target.value as CatalogStockFilter)}
+                className={`min-h-[44px] rounded-spirit bg-fog px-4 text-sm font-semibold tabular-nums ${
+                  stockFilter === 'out_of_stock'
+                    ? 'border border-alert-red text-alert-red'
+                    : 'border border-transparent text-graphite'
+                }`}
+              >
+                <option value="all">Semua Stok ({stockCounts.all})</option>
+                <option value="available">Tersedia (&gt; 0) ({stockCounts.available})</option>
+                <option value="low">Menipis (1–5) ({stockCounts.low})</option>
+                <option value="out_of_stock">Stok 0 (Habis) ({stockCounts.outOfStock})</option>
               </select>
             </div>
 
@@ -469,6 +508,13 @@ export function MasterCatalogView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline">
+                {filteredProducts.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="py-10 text-center text-sm font-medium text-[#737373]">
+                      Tidak ada produk yang sesuai filter saat ini.
+                    </td>
+                  </tr>
+                )}
                 {filteredProducts.map((prod) => {
                   const cat = catMap.get(prod.category_id);
                   const stockMeta = getStockStatusMeta(prod.stok_tersedia);

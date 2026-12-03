@@ -1,30 +1,245 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Archive,
   Check,
   CheckCheck,
   Clock,
+  Download,
   MessageCircle,
   PackageCheck,
   RefreshCw,
+  Search,
   Volume2,
   VolumeX,
   XCircle,
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
-import { OrderStatus } from '../../types/spiritgo';
+import { Order, OrderStatus } from '../../types/spiritgo';
 import {
   buildMemberReadyWhatsAppMessage,
   buildWhatsAppUrl,
+  exportArchiveOrdersToExcel,
+  filterArchivedOrders,
   formatCountdown,
+  formatDateTimeFullWita,
   formatDateTimeShort,
   formatRupiah,
+  formatWitaPeriodLabel,
+  getArchivePeriodOptions,
+  getIndonesianMonthName,
   getOrderStatusMeta,
+  getOrderWitaPeriodYm,
+  getWitaDateParts,
   groupOrderItemsByCategory,
-  sortAdminOrdersFifo,
+  partitionAdminOrdersByWitaMonth,
+  summarizeArchivedOrders,
 } from '../../utils/formatters';
 import { TwoToneHeading } from '../common/BrandMark';
 
+type ViewTab = 'live' | 'archive';
 type FilterTab = 'ALL' | 'PENDING' | 'SIAP_DIAMBIL' | 'SELESAI' | 'CLOSED';
+
+interface AdminOrderCardProps {
+  order: Order;
+  isCarryover?: boolean;
+  readOnly?: boolean;
+  nowMs: number;
+  busy: boolean;
+  isHighlighted: boolean;
+  onAction: (orderId: string, nextStatus: OrderStatus) => Promise<void>;
+}
+
+function AdminOrderCard({
+  order,
+  isCarryover = false,
+  readOnly = false,
+  nowMs,
+  busy,
+  isHighlighted,
+  onAction,
+}: AdminOrderCardProps) {
+  const meta = getOrderStatusMeta(order.status);
+  const countdown = formatCountdown(order.expires_at, nowMs);
+  const grouped = groupOrderItemsByCategory(order.items);
+
+  return (
+    <article
+      className={`flex flex-col justify-between space-y-4 rounded-spirit border bg-paper-white p-5 ${
+        isHighlighted ? 'border-2 border-ember-orange' : 'border-hairline'
+      }`}
+    >
+      <div className="space-y-4">
+        {/* Top Info */}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-2xl font-extrabold text-graphite tabular-nums">
+                {order.order_code}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-spirit px-3 py-1 text-xs font-bold ${meta.pillClass}`}
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: meta.dotColor }}
+                />
+                {meta.label}
+              </span>
+              {isCarryover && (
+                <span className="inline-flex items-center rounded-spirit border border-[#f5dca8] bg-[#fff6e5] px-3 py-1 text-xs font-bold text-[#945300]">
+                  Limpahan Bulan Lalu
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-sm font-bold text-graphite">
+              {order.member_name ?? 'Anggota'} ·{' '}
+              <span className="font-semibold text-[#595959] tabular-nums">
+                NIK {order.member_nik ?? '-'}
+              </span>
+            </p>
+            <p className="text-xs text-[#737373] tabular-nums">
+              Masuk:{' '}
+              {readOnly
+                ? formatDateTimeFullWita(order.created_at)
+                : formatDateTimeShort(order.created_at)}
+            </p>
+          </div>
+
+          <div className="flex flex-col items-end gap-1.5">
+            {!readOnly && meta.isActive && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-spirit px-3 py-1 text-xs font-bold tabular-nums ${
+                  countdown.urgent ? 'bg-[#ffecef] text-alert-red' : 'bg-fog text-graphite'
+                }`}
+              >
+                <Clock className="h-3.5 w-3.5" />
+                {countdown.text}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Items Grouped By Category */}
+        <div className="space-y-2.5 rounded-[20px] bg-fog p-4">
+          {grouped.map((grp) => (
+            <div key={grp.category} className="space-y-1">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-ember-orange">
+                {grp.category}
+              </div>
+              <ul className="space-y-1">
+                {grp.items.map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-2 text-sm">
+                    <span className="font-semibold text-graphite">
+                      <span className="mr-1.5 inline-block rounded-md bg-paper-white px-1.5 py-0.5 text-xs font-extrabold text-graphite tabular-nums">
+                        {item.qty}×
+                      </span>
+                      {item.nama_barang_snapshot}
+                    </span>
+                    <span className="shrink-0 text-xs font-bold text-[#595959] tabular-nums">
+                      {formatRupiah(item.harga_saat_pesan * item.qty)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        {order.notes && (
+          <p className="rounded-[16px] bg-[#fff6e5] px-3.5 py-2 text-xs font-semibold text-amber">
+            Catatan Anggota: {order.notes}
+          </p>
+        )}
+      </div>
+
+      {/* Bottom Summary & Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3">
+        <div>
+          <span className="text-xs font-medium text-[#737373]">
+            {readOnly ? 'Total Transaksi' : 'Total Estimasi'}
+          </span>
+          <div className="text-lg font-extrabold text-graphite tabular-nums">
+            {formatRupiah(order.total_harga)}
+          </div>
+        </div>
+
+        {readOnly ? (
+          <span className="rounded-spirit bg-fog px-3 py-1.5 text-[11px] font-bold text-[#737373]">
+            Arsip · Baca Saja
+          </span>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {order.status === 'PENDING' && (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void onAction(order.id, 'SIAP_DIAMBIL')}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-ember-orange px-4 py-2 text-xs font-bold text-paper-white hover:bg-signal-red-orange disabled:opacity-50"
+                >
+                  <PackageCheck className="h-4 w-4" />
+                  <span>Tandai Siap Diambil</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void onAction(order.id, 'SELESAI')}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite hover:bg-fog disabled:opacity-50"
+                >
+                  <Check className="h-4 w-4 text-verdant-green" />
+                  <span>Langsung Selesai</span>
+                </button>
+              </>
+            )}
+
+            {order.status === 'SIAP_DIAMBIL' && (
+              <>
+                {order.member_wa?.trim() ? (
+                  <a
+                    href={buildWhatsAppUrl(order.member_wa, buildMemberReadyWhatsAppMessage(order))}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit border border-[#b7ebc8] bg-[#eaf9ef] px-4 py-2 text-xs font-bold text-verdant-green hover:bg-[#daf4e3]"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    <span>WA Anggota</span>
+                  </a>
+                ) : (
+                  <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit border border-hairline bg-fog px-3.5 py-2 text-xs font-semibold text-[#737373]">
+                    <MessageCircle className="h-4 w-4" />
+                    <span>No. WA belum ada</span>
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void onAction(order.id, 'SELESAI')}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-verdant-green px-4 py-2 text-xs font-bold text-paper-white hover:opacity-95 disabled:opacity-50"
+                >
+                  <CheckCheck className="h-4 w-4" />
+                  <span>Selesaikan (Sudah Input POS)</span>
+                </button>
+              </>
+            )}
+
+            {(order.status === 'PENDING' || order.status === 'SIAP_DIAMBIL') && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void onAction(order.id, 'DIBATALKAN')}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-fog px-3.5 py-2 text-xs font-bold text-alert-red hover:bg-[#ffecef] disabled:opacity-50"
+              >
+                <XCircle className="h-4 w-4" />
+                <span>Batalkan</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
 
 export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?: string | null }) {
   const {
@@ -38,31 +253,119 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
     notify,
   } = useSpiritGo();
 
+  const [viewTab, setViewTab] = useState<ViewTab>('live');
   const [filter, setFilter] = useState<FilterTab>('ALL');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [archiveYear, setArchiveYear] = useState<string>('');
+  const [archiveMonth, setArchiveMonth] = useState<string>('');
+  const [archiveSearch, setArchiveSearch] = useState<string>('');
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
-  const stats = useMemo(() => {
-    const pending = orders.filter((o) => o.status === 'PENDING').length;
-    const ready = orders.filter((o) => o.status === 'SIAP_DIAMBIL').length;
-    const done = orders.filter((o) => o.status === 'SELESAI').length;
-    const lowStock = products.filter((p) => p.is_active && p.stok_tersedia <= 5).length;
-    return { pending, ready, done, lowStock };
-  }, [orders, products]);
+  const currentWitaParts = useMemo(() => getWitaDateParts(nowMs), [nowMs]);
+  const partition = useMemo(() => {
+    const periodAnchorMs = Date.parse(`${currentWitaParts.periodYm}-01T00:00:00+08:00`);
+    return partitionAdminOrdersByWitaMonth(
+      orders,
+      Number.isNaN(periodAnchorMs) ? nowMs : periodAnchorMs,
+    );
+    // Re-partition only when orders change or the WITA calendar month changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders, currentWitaParts.periodYm]);
 
-  const filteredOrders = useMemo(() => {
-    const matching = orders.filter((o) => {
+  useEffect(() => {
+    if (!highlightedOrderCode) return;
+    const targetLower = highlightedOrderCode.toLowerCase();
+    const inArchived = partition.archivedOrders.find(
+      (o) => o.order_code.toLowerCase() === targetLower,
+    );
+    if (inArchived) {
+      const ym = getOrderWitaPeriodYm(inArchived.created_at);
+      const [y, m] = ym.split('-');
+      setViewTab('archive');
+      if (y) setArchiveYear(y);
+      if (m) setArchiveMonth(m);
+    } else if (
+      partition.liveItems.some((item) => item.order.order_code.toLowerCase() === targetLower)
+    ) {
+      setViewTab('live');
+    }
+  }, [highlightedOrderCode, partition.archivedOrders, partition.liveItems]);
+
+  const stats = useMemo(() => {
+    const pending = partition.liveItems.filter((item) => item.order.status === 'PENDING').length;
+    const ready = partition.liveItems.filter(
+      (item) => item.order.status === 'SIAP_DIAMBIL',
+    ).length;
+    const lowStock = products.filter((p) => p.is_active && p.stok_tersedia <= 5).length;
+    return {
+      pending,
+      ready,
+      done: partition.currentMonthDoneCount,
+      lowStock,
+    };
+  }, [partition.currentMonthDoneCount, partition.liveItems, products]);
+
+  const filteredLiveItems = useMemo(() => {
+    return partition.liveItems.filter(({ order }) => {
       if (filter === 'ALL') return true;
-      if (filter === 'CLOSED') return o.status === 'DIBATALKAN' || o.status === 'KADALUARSA';
-      return o.status === filter;
+      if (filter === 'CLOSED') return order.status === 'DIBATALKAN' || order.status === 'KADALUARSA';
+      return order.status === filter;
     });
-    return sortAdminOrdersFifo(matching);
-  }, [filter, orders]);
+  }, [filter, partition.liveItems]);
+
+  const periodOptions = useMemo(
+    () => getArchivePeriodOptions(partition.archivedOrders),
+    [partition.archivedOrders],
+  );
+
+  const effectiveYear = useMemo(() => {
+    if (archiveYear && periodOptions.years.includes(archiveYear)) return archiveYear;
+    return periodOptions.defaultYear;
+  }, [archiveYear, periodOptions.defaultYear, periodOptions.years]);
+
+  const availableMonths = useMemo(() => {
+    return effectiveYear ? (periodOptions.monthsByYear[effectiveYear] ?? []) : [];
+  }, [effectiveYear, periodOptions.monthsByYear]);
+
+  const effectiveMonth = useMemo(() => {
+    if (!effectiveYear) return 'ALL';
+    if (archiveMonth === 'ALL') return 'ALL';
+    if (archiveMonth && availableMonths.includes(archiveMonth)) return archiveMonth;
+    if (effectiveYear === periodOptions.defaultYear && availableMonths.includes(periodOptions.defaultMonth)) {
+      return periodOptions.defaultMonth;
+    }
+    return availableMonths[0] ?? 'ALL';
+  }, [
+    archiveMonth,
+    availableMonths,
+    effectiveYear,
+    periodOptions.defaultMonth,
+    periodOptions.defaultYear,
+  ]);
+
+  const filteredArchivedOrders = useMemo(
+    () =>
+      filterArchivedOrders(partition.archivedOrders, {
+        year: effectiveYear,
+        month: effectiveMonth,
+        searchQuery: archiveSearch,
+      }),
+    [archiveSearch, effectiveMonth, effectiveYear, partition.archivedOrders],
+  );
+
+  const archiveSummary = useMemo(
+    () => summarizeArchivedOrders(filteredArchivedOrders),
+    [filteredArchivedOrders],
+  );
+
+  const currentMonthLabel = formatWitaPeriodLabel(currentWitaParts.year, currentWitaParts.month);
+  const selectedArchivePeriodLabel = formatWitaPeriodLabel(effectiveYear, effectiveMonth);
 
   async function handleAction(orderId: string, nextStatus: OrderStatus) {
     setBusyId(orderId);
@@ -75,24 +378,68 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
     }
   }
 
+  async function handleExportArchive() {
+    if (filteredArchivedOrders.length === 0) return;
+    setExporting(true);
+    try {
+      const filename = await exportArchiveOrdersToExcel(filteredArchivedOrders, {
+        year: effectiveYear,
+        month: effectiveMonth,
+      });
+      notify('success', `Rekap arsip ${selectedArchivePeriodLabel} diekspor (${filename}).`);
+    } catch (err) {
+      notify('error', (err as Error).message || 'Gagal mengekspor arsip Excel.');
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      {/* Header + Page Switcher */}
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
         <div>
           <TwoToneHeading
-            accent="Antrean"
-            rest="Pesanan Live"
+            accent={viewTab === 'live' ? 'Antrean' : 'Arsip'}
+            rest={viewTab === 'live' ? 'Pesanan Live' : 'Bulanan'}
             accentTone="orange"
             as="h1"
             className="text-[28px]"
           />
           <p className="mt-1 text-sm text-[#595959]">
-            Barang dikelompokkan per kategori agar kasir lebih cepat menyiapkan pesanan di rak.
+            {viewTab === 'live'
+              ? 'Barang dikelompokkan per kategori agar kasir lebih cepat menyiapkan pesanan di rak.'
+              : 'Rekap transaksi final bulan-bulan sebelumnya berdasarkan waktu WITA (mode baca saja).'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-spirit bg-fog p-1">
+            <button
+              type="button"
+              onClick={() => setViewTab('live')}
+              className={`min-h-[42px] rounded-spirit px-4 py-2 text-xs font-bold tabular-nums transition-colors ${
+                viewTab === 'live'
+                  ? 'bg-graphite text-paper-white'
+                  : 'text-[#595959] hover:text-graphite'
+              }`}
+            >
+              Antrean Live ({partition.liveItems.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewTab('archive')}
+              className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-spirit px-4 py-2 text-xs font-bold tabular-nums transition-colors ${
+                viewTab === 'archive'
+                  ? 'bg-graphite text-paper-white'
+                  : 'text-[#595959] hover:text-graphite'
+              }`}
+            >
+              <Archive className="h-3.5 w-3.5" />
+              <span>Arsip Bulanan ({partition.archivedOrders.length})</span>
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => setSoundEnabled(!soundEnabled)}
@@ -115,245 +462,236 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
         </div>
       </div>
 
-      {/* Summary KPI Cards (Flat Fog cards + tabular-nums) */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-spirit bg-fog p-5">
-          <p className="text-xs font-bold text-[#595959]">Menunggu Disiapkan</p>
-          <p className="mt-2 text-3xl font-extrabold text-ember-orange tabular-nums">
-            {stats.pending}
-          </p>
-        </div>
-        <div className="rounded-spirit bg-fog p-5">
-          <p className="text-xs font-bold text-[#595959]">Siap Diambil</p>
-          <p className="mt-2 text-3xl font-extrabold text-verdant-green tabular-nums">
-            {stats.ready}
-          </p>
-        </div>
-        <div className="rounded-spirit bg-fog p-5">
-          <p className="text-xs font-bold text-[#595959]">Selesai (Input POS)</p>
-          <p className="mt-2 text-3xl font-extrabold text-graphite tabular-nums">{stats.done}</p>
-        </div>
-        <div className="rounded-spirit bg-fog p-5">
-          <p className="text-xs font-bold text-[#595959]">Stok Menipis / Habis</p>
-          <p className="mt-2 text-3xl font-extrabold text-amber tabular-nums">{stats.lowStock}</p>
-        </div>
-      </div>
+      {viewTab === 'live' ? (
+        <div className="space-y-6">
+          {/* Summary KPI Cards (Flat Fog cards + tabular-nums) */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-spirit bg-fog p-5">
+              <p className="text-xs font-bold text-[#595959]">Menunggu Disiapkan</p>
+              <p className="mt-2 text-3xl font-extrabold text-ember-orange tabular-nums">
+                {stats.pending}
+              </p>
+            </div>
+            <div className="rounded-spirit bg-fog p-5">
+              <p className="text-xs font-bold text-[#595959]">Siap Diambil</p>
+              <p className="mt-2 text-3xl font-extrabold text-verdant-green tabular-nums">
+                {stats.ready}
+              </p>
+            </div>
+            <div className="rounded-spirit bg-fog p-5">
+              <p className="text-xs font-bold text-[#595959]">Selesai (Input POS)</p>
+              <p className="mt-2 text-3xl font-extrabold text-graphite tabular-nums">
+                {stats.done}
+              </p>
+              <p className="mt-1 text-[11px] font-semibold text-[#737373]">{currentMonthLabel}</p>
+            </div>
+            <div className="rounded-spirit bg-fog p-5">
+              <p className="text-xs font-bold text-[#595959]">Stok Menipis / Habis</p>
+              <p className="mt-2 text-3xl font-extrabold text-amber tabular-nums">
+                {stats.lowStock}
+              </p>
+            </div>
+          </div>
 
-      {/* Filter Pills */}
-      <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-        {(
-          [
-            ['ALL', 'Semua'],
-            ['PENDING', 'Menunggu Disiapkan'],
-            ['SIAP_DIAMBIL', 'Siap Diambil'],
-            ['SELESAI', 'Selesai'],
-            ['CLOSED', 'Batal / Kadaluarsa'],
-          ] as Array<[FilterTab, string]>
-        ).map(([tabId, label]) => (
-          <button
-            key={tabId}
-            type="button"
-            onClick={() => setFilter(tabId)}
-            className={`min-h-[42px] whitespace-nowrap rounded-spirit px-4 py-2 text-xs font-bold transition-colors ${
-              filter === tabId
-                ? 'bg-graphite text-paper-white'
-                : 'bg-fog text-graphite hover:bg-[#ececec]'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+          {partition.carryoverCount > 0 && (
+            <div className="rounded-spirit border border-[#f5dca8] bg-[#fff6e5] px-4 py-3 text-xs font-bold text-[#945300] tabular-nums">
+              Terdapat {partition.carryoverCount} pesanan aktif Limpahan Bulan Lalu yang masih
+              menunggu penyelesaian. Pesanan akan otomatis berpindah ke Arsip Bulanan setelah
+              berstatus final.
+            </div>
+          )}
 
-      {/* Orders Grid / List */}
-      {filteredOrders.length === 0 ? (
-        <div className="rounded-spirit bg-fog px-6 py-12 text-center">
-          <p className="text-base font-bold text-graphite">Tidak ada pesanan pada filter ini</p>
-          <p className="mt-1 text-sm text-[#595959]">
-            Pesanan masuk dari anggota akan langsung tampil di sini secara real-time.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          {filteredOrders.map((order) => {
-            const meta = getOrderStatusMeta(order.status);
-            const countdown = formatCountdown(order.expires_at, nowMs);
-            const grouped = groupOrderItemsByCategory(order.items);
-            const isHighlighted =
-              highlightedOrderCode &&
-              order.order_code.toLowerCase() === highlightedOrderCode.toLowerCase();
-
-            return (
-              <article
-                key={order.id}
-                className={`flex flex-col justify-between rounded-spirit border bg-paper-white p-5 space-y-4 ${
-                  isHighlighted ? 'border-2 border-ember-orange' : 'border-hairline'
+          {/* Filter Pills */}
+          <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+            {(
+              [
+                ['ALL', 'Semua'],
+                ['PENDING', 'Menunggu Disiapkan'],
+                ['SIAP_DIAMBIL', 'Siap Diambil'],
+                ['SELESAI', 'Selesai'],
+                ['CLOSED', 'Batal / Kadaluarsa'],
+              ] as Array<[FilterTab, string]>
+            ).map(([tabId, label]) => (
+              <button
+                key={tabId}
+                type="button"
+                onClick={() => setFilter(tabId)}
+                className={`min-h-[42px] whitespace-nowrap rounded-spirit px-4 py-2 text-xs font-bold transition-colors ${
+                  filter === tabId
+                    ? 'bg-graphite text-paper-white'
+                    : 'bg-fog text-graphite hover:bg-[#ececec]'
                 }`}
               >
-                <div className="space-y-4">
-                  {/* Top Info */}
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-2xl font-extrabold text-graphite tabular-nums">
-                          {order.order_code}
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-spirit px-3 py-1 text-xs font-bold ${meta.pillClass}`}
-                        >
-                          <span
-                            className="h-2 w-2 rounded-full"
-                            style={{ backgroundColor: meta.dotColor }}
-                          />
-                          {meta.label}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-sm font-bold text-graphite">
-                        {order.member_name ?? 'Anggota'} ·{' '}
-                        <span className="font-semibold text-[#595959] tabular-nums">
-                          NIK {order.member_nik ?? '-'}
-                        </span>
-                      </p>
-                      <p className="text-xs text-[#737373]">
-                        Masuk: {formatDateTimeShort(order.created_at)}
-                      </p>
-                    </div>
+                {label}
+              </button>
+            ))}
+          </div>
 
-                    <div className="flex flex-col items-end gap-1.5">
-                      {meta.isActive && (
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-spirit px-3 py-1 text-xs font-bold tabular-nums ${
-                            countdown.urgent
-                              ? 'bg-[#ffecef] text-alert-red'
-                              : 'bg-fog text-graphite'
-                          }`}
-                        >
-                          <Clock className="h-3.5 w-3.5" />
-                          {countdown.text}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Items Grouped By Category */}
-                  <div className="space-y-2.5 rounded-[20px] bg-fog p-4">
-                    {grouped.map((grp) => (
-                      <div key={grp.category} className="space-y-1">
-                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-ember-orange">
-                          {grp.category}
-                        </div>
-                        <ul className="space-y-1">
-                          {grp.items.map((item) => (
-                            <li
-                              key={item.id}
-                              className="flex items-center justify-between gap-2 text-sm"
-                            >
-                              <span className="font-semibold text-graphite">
-                                <span className="mr-1.5 inline-block rounded-md bg-paper-white px-1.5 py-0.5 text-xs font-extrabold text-graphite tabular-nums">
-                                  {item.qty}×
-                                </span>
-                                {item.nama_barang_snapshot}
-                              </span>
-                              <span className="shrink-0 text-xs font-bold text-[#595959] tabular-nums">
-                                {formatRupiah(item.harga_saat_pesan * item.qty)}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
+          {/* Live Orders Grid */}
+          {filteredLiveItems.length === 0 ? (
+            <div className="rounded-spirit bg-fog px-6 py-12 text-center">
+              <p className="text-base font-bold text-graphite">Tidak ada pesanan pada filter ini</p>
+              <p className="mt-1 text-sm text-[#595959]">
+                Pesanan masuk dari anggota akan langsung tampil di sini secara real-time.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              {filteredLiveItems.map(({ order, isCarryover }) => {
+                const isHighlighted = Boolean(
+                  highlightedOrderCode &&
+                    order.order_code.toLowerCase() === highlightedOrderCode.toLowerCase(),
+                );
+                return (
+                  <AdminOrderCard
+                    key={order.id}
+                    order={order}
+                    isCarryover={isCarryover}
+                    nowMs={nowMs}
+                    busy={busyId === order.id}
+                    isHighlighted={isHighlighted}
+                    onAction={handleAction}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {partition.archivedOrders.length === 0 ? (
+            <div className="rounded-spirit bg-fog px-6 py-12 text-center">
+              <p className="text-base font-bold text-graphite">Belum ada arsip transaksi bulanan</p>
+              <p className="mt-1 text-sm text-[#595959]">
+                Transaksi berstatus final dari bulan-bulan sebelumnya akan otomatis tersimpan di sini
+                saat berganti bulan WITA.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Archive Filters & Export Bar */}
+              <div className="flex flex-col gap-3 rounded-spirit border border-hairline bg-paper-white p-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex flex-1 flex-col gap-2 sm:flex-row">
+                  <select
+                    aria-label="Filter tahun arsip"
+                    value={effectiveYear}
+                    onChange={(e) => {
+                      const nextYear = e.target.value;
+                      setArchiveYear(nextYear);
+                      const firstMonth = periodOptions.monthsByYear[nextYear]?.[0] ?? 'ALL';
+                      setArchiveMonth(firstMonth);
+                    }}
+                    className="min-h-[44px] rounded-spirit bg-fog px-4 text-sm font-bold text-graphite tabular-nums"
+                  >
+                    {periodOptions.years.map((y) => (
+                      <option key={y} value={y}>
+                        Tahun {y}
+                      </option>
                     ))}
-                  </div>
+                  </select>
 
-                  {order.notes && (
-                    <p className="rounded-[16px] bg-[#fff6e5] px-3.5 py-2 text-xs font-semibold text-amber">
-                      Catatan Anggota: {order.notes}
-                    </p>
-                  )}
-                </div>
+                  <select
+                    aria-label="Filter bulan arsip"
+                    value={effectiveMonth}
+                    onChange={(e) => setArchiveMonth(e.target.value)}
+                    className="min-h-[44px] rounded-spirit bg-fog px-4 text-sm font-bold text-graphite"
+                  >
+                    {availableMonths.map((m) => (
+                      <option key={m} value={m}>
+                        {getIndonesianMonthName(m)}
+                      </option>
+                    ))}
+                    <option value="ALL">Semua Bulan ({effectiveYear})</option>
+                  </select>
 
-                {/* Bottom Actions */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3">
-                  <div>
-                    <span className="text-xs font-medium text-[#737373]">Total Estimasi</span>
-                    <div className="text-lg font-extrabold text-graphite tabular-nums">
-                      {formatRupiah(order.total_harga)}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    {order.status === 'PENDING' && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={busyId === order.id}
-                          onClick={() => void handleAction(order.id, 'SIAP_DIAMBIL')}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-ember-orange px-4 py-2 text-xs font-bold text-paper-white hover:bg-signal-red-orange disabled:opacity-50"
-                        >
-                          <PackageCheck className="h-4 w-4" />
-                          <span>Tandai Siap Diambil</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busyId === order.id}
-                          onClick={() => void handleAction(order.id, 'SELESAI')}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite hover:bg-fog disabled:opacity-50"
-                        >
-                          <Check className="h-4 w-4 text-verdant-green" />
-                          <span>Langsung Selesai</span>
-                        </button>
-                      </>
-                    )}
-
-                    {order.status === 'SIAP_DIAMBIL' && (
-                      <>
-                        {order.member_wa?.trim() ? (
-                          <a
-                            href={buildWhatsAppUrl(
-                              order.member_wa,
-                              buildMemberReadyWhatsAppMessage(order),
-                            )}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit border border-[#b7ebc8] bg-[#eaf9ef] px-4 py-2 text-xs font-bold text-verdant-green hover:bg-[#daf4e3]"
-                          >
-                            <MessageCircle className="h-4 w-4" />
-                            <span>WA Anggota</span>
-                          </a>
-                        ) : (
-                          <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit border border-hairline bg-fog px-3.5 py-2 text-xs font-semibold text-[#737373]">
-                            <MessageCircle className="h-4 w-4" />
-                            <span>No. WA belum ada</span>
-                          </span>
-                        )}
-
-                        <button
-                          type="button"
-                          disabled={busyId === order.id}
-                          onClick={() => void handleAction(order.id, 'SELESAI')}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-verdant-green px-4 py-2 text-xs font-bold text-paper-white hover:opacity-95 disabled:opacity-50"
-                        >
-                          <CheckCheck className="h-4 w-4" />
-                          <span>Selesaikan (Sudah Input POS)</span>
-                        </button>
-                      </>
-                    )}
-
-                    {(order.status === 'PENDING' || order.status === 'SIAP_DIAMBIL') && (
-                      <button
-                        type="button"
-                        disabled={busyId === order.id}
-                        onClick={() => void handleAction(order.id, 'DIBATALKAN')}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-fog px-3.5 py-2 text-xs font-bold text-alert-red hover:bg-[#ffecef] disabled:opacity-50"
-                      >
-                        <XCircle className="h-4 w-4" />
-                        <span>Batalkan</span>
-                      </button>
-                    )}
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373]" />
+                    <input
+                      type="search"
+                      aria-label="Cari pesanan di arsip"
+                      value={archiveSearch}
+                      onChange={(e) => setArchiveSearch(e.target.value)}
+                      placeholder="Cari kode order, nama anggota, atau NIK..."
+                      className="min-h-[44px] w-full rounded-spirit bg-fog pl-10 pr-4 text-sm text-graphite focus:border-ember-orange"
+                    />
                   </div>
                 </div>
-              </article>
-            );
-          })}
+
+                <button
+                  type="button"
+                  disabled={filteredArchivedOrders.length === 0 || exporting}
+                  onClick={() => void handleExportArchive()}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-spirit bg-graphite px-5 py-2 text-xs font-bold text-paper-white hover:bg-charcoal disabled:opacity-50"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>{exporting ? 'Menyiapkan Excel...' : 'Ekspor Excel (.xlsx)'}</span>
+                </button>
+              </div>
+
+              {/* Period Summary KPIs */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-spirit bg-fog p-5">
+                  <p className="text-xs font-bold text-[#595959]">Pesanan Selesai</p>
+                  <p className="mt-2 text-3xl font-extrabold text-verdant-green tabular-nums">
+                    {archiveSummary.completedCount}
+                  </p>
+                  <p className="mt-1 text-[11px] font-semibold text-[#737373] tabular-nums">
+                    {archiveSummary.totalOrders} total transaksi · {selectedArchivePeriodLabel}
+                  </p>
+                </div>
+                <div className="rounded-spirit bg-fog p-5">
+                  <p className="text-xs font-bold text-[#595959]">Total Omzet Selesai</p>
+                  <p className="mt-2 text-3xl font-extrabold text-graphite tabular-nums">
+                    {formatRupiah(archiveSummary.completedRevenue)}
+                  </p>
+                  <p className="mt-1 text-[11px] font-semibold text-[#737373]">
+                    Hanya transaksi berstatus Selesai
+                  </p>
+                </div>
+                <div className="rounded-spirit bg-fog p-5">
+                  <p className="text-xs font-bold text-[#595959]">Batal / Kadaluarsa</p>
+                  <p className="mt-2 text-3xl font-extrabold text-alert-red tabular-nums">
+                    {archiveSummary.closedCount}
+                  </p>
+                  <p className="mt-1 text-[11px] font-semibold text-[#737373]">
+                    Tidak dihitung dalam omzet
+                  </p>
+                </div>
+              </div>
+
+              {/* Archive Orders List (Read-Only) */}
+              {filteredArchivedOrders.length === 0 ? (
+                <div className="rounded-spirit bg-fog px-6 py-12 text-center">
+                  <p className="text-base font-bold text-graphite">
+                    Tidak ada transaksi arsip yang cocok
+                  </p>
+                  <p className="mt-1 text-sm text-[#595959]">
+                    Ubah kata kunci pencarian atau pilih bulan arsip lainnya.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                  {filteredArchivedOrders.map((order) => {
+                    const isHighlighted = Boolean(
+                      highlightedOrderCode &&
+                        order.order_code.toLowerCase() === highlightedOrderCode.toLowerCase(),
+                    );
+                    return (
+                      <AdminOrderCard
+                        key={order.id}
+                        order={order}
+                        readOnly
+                        nowMs={nowMs}
+                        busy={false}
+                        isHighlighted={isHighlighted}
+                        onAction={handleAction}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
     </div>

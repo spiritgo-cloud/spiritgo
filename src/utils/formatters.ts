@@ -510,6 +510,22 @@ export function formatDateTimeShort(iso: string): string {
     .replace('.', ':');
 }
 
+export function formatDateTimeFullWita(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d
+    .toLocaleString('id-ID', {
+      timeZone: WITA_TIMEZONE,
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    })
+    .replace('.', ':');
+}
+
 export type CatalogSortMode = 'default' | 'available' | 'price-asc';
 
 /**
@@ -616,4 +632,303 @@ export function sortAdminOrdersFifo(orders: Order[]): Order[] {
     }
     return bTime - aTime || b.order_code.localeCompare(a.order_code);
   });
+}
+
+export interface AdminOrderPartitionItem {
+  order: Order;
+  periodYm: string;
+  isCarryover: boolean;
+}
+
+export interface AdminOrderPartitionResult {
+  currentPeriodYm: string;
+  liveItems: AdminOrderPartitionItem[];
+  carryoverCount: number;
+  currentMonthDoneCount: number;
+  archivedOrders: Order[];
+}
+
+/** Mengembalikan periode kalender WITA (`YYYY-MM`) dari stempel waktu pesanan. */
+export function getOrderWitaPeriodYm(createdAtIso: string): string {
+  const ms = Date.parse(createdAtIso);
+  if (Number.isNaN(ms)) return '';
+  return getWitaDateParts(ms).periodYm;
+}
+
+/**
+ * Memisahkan daftar pesanan ke dalam `Antrean Live` dan `Arsip Bulanan` berdasarkan bulan kalender WITA.
+ * - Pesanan aktif (`PENDING` / `SIAP_DIAMBIL`) selalu masuk `Antrean Live`; jika berasal dari bulan lalu, ditandai `isCarryover`.
+ * - Pesanan final (`SELESAI` / `DIBATALKAN` / `KADALUARSA`) bulan berjalan masuk `Antrean Live`, sedangkan bulan sebelumnya masuk `Arsip Bulanan`.
+ */
+export function partitionAdminOrdersByWitaMonth(
+  orders: Order[],
+  nowMs: number = Date.now(),
+): AdminOrderPartitionResult {
+  const currentPeriodYm = getWitaDateParts(nowMs).periodYm;
+  const liveRaw: Order[] = [];
+  const metaByOrderId = new Map<string, { periodYm: string; isCarryover: boolean }>();
+  const archivedRaw: Order[] = [];
+
+  let carryoverCount = 0;
+  let currentMonthDoneCount = 0;
+
+  for (const order of orders) {
+    const periodYm = getOrderWitaPeriodYm(order.created_at);
+    const isActive = getOrderStatusMeta(order.status).isActive;
+    const isPreviousMonth = Boolean(periodYm) && periodYm < currentPeriodYm;
+
+    if (isActive) {
+      if (isPreviousMonth) carryoverCount += 1;
+      liveRaw.push(order);
+      metaByOrderId.set(order.id, { periodYm, isCarryover: isPreviousMonth });
+      continue;
+    }
+
+    if (isPreviousMonth) {
+      archivedRaw.push(order);
+    } else {
+      if (order.status === 'SELESAI' && periodYm === currentPeriodYm) {
+        currentMonthDoneCount += 1;
+      }
+      liveRaw.push(order);
+      metaByOrderId.set(order.id, { periodYm, isCarryover: false });
+    }
+  }
+
+  const liveItems = sortAdminOrdersFifo(liveRaw).map((order) => {
+    const meta = metaByOrderId.get(order.id) ?? { periodYm: '', isCarryover: false };
+    return {
+      order,
+      periodYm: meta.periodYm,
+      isCarryover: meta.isCarryover,
+    };
+  });
+
+  const archivedOrders = [...archivedRaw].sort(
+    (a, b) =>
+      (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0) ||
+      b.order_code.localeCompare(a.order_code),
+  );
+
+  return {
+    currentPeriodYm,
+    liveItems,
+    carryoverCount,
+    currentMonthDoneCount,
+    archivedOrders,
+  };
+}
+
+const INDONESIAN_MONTH_NAMES: Record<string, string> = {
+  '01': 'Januari',
+  '02': 'Februari',
+  '03': 'Maret',
+  '04': 'April',
+  '05': 'Mei',
+  '06': 'Juni',
+  '07': 'Juli',
+  '08': 'Agustus',
+  '09': 'September',
+  '10': 'Oktober',
+  '11': 'November',
+  '12': 'Desember',
+};
+
+export function getIndonesianMonthName(monthTwoDigit: string): string {
+  const normalized = monthTwoDigit.trim().padStart(2, '0');
+  return INDONESIAN_MONTH_NAMES[normalized] ?? monthTwoDigit;
+}
+
+export function formatWitaPeriodLabel(year: string, month: string): string {
+  if (!year) return 'Semua Periode';
+  if (month === 'ALL' || !month) return `Semua Bulan ${year}`;
+  return `${getIndonesianMonthName(month)} ${year}`;
+}
+
+export interface ArchivePeriodOptions {
+  years: string[];
+  monthsByYear: Record<string, string[]>;
+  defaultYear: string;
+  defaultMonth: string;
+}
+
+/** Menghasilkan daftar Tahun & Bulan arsip dari transaksi yang tersedia (default ke bulan arsip terbaru). */
+export function getArchivePeriodOptions(archivedOrders: Order[]): ArchivePeriodOptions {
+  const monthsSetByYear = new Map<string, Set<string>>();
+  let latestPeriodYm = '';
+
+  for (const order of archivedOrders) {
+    const periodYm = getOrderWitaPeriodYm(order.created_at);
+    if (!periodYm) continue;
+    const [year, month] = periodYm.split('-');
+    if (!year || !month) continue;
+
+    if (!monthsSetByYear.has(year)) {
+      monthsSetByYear.set(year, new Set<string>());
+    }
+    monthsSetByYear.get(year)!.add(month);
+
+    if (periodYm > latestPeriodYm) {
+      latestPeriodYm = periodYm;
+    }
+  }
+
+  const years = Array.from(monthsSetByYear.keys()).sort((a, b) => b.localeCompare(a));
+  const monthsByYear: Record<string, string[]> = {};
+  for (const y of years) {
+    monthsByYear[y] = Array.from(monthsSetByYear.get(y)!).sort((a, b) => b.localeCompare(a));
+  }
+
+  const [defaultYear = '', defaultMonth = 'ALL'] = latestPeriodYm ? latestPeriodYm.split('-') : [];
+  return {
+    years,
+    monthsByYear,
+    defaultYear,
+    defaultMonth,
+  };
+}
+
+export function filterArchivedOrders(
+  archivedOrders: Order[],
+  options: { year: string; month: string; searchQuery: string },
+): Order[] {
+  const q = options.searchQuery.trim().toLowerCase();
+  const filtered = archivedOrders.filter((order) => {
+    const periodYm = getOrderWitaPeriodYm(order.created_at);
+    if (options.year && options.year !== 'ALL') {
+      if (!periodYm.startsWith(`${options.year}-`)) return false;
+      if (options.month && options.month !== 'ALL' && periodYm !== `${options.year}-${options.month}`) {
+        return false;
+      }
+    }
+    if (!q) return true;
+    return (
+      order.order_code.toLowerCase().includes(q) ||
+      (order.member_name ?? '').toLowerCase().includes(q) ||
+      (order.member_nik ?? '').toLowerCase().includes(q)
+    );
+  });
+
+  return filtered.sort(
+    (a, b) =>
+      (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0) ||
+      b.order_code.localeCompare(a.order_code),
+  );
+}
+
+export interface ArchivePeriodSummary {
+  totalOrders: number;
+  completedCount: number;
+  completedRevenue: number;
+  closedCount: number;
+}
+
+export function summarizeArchivedOrders(orders: Order[]): ArchivePeriodSummary {
+  let completedCount = 0;
+  let completedRevenue = 0;
+  let closedCount = 0;
+
+  for (const order of orders) {
+    if (order.status === 'SELESAI') {
+      completedCount += 1;
+      completedRevenue += order.total_harga;
+    } else if (order.status === 'DIBATALKAN' || order.status === 'KADALUARSA') {
+      closedCount += 1;
+    }
+  }
+
+  return {
+    totalOrders: orders.length,
+    completedCount,
+    completedRevenue,
+    closedCount,
+  };
+}
+
+export interface ArchiveExcelRow {
+  'Kode Order': string;
+  'Tanggal Masuk (WITA)': string;
+  'Bulan Periode': string;
+  'Nama Anggota': string;
+  NIK: string;
+  Status: string;
+  'Daftar Barang': string;
+  Catatan: string;
+  'Total (Rp)': number;
+}
+
+export function buildArchiveExportRows(orders: Order[]): ArchiveExcelRow[] {
+  return orders.map((order) => ({
+    'Kode Order': order.order_code,
+    'Tanggal Masuk (WITA)': formatDateTimeFullWita(order.created_at),
+    'Bulan Periode': getOrderWitaPeriodYm(order.created_at),
+    'Nama Anggota': order.member_name ?? 'Anggota',
+    NIK: order.member_nik ?? '-',
+    Status: getOrderStatusMeta(order.status).label,
+    'Daftar Barang': order.items
+      .map((item) => `${item.qty}x ${item.nama_barang_snapshot}`)
+      .join('; '),
+    Catatan: order.notes ?? '',
+    'Total (Rp)': order.total_harga,
+  }));
+}
+
+export async function buildArchiveExcelWorkbook(
+  orders: Order[],
+  options: { year: string; month: string },
+) {
+  const XLSX = await import('xlsx');
+  const rows = buildArchiveExportRows(orders);
+  const summary = summarizeArchivedOrders(orders);
+  const periodLabel = formatWitaPeriodLabel(options.year, options.month);
+
+  const txSheet = XLSX.utils.json_to_sheet(
+    rows.length > 0
+      ? rows
+      : [
+          {
+            'Kode Order': '-',
+            'Tanggal Masuk (WITA)': '-',
+            'Bulan Periode': '-',
+            'Nama Anggota': '-',
+            NIK: '-',
+            Status: '-',
+            'Daftar Barang': 'Tidak ada transaksi',
+            Catatan: '',
+            'Total (Rp)': 0,
+          },
+        ],
+  );
+  const summarySheet = XLSX.utils.json_to_sheet([
+    {
+      Periode: periodLabel,
+      'Jumlah Transaksi': summary.totalOrders,
+      'Pesanan Selesai': summary.completedCount,
+      'Total Omzet Selesai (Rp)': summary.completedRevenue,
+      'Batal / Kadaluarsa': summary.closedCount,
+    },
+  ]);
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, txSheet, 'Arsip_Transaksi');
+  XLSX.utils.book_append_sheet(workbook, summarySheet, 'Ringkasan_Periode');
+
+  const suffix = !options.year
+    ? 'semua'
+    : options.month && options.month !== 'ALL'
+      ? `${options.year}-${options.month}`
+      : `${options.year}_semua`;
+  const filename = `arsip_pesanan_spiritgo_${suffix}.xlsx`;
+
+  return { workbook, filename };
+}
+
+export async function exportArchiveOrdersToExcel(
+  orders: Order[],
+  options: { year: string; month: string },
+): Promise<string> {
+  const XLSX = await import('xlsx');
+  const { workbook, filename } = await buildArchiveExcelWorkbook(orders, options);
+  XLSX.writeFile(workbook, filename);
+  return filename;
 }

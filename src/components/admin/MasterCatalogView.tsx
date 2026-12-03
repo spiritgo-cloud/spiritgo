@@ -372,78 +372,79 @@ export function MasterCatalogView() {
 
       {subTab === 'products' ? (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12">
-            <div className="relative md:col-span-5">
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+            <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373]" />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari nama atau kode POS..."
-                className="min-h-[40px] w-full rounded-lg border border-hairline bg-fog pl-10 pr-4 text-sm text-graphite focus:border-ember-orange focus:bg-paper-white"
+                className="min-h-[40px] w-full rounded-lg border border-hairline bg-fog pl-10 pr-3 text-xs text-graphite focus:border-ember-orange focus:bg-paper-white sm:text-sm"
               />
             </div>
-            <select
-              aria-label="Filter kategori"
-              value={catFilter}
-              onChange={(e) => setCatFilter(e.target.value)}
-              className="min-h-[40px] rounded-lg border border-hairline bg-fog px-3.5 text-sm font-semibold text-graphite tabular-nums md:col-span-4"
-            >
-              <option value="ALL">Semua Kategori ({products.length})</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nama_kategori} ({productCountByCat.get(c.id) ?? 0})
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter status stok"
-              value={stockFilter}
-              onChange={(e) => setStockFilter(e.target.value as CatalogStockFilter)}
-              className={`min-h-[40px] rounded-lg bg-fog px-3.5 text-sm font-semibold tabular-nums md:col-span-3 ${
-                stockFilter === 'out_of_stock'
-                  ? 'border border-alert-red text-alert-red'
-                  : 'border border-hairline text-graphite'
-              }`}
-            >
-              <option value="all">Semua Stok ({stockCounts.all})</option>
-              <option value="available">Tersedia (&gt; 0) ({stockCounts.available})</option>
-              <option value="low">Menipis (1–5) ({stockCounts.low})</option>
-              <option value="out_of_stock">Stok 0 (Habis) ({stockCounts.outOfStock})</option>
-            </select>
-          </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:shrink-0 lg:items-center">
+              <select
+                aria-label="Filter kategori"
+                value={catFilter}
+                onChange={(e) => setCatFilter(e.target.value)}
+                className="min-h-[40px] w-full rounded-lg border border-hairline bg-fog px-3 text-xs font-semibold text-graphite tabular-nums sm:text-sm lg:w-[190px] xl:w-[220px]"
+              >
+                <option value="ALL">Semua Kategori ({products.length})</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nama_kategori} ({productCountByCat.get(c.id) ?? 0})
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Filter status stok"
+                value={stockFilter}
+                onChange={(e) => setStockFilter(e.target.value as CatalogStockFilter)}
+                className={`min-h-[40px] w-full rounded-lg bg-fog px-3 text-xs font-semibold tabular-nums sm:text-sm lg:w-[160px] xl:w-[180px] ${
+                  stockFilter === 'out_of_stock'
+                    ? 'border border-alert-red text-alert-red'
+                    : 'border border-hairline text-graphite'
+                }`}
+              >
+                <option value="all">Semua Stok ({stockCounts.all})</option>
+                <option value="available">Tersedia (&gt; 0) ({stockCounts.available})</option>
+                <option value="low">Menipis (1–5) ({stockCounts.low})</option>
+                <option value="out_of_stock">Stok 0 (Habis) ({stockCounts.outOfStock})</option>
+              </select>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2 lg:shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setBulkPhotoFiles([]);
+                  setShowBulkPhotoModal(true);
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
+              >
+                <ImagePlus className="h-4 w-4 text-[#595959]" />
+                <span>Upload Banyak Foto</span>
+              </button>
 
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setBulkPhotoFiles([]);
-                setShowBulkPhotoModal(true);
-              }}
-              className="inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-lg border border-hairline bg-paper-white px-4 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
-            >
-              <ImagePlus className="h-4 w-4 text-[#595959]" />
-              <span>Upload Banyak Foto</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                setEditingProd({
-                  kode_barang: '',
-                  nama_barang: '',
-                  category_id: categories[0]?.id ?? '',
-                  harga_satuan: 0,
-                  stok_tersedia: 0,
-                  deskripsi: '',
-                  is_active: true,
-                })
-              }
-              className="inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-lg bg-ember-orange px-4 py-2 text-xs font-semibold text-paper-white transition-colors hover:bg-signal-red-orange"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Tambah Produk</span>
-            </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setEditingProd({
+                    kode_barang: '',
+                    nama_barang: '',
+                    category_id: categories[0]?.id ?? '',
+                    harga_satuan: 0,
+                    stok_tersedia: 0,
+                    deskripsi: '',
+                    is_active: true,
+                  })
+                }
+                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-ember-orange px-3.5 py-2 text-xs font-semibold text-paper-white transition-colors hover:bg-signal-red-orange"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Tambah Produk</span>
+              </button>
+            </div>
           </div>
 
           {/* Bulk Assign Bar */}

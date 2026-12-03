@@ -188,7 +188,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Import Stok POS/i }));
 
-    // Build real .xlsx file with cost price (HPP), new uncategorized SKU, and invalid row
+    // Build real .xlsx file with changed SKU, unchanged SKU, new uncategorized SKU, duplicate SKU, and incomplete row
     const ws = XLSX.utils.json_to_sheet([
       {
         kode_barang_update: 'SMB-001',
@@ -197,11 +197,23 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
         harga_beli_update: 30000,
       },
       {
+        kode_barang_update: 'SMB-002',
+        nama_barang_update: 'Beras Ramos Premium 5kg',
+        stok_sekarang: 12,
+        harga_beli_update: 65000,
+      },
+      {
         kode_barang_update: 'NEW-888',
         nama_barang_update: 'Susu Oat 1L',
         stok_sekarang: 12,
         harga_beli_update: 20000,
         kategori: '',
+      },
+      {
+        kode_barang_update: 'smb-001',
+        nama_barang_update: 'Minyak Duplikat',
+        stok_sekarang: 10,
+        harga_beli_update: 30000,
       },
       {
         kode_barang_update: '',
@@ -223,14 +235,20 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     // Preview table appears below top panels & HPP badge activates
     expect(await screen.findByText(/Pratinjau: pos_sore_test\.xlsx/i)).toBeInTheDocument();
     expect(screen.getByText(/Format HPP Terdeteksi/i)).toBeInTheDocument();
-    expect(screen.getByText('1 Update Stok')).toBeInTheDocument();
+    expect(screen.getByText('1 Berubah')).toBeInTheDocument();
     expect(screen.getByText('1 Produk Baru')).toBeInTheDocument();
-    expect(screen.getByText('1 Baris Error')).toBeInTheDocument();
+    expect(screen.getByText('1 Tidak Berubah (dilewati)')).toBeInTheDocument();
+    expect(screen.getByText('2 Baris Error')).toBeInTheDocument();
+    expect(screen.getByText(/12 produk aktif/i)).toBeInTheDocument();
 
-    // Existing SKU keeps SpiritGo selling price (Rp 35.000) while showing Beli POS Rp 30.000
+    // Existing SKU keeps SpiritGo selling price (Rp 35.000) while showing Beli POS Rp 30.000 + stock delta +12
     const existingRow = screen.getByText('Minyak Goreng Bimoli 2L').closest('tr')!;
     expect(within(existingRow).getByText('Rp 35.000')).toBeInTheDocument();
     expect(within(existingRow).getByText(/Beli POS: Rp 30\.000/i)).toBeInTheDocument();
+    expect(within(existingRow).getByText('+12')).toBeInTheDocument();
+
+    const unchangedRow = screen.getByText('Beras Ramos Premium 5kg').closest('tr')!;
+    expect(within(unchangedRow).getByText('12 (tetap)')).toBeInTheDocument();
 
     // Adjusting HPP margin for new products (10%) updates Susu Oat 1L from Rp 20.000 to Rp 22.000
     const marginInput = screen.getByLabelText(/Margin produk baru \(%\)/i);
@@ -242,23 +260,28 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     });
 
     // Preview filter pills work cleanly
-    await user.click(screen.getByRole('button', { name: /Error \(1\)/i }));
+    await user.click(screen.getByRole('button', { name: /Error \(2\)/i }));
     expect(screen.getByText('Baris Tanpa Kode')).toBeInTheDocument();
+    expect(screen.getByText('Minyak Duplikat')).toBeInTheDocument();
     expect(screen.queryByText('Susu Oat 1L')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Tidak Berubah \(1\)/i }));
+    expect(screen.getByText('Beras Ramos Premium 5kg')).toBeInTheDocument();
+    expect(screen.queryByText('Minyak Goreng Bimoli 2L')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Perlu Kategori \(1\)/i }));
     expect(screen.getByText('Susu Oat 1L')).toBeInTheDocument();
     expect(screen.queryByText('Minyak Goreng Bimoli 2L')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Semua \(3\)/i }));
+    await user.click(screen.getByRole('button', { name: /Semua \(5\)/i }));
     expect(screen.getByText('Minyak Goreng Bimoli 2L')).toBeInTheDocument();
 
-    // Override category for NEW-888 and commit 2 valid rows
+    // Override category for NEW-888 and commit only the 2 changed/new rows (unchanged & error rows skipped)
     await user.selectOptions(
       screen.getByLabelText(/Kategori untuk Susu Oat 1L/i),
       'Susu, Kopi & Sirup',
     );
-    await user.click(screen.getByRole('button', { name: /Simpan 2 Baris ke Katalog/i }));
+    await user.click(screen.getByRole('button', { name: /Simpan 2 Perubahan ke Katalog/i }));
 
     await waitFor(() => {
       expect(screen.queryByText(/Pratinjau: pos_sore_test\.xlsx/i)).not.toBeInTheDocument();

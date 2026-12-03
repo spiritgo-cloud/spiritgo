@@ -4,8 +4,10 @@ import {
   applyPosCategoryOverrides,
   applyPosPricingPolicy,
   buildPosPreviewRows,
+  countMissingCatalogProductsInPos,
   extractValidPosRows,
   parsePosSpreadsheetFile,
+  reconcilePosPreviewStatuses,
 } from './posParser';
 import { Product } from '../types/spiritgo';
 
@@ -270,5 +272,71 @@ describe('posParser', () => {
       [noGuessPreview[0].rowIndex]: 'Susu, Kopi & Sirup',
     });
     expect(overridden[0].kategori).toBe('Susu, Kopi & Sirup');
+  });
+
+  it('marks duplicate codes invalid, classifies identical rows as unchanged, and counts missing catalog products', () => {
+    const catMap = new Map([['cat-1', 'Sembako & Bumbu']]);
+    const catalog: Product[] = [
+      ...existingProducts,
+      {
+        kode_barang: 'ABSENT-1',
+        category_id: 'cat-1',
+        nama_barang: 'Garam Dapur',
+        deskripsi: '',
+        harga_satuan: 4000,
+        stok_tersedia: 10,
+        image_url: '',
+        is_active: true,
+        updated_at: '2026-11-28T00:00:00Z',
+      },
+    ];
+
+    const preview = buildPosPreviewRows(
+      [
+        {
+          kode_barang: 'SMB-001',
+          nama_barang: 'Minyak Goreng Bimoli 2L',
+          kategori: 'Sembako & Bumbu',
+          harga_satuan: 34000,
+          stok_akhir: 5,
+        },
+        {
+          kode_barang: 'smb-001',
+          nama_barang: 'Minyak Goreng Duplikat',
+          kategori: 'Sembako & Bumbu',
+          harga_satuan: 34000,
+          stok_akhir: 9,
+        },
+        {
+          kode_barang: 'NEW-777',
+          nama_barang: 'Kecap Manis',
+          kategori: 'Sembako & Bumbu',
+          harga_satuan: 12000,
+          stok_akhir: 8,
+        },
+      ],
+      catalog,
+    );
+
+    expect(preview[1].action).toBe('invalid');
+    expect(preview[1].error).toMatch(/duplikat/i);
+
+    const reconciled = reconcilePosPreviewStatuses(preview, catalog, catMap);
+    expect(reconciled[0].action).toBe('unchanged');
+    expect(reconciled[2].action).toBe('insert');
+
+    // Only NEW-777 should be extracted; unchanged SMB-001 & duplicate invalid are skipped
+    expect(extractValidPosRows(reconciled).map((r) => r.kode_barang)).toEqual(['NEW-777']);
+
+    // Overriding category on SMB-001 flips it back to 'update'
+    const withOverride = reconcilePosPreviewStatuses(
+      applyPosCategoryOverrides(reconciled, { [reconciled[0].rowIndex]: 'Lainnya' }),
+      catalog,
+      catMap,
+    );
+    expect(withOverride[0].action).toBe('update');
+
+    // ABSENT-1 is active in catalog but missing from the POS file
+    expect(countMissingCatalogProductsInPos(reconciled, catalog)).toBe(1);
   });
 });

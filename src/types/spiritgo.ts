@@ -116,7 +116,9 @@ export type PosPriceSource = 'selling' | 'cost';
 
 export interface PosImportPreviewRow extends PosRawRow {
   rowIndex: number;
-  action: 'update' | 'insert' | 'invalid';
+  action: 'update' | 'insert' | 'unchanged' | 'invalid';
+  prevNama?: string;
+  prevKategori?: string;
   prevStok?: number;
   prevHarga?: number;
   rawHargaFile?: number;

@@ -15,13 +15,15 @@ import { formatDateTimeShort, formatRupiah } from '../../utils/formatters';
 import {
   applyPosCategoryOverrides,
   applyPosPricingPolicy,
+  countMissingCatalogProductsInPos,
   downloadSamplePosTemplate,
   extractValidPosRows,
   parsePosSpreadsheetFile,
+  reconcilePosPreviewStatuses,
 } from '../../utils/posParser';
 import { TwoToneHeading } from '../common/BrandMark';
 
-type PreviewFilter = 'all' | 'update' | 'insert' | 'uncategorized' | 'invalid';
+type PreviewFilter = 'all' | 'update' | 'insert' | 'unchanged' | 'uncategorized' | 'invalid';
 type ImportSubTab = 'import' | 'history';
 
 export function PosImportView() {
@@ -70,8 +72,21 @@ export function PosImportView() {
       preserveExistingSellingPrice: preserveExistingPrice,
       costMarginPercent,
     });
-    return applyPosCategoryOverrides(priced, categoryOverrides);
-  }, [categoryOverrides, costMarginPercent, preserveExistingPrice, rawPreviewRows]);
+    const overridden = applyPosCategoryOverrides(priced, categoryOverrides);
+    return reconcilePosPreviewStatuses(overridden, products, catNameById);
+  }, [
+    catNameById,
+    categoryOverrides,
+    costMarginPercent,
+    preserveExistingPrice,
+    products,
+    rawPreviewRows,
+  ]);
+
+  const missingCatalogCount = useMemo(
+    () => (previewRows.length > 0 ? countMissingCatalogProductsInPos(previewRows, products) : 0),
+    [previewRows, products],
+  );
 
   const visiblePreviewRows = useMemo(() => {
     const q = previewQuery.trim().toLowerCase();
@@ -89,15 +104,19 @@ export function PosImportView() {
   const summary = useMemo(() => {
     const updates = previewRows.filter((r) => r.action === 'update').length;
     const inserts = previewRows.filter((r) => r.action === 'insert').length;
+    const unchanged = previewRows.filter((r) => r.action === 'unchanged').length;
     const uncategorized = previewRows.filter(
       (r) => r.action === 'insert' && (!r.kategori || r.kategori === 'Lainnya'),
     ).length;
     const invalids = previewRows.filter((r) => r.action === 'invalid').length;
-    return { updates, inserts, uncategorized, invalids };
+    return { updates, inserts, unchanged, uncategorized, invalids };
   }, [previewRows]);
 
   const selectableVisible = useMemo(
-    () => visiblePreviewRows.filter((r) => r.action !== 'invalid').map((r) => r.rowIndex),
+    () =>
+      visiblePreviewRows
+        .filter((r) => r.action === 'update' || r.action === 'insert')
+        .map((r) => r.rowIndex),
     [visiblePreviewRows],
   );
   const allVisibleSelected =
@@ -365,12 +384,15 @@ export function PosImportView() {
                   <div>
                     <h2 className="text-base font-semibold text-graphite">Pratinjau: {fileName}</h2>
                     <div className="mt-0.5 flex flex-wrap gap-3 text-xs font-semibold">
-                      <span className="text-sky-blue tabular-nums">
-                        {summary.updates} Update Stok
-                      </span>
+                      <span className="text-sky-blue tabular-nums">{summary.updates} Berubah</span>
                       <span className="text-verdant-green tabular-nums">
                         {summary.inserts} Produk Baru
                       </span>
+                      {summary.unchanged > 0 && (
+                        <span className="text-[#737373] tabular-nums">
+                          {summary.unchanged} Tidak Berubah (dilewati)
+                        </span>
+                      )}
                       {summary.invalids > 0 && (
                         <span className="text-alert-red tabular-nums">
                           {summary.invalids} Baris Error
@@ -401,19 +423,38 @@ export function PosImportView() {
                     <span>
                       {committing
                         ? 'Menyimpan...'
-                        : `Simpan ${summary.updates + summary.inserts} Baris ke Katalog`}
+                        : summary.updates + summary.inserts === 0
+                          ? 'Tidak Ada Perubahan'
+                          : `Simpan ${summary.updates + summary.inserts} Perubahan ke Katalog`}
                     </span>
                   </button>
                 </div>
               </div>
+
+              {missingCatalogCount > 0 && (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 rounded-xl border border-[#f5dca8] bg-paper-white px-4 py-2.5 text-xs text-[#595959]"
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber" />
+                  <span>
+                    <strong className="font-semibold text-graphite tabular-nums">
+                      {missingCatalogCount} produk aktif
+                    </strong>{' '}
+                    di katalog SpiritGo tidak tercantum di file POS ini (stok &amp; data produk
+                    tersebut tidak berubah).
+                  </span>
+                </div>
+              )}
 
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap gap-1.5">
                   {(
                     [
                       ['all', `Semua (${previewRows.length})`],
-                      ['update', `Update (${summary.updates})`],
+                      ['update', `Berubah (${summary.updates})`],
                       ['insert', `Baru (${summary.inserts})`],
+                      ['unchanged', `Tidak Berubah (${summary.unchanged})`],
                       ['uncategorized', `Perlu Kategori (${summary.uncategorized})`],
                       ['invalid', `Error (${summary.invalids})`],
                     ] as Array<[PreviewFilter, string]>
@@ -534,12 +575,17 @@ export function PosImportView() {
                           <td className="py-3 pr-3">
                             {row.action === 'update' && (
                               <span className="rounded-lg bg-[#e6f7fc] px-2.5 py-1 text-[11px] font-semibold text-sky-blue">
-                                Update
+                                Berubah
                               </span>
                             )}
                             {row.action === 'insert' && (
                               <span className="rounded-lg bg-[#eaf9ef] px-2.5 py-1 text-[11px] font-semibold text-verdant-green">
                                 Baru
+                              </span>
+                            )}
+                            {row.action === 'unchanged' && (
+                              <span className="rounded-lg bg-fog px-2.5 py-1 text-[11px] font-semibold text-[#595959]">
+                                Tidak Berubah
                               </span>
                             )}
                             {row.action === 'invalid' && (
@@ -555,7 +601,12 @@ export function PosImportView() {
                             {row.kode_barang}
                           </td>
                           <td className="py-3 pr-3 font-semibold text-graphite">
-                            {row.nama_barang}
+                            {row.prevNama && row.prevNama.trim() !== row.nama_barang.trim() && (
+                              <span className="block text-[11px] font-normal text-[#737373] line-through">
+                                {row.prevNama}
+                              </span>
+                            )}
+                            <span>{row.nama_barang}</span>
                             {row.error && (
                               <p className="text-[11px] font-medium text-alert-red">{row.error}</p>
                             )}
@@ -575,7 +626,7 @@ export function PosImportView() {
                                 }
                                 className="min-h-[36px] rounded-lg border border-hairline bg-paper-white px-2.5 py-1 text-xs font-semibold text-graphite"
                               >
-                                {row.action === 'update' && (
+                                {(row.action === 'update' || row.action === 'unchanged') && (
                                   <option value="">
                                     {existingCatName ? `Tetap (${existingCatName})` : 'Tetap'}
                                   </option>
@@ -611,12 +662,29 @@ export function PosImportView() {
                           </td>
                           <td className="py-3 font-semibold text-graphite tabular-nums">
                             {row.prevStok !== undefined ? (
-                              <span>
-                                <span className="text-xs font-semibold text-[#737373]">
-                                  {row.prevStok} →{' '}
+                              row.prevStok !== row.stok_akhir ? (
+                                <span className="inline-flex flex-wrap items-center gap-1.5">
+                                  <span className="text-xs font-semibold text-[#737373]">
+                                    {row.prevStok} →{' '}
+                                  </span>
+                                  <span className="text-verdant-green">{row.stok_akhir}</span>
+                                  <span
+                                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                                      row.stok_akhir > row.prevStok
+                                        ? 'bg-[#eaf9ef] text-verdant-green'
+                                        : 'bg-[#ffecef] text-alert-red'
+                                    }`}
+                                  >
+                                    {row.stok_akhir > row.prevStok
+                                      ? `+${row.stok_akhir - row.prevStok}`
+                                      : row.stok_akhir - row.prevStok}
+                                  </span>
                                 </span>
-                                <span className="text-verdant-green">{row.stok_akhir}</span>
-                              </span>
+                              ) : (
+                                <span className="text-xs font-medium text-[#737373]">
+                                  {row.stok_akhir} (tetap)
+                                </span>
+                              )
                             ) : (
                               <span>
                                 {row.stok_akhir}

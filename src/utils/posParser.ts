@@ -9,21 +9,17 @@ const CODE_KEYS = [
   'id_barang',
   'barcode',
 ];
-const NAME_KEYS = [
-  'nama_barang',
-  'nama_barang_update',
-  'nama',
-  'item',
-  'produk',
-  'nama_produk',
-];
+const NAME_KEYS = ['nama_barang', 'nama_barang_update', 'nama', 'item', 'produk', 'nama_produk'];
 const CATEGORY_KEYS = ['kategori', 'category', 'grup', 'group'];
 const SELLING_PRICE_KEYS = ['harga_satuan', 'harga_jual', 'harga', 'price', 'harga_jual_update'];
 const COST_PRICE_KEYS = ['harga_beli_update', 'harga_beli', 'hpp', 'harga_modal'];
 const STOCK_KEYS = ['stok_akhir', 'stok_sekarang', 'stok', 'stock', 'qty', 'jumlah'];
 
 function normalizeKey(key: string): string {
-  return key.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return key
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
 }
 
 function pickField(row: Record<string, unknown>, candidates: string[]): unknown {
@@ -83,11 +79,14 @@ function isPosInstructionOrEmptyRow(
   if (coreEmpty) return true;
 
   const combined = Object.values(row)
-    .map((v) => String(v ?? '').trim().toLowerCase())
+    .map((v) =>
+      String(v ?? '')
+        .trim()
+        .toLowerCase(),
+    )
     .join(' ');
   return (
-    combined.includes('perubahan data akan diabaikan') ||
-    combined.includes('abaikan kolom ini')
+    combined.includes('perubahan data akan diabaikan') || combined.includes('abaikan kolom ini')
   );
 }
 
@@ -113,6 +112,7 @@ export function buildPosPreviewRows(
   sheetCategoryLookup?: Map<string, string>,
 ): PosImportPreviewRow[] {
   const existingMap = new Map(existingProducts.map((p) => [p.kode_barang.trim().toUpperCase(), p]));
+  const seenCodesInFile = new Set<string>();
   const result: PosImportPreviewRow[] = [];
 
   rawObjects.forEach((obj, idx) => {
@@ -133,7 +133,9 @@ export function buildPosPreviewRows(
     const kode_barang = String(kodeRaw ?? '').trim();
     const nama_barang = String(namaRaw ?? '').trim();
     const sheetFallbackCat =
-      kode_barang && sheetCategoryLookup ? sheetCategoryLookup.get(kode_barang.toUpperCase()) ?? '' : '';
+      kode_barang && sheetCategoryLookup
+        ? (sheetCategoryLookup.get(kode_barang.toUpperCase()) ?? '')
+        : '';
     const kategori = cleanCategoryCell(kategoriRaw) || cleanCategoryCell(sheetFallbackCat);
     const parsedHarga = parseNumericValue(hargaRaw);
     const parsedStok = parseNumericValue(stokRaw);
@@ -170,7 +172,24 @@ export function buildPosPreviewRows(
       return;
     }
 
-    const existing = existingMap.get(kode_barang.toUpperCase());
+    const upperCode = kode_barang.toUpperCase();
+    if (seenCodesInFile.has(upperCode)) {
+      result.push({
+        rowIndex: idx + 1,
+        kode_barang,
+        nama_barang,
+        kategori,
+        harga_satuan: Math.max(0, harga_satuan),
+        stok_akhir: Math.max(0, stok_akhir),
+        priceSource,
+        action: 'invalid',
+        error: `Kode barang ${kode_barang} duplikat di dalam file POS.`,
+      });
+      return;
+    }
+    seenCodesInFile.add(upperCode);
+
+    const existing = existingMap.get(upperCode);
     if (existing) {
       result.push({
         rowIndex: idx + 1,
@@ -183,6 +202,7 @@ export function buildPosPreviewRows(
         priceSource,
         fractionalStockFrom: parsedStok.rawFloat,
         action: 'update',
+        prevNama: existing.nama_barang,
         prevStok: existing.stok_tersedia,
         prevHarga: existing.harga_satuan,
       });
@@ -251,6 +271,58 @@ export function applyPosCategoryOverrides(
   });
 }
 
+/**
+ * Reconciles matched POS rows into 'update' (actual change in stock, price, name, or category)
+ * vs 'unchanged' (identical to active catalog so it can be skipped cleanly on commit).
+ */
+export function reconcilePosPreviewStatuses(
+  rows: PosImportPreviewRow[],
+  existingProducts: Product[],
+  categoryNameById: Map<string, string>,
+): PosImportPreviewRow[] {
+  const existingMap = new Map(existingProducts.map((p) => [p.kode_barang.trim().toUpperCase(), p]));
+  return rows.map((row) => {
+    if (row.action !== 'update' && row.action !== 'unchanged') return row;
+    const existing = existingMap.get(row.kode_barang.trim().toUpperCase());
+    if (!existing) return row;
+
+    const existingCatName = categoryNameById.get(existing.category_id) ?? '';
+    const stockChanged = row.stok_akhir !== existing.stok_tersedia;
+    const priceChanged = row.harga_satuan !== existing.harga_satuan;
+    const nameChanged = row.nama_barang.trim() !== existing.nama_barang.trim();
+    const catChanged = Boolean(
+      row.kategori && existingCatName && row.kategori.trim() !== existingCatName.trim(),
+    );
+
+    return {
+      ...row,
+      prevNama: existing.nama_barang,
+      prevKategori: existingCatName || undefined,
+      action: stockChanged || priceChanged || nameChanged || catChanged ? 'update' : 'unchanged',
+    };
+  });
+}
+
+/** Counts active catalog products absent from non-invalid POS rows (helps spot partial exports). */
+export function countMissingCatalogProductsInPos(
+  previewRows: PosImportPreviewRow[],
+  existingProducts: Product[],
+): number {
+  const fileCodes = new Set(
+    previewRows
+      .filter((r) => r.action !== 'invalid')
+      .map((r) => r.kode_barang.trim().toUpperCase()),
+  );
+  let missing = 0;
+  for (const prod of existingProducts) {
+    if (!prod.is_active) continue;
+    if (!fileCodes.has(prod.kode_barang.trim().toUpperCase())) {
+      missing += 1;
+    }
+  }
+  return missing;
+}
+
 export async function parsePosSpreadsheetFile(
   file: File,
   existingProducts: Product[],
@@ -295,7 +367,7 @@ export async function parsePosSpreadsheetFile(
 
 export function extractValidPosRows(previewRows: PosImportPreviewRow[]): PosRawRow[] {
   return previewRows
-    .filter((r) => r.action !== 'invalid')
+    .filter((r) => r.action === 'update' || r.action === 'insert')
     .map(({ kode_barang, nama_barang, kategori, harga_satuan, stok_akhir }) => ({
       kode_barang,
       nama_barang,

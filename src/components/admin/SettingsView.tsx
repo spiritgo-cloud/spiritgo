@@ -12,7 +12,13 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
-import { normalizeTime24, validateCheckoutWindow } from '../../utils/formatters';
+import {
+  PICKUP_EXPIRY_HOUR_OPTIONS,
+  minutesToPickupHours,
+  normalizeTime24,
+  pickupHoursToMinutes,
+  validateCheckoutWindow,
+} from '../../utils/formatters';
 import { isAdminOnlyRole } from '../../utils/permissions';
 import { TwoToneHeading } from '../common/BrandMark';
 import { NotificationVolumeControl } from '../common/NotificationVolumeControl';
@@ -100,7 +106,9 @@ export function SettingsView() {
   const [clearingAll, setClearingAll] = useState(false);
   const [storeName, setStoreName] = useState(settings.store_name);
   const [waNumber, setWaNumber] = useState(settings.admin_wa_number);
-  const [expiryMinutes, setExpiryMinutes] = useState(settings.pickup_expiry_minutes);
+  const [expiryHours, setExpiryHours] = useState(() =>
+    minutesToPickupHours(settings.pickup_expiry_minutes),
+  );
   const [openingTime, setOpeningTime] = useState(normalizeTime24(settings.opening_time, '08:00'));
   const [closingTime, setClosingTime] = useState(normalizeTime24(settings.closing_time, '17:00'));
   const [isOpen, setIsOpen] = useState(settings.is_preorder_open);
@@ -109,7 +117,7 @@ export function SettingsView() {
   useEffect(() => {
     setStoreName(settings.store_name);
     setWaNumber(settings.admin_wa_number);
-    setExpiryMinutes(settings.pickup_expiry_minutes);
+    setExpiryHours(minutesToPickupHours(settings.pickup_expiry_minutes));
     setOpeningTime(normalizeTime24(settings.opening_time, '08:00'));
     setClosingTime(normalizeTime24(settings.closing_time, '17:00'));
     setIsOpen(settings.is_preorder_open);
@@ -148,7 +156,7 @@ export function SettingsView() {
       await saveSettings({
         store_name: storeName.trim(),
         admin_wa_number: waNumber.trim(),
-        pickup_expiry_minutes: Math.max(15, Number(expiryMinutes)),
+        pickup_expiry_minutes: pickupHoursToMinutes(expiryHours),
         opening_time: openingTime,
         closing_time: closingTime,
         is_preorder_open: isOpen,
@@ -334,18 +342,20 @@ export function SettingsView() {
                     htmlFor="st-exp"
                     className="mb-1.5 block text-xs font-semibold text-graphite"
                   >
-                    Batas Waktu Pengambilan (Menit)
+                    Batas Waktu Pengambilan (Jam)
                   </label>
-                  <input
+                  <select
                     id="st-exp"
-                    type="number"
-                    min={15}
-                    max={480}
-                    required
-                    value={expiryMinutes}
-                    onChange={(e) => setExpiryMinutes(Number(e.target.value))}
-                    className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
-                  />
+                    value={expiryHours}
+                    onChange={(e) => setExpiryHours(Number(e.target.value))}
+                    className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
+                  >
+                    {PICKUP_EXPIRY_HOUR_OPTIONS.map((hour) => (
+                      <option key={hour} value={hour}>
+                        {hour} Jam
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
             </section>

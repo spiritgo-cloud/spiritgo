@@ -5,6 +5,7 @@ import { Product } from '../../types/spiritgo';
 import {
   CatalogSortMode,
   filterAndSortCatalogProducts,
+  formatPickupDurationLabel,
   formatRupiah,
   getStockStatusMeta,
   getStoreOpenStatusMeta,
@@ -161,7 +162,7 @@ export function CatalogView({
             <p className="text-xs font-medium text-[#595959]">
               Batas ambil{' '}
               <span className="font-semibold text-graphite tabular-nums">
-                {settings.pickup_expiry_minutes} menit
+                {formatPickupDurationLabel(settings.pickup_expiry_minutes)}
               </span>{' '}
               setelah pesan.
             </p>

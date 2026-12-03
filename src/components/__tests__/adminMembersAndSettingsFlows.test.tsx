@@ -254,9 +254,24 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     await user.selectOptions(closeHourSelect, '18');
     expect(screen.getByText(/06:30–17:30 WITA/i)).toBeInTheDocument();
 
-    const expiryInput = screen.getByLabelText(/Batas Waktu Pengambilan \(Menit\)/i);
-    await user.clear(expiryInput);
-    await user.type(expiryInput, '90');
+    const expirySelect = screen.getByLabelText(
+      /Batas Waktu Pengambilan \(Jam\)/i,
+    ) as HTMLSelectElement;
+    expect(Array.from(expirySelect.options).map((o) => o.value)).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+      '9',
+      '10',
+      '11',
+      '12',
+    ]);
+    await user.selectOptions(expirySelect, '3');
 
     const preorderCheckbox = screen.getByRole('checkbox', { name: /Status Layanan Pre-Order/i });
     expect(preorderCheckbox).toBeChecked();
@@ -273,7 +288,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
       'Koperasi Spirit Sejahtera',
     );
     expect(screen.getByLabelText(/Nomor WhatsApp Admin Kasir/i)).toHaveValue('6281122334455');
-    expect(screen.getByLabelText(/Batas Waktu Pengambilan \(Menit\)/i)).toHaveValue(90);
+    expect(screen.getByLabelText(/Batas Waktu Pengambilan \(Jam\)/i)).toHaveValue('3');
     expect(screen.getByRole('checkbox', { name: /Status Layanan Pre-Order/i })).not.toBeChecked();
   });
 

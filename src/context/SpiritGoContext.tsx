@@ -26,7 +26,11 @@ import {
 import { requiresCatalogPassword, isStaffRole } from '../utils/permissions';
 import * as svc from '../services/spiritgoService';
 import { CompressedImageResult } from '../utils/imageOptimizer';
-import { detectAdminOrderTransitions, detectMemberOrderTransitions } from '../utils/formatters';
+import {
+  detectAdminOrderTransitions,
+  detectMemberOrderTransitions,
+  formatPickupDurationLabel,
+} from '../utils/formatters';
 import { extractCreatableMembers } from '../utils/memberParser';
 import {
   clampSoundVolume,
@@ -942,7 +946,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
           patch.pickup_expiry_minutes !== undefined &&
           patch.pickup_expiry_minutes !== settings.pickup_expiry_minutes
         ) {
-          changes.push(`batas ambil -> ${patch.pickup_expiry_minutes}m`);
+          changes.push(`batas ambil -> ${formatPickupDurationLabel(patch.pickup_expiry_minutes)}`);
         }
         if (
           patch.is_preorder_open !== undefined &&

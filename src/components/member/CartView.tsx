@@ -3,6 +3,7 @@ import { AlertCircle, ArrowRight, Minus, Plus, Trash2 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { Order } from '../../types/spiritgo';
 import {
+  formatPickupDurationLabel,
   formatRupiah,
   getUnsentWhatsAppOrders,
   validateCheckoutWindow,
@@ -237,7 +238,7 @@ export function CartView({
                 Pembayaran resmi tetap dicatat di POS Kasir saat Anda mengambil barang. Batas waktu
                 pengambilan{' '}
                 <strong className="font-semibold text-graphite tabular-nums">
-                  {settings.pickup_expiry_minutes} menit
+                  {formatPickupDurationLabel(settings.pickup_expiry_minutes)}
                 </strong>{' '}
                 setelah checkout (atau saat tutup{' '}
                 <strong className="font-semibold text-graphite tabular-nums">

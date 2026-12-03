@@ -15,6 +15,7 @@ import {
   formatCountdown,
   formatDateTimeFullWita,
   formatMonthlyOrderCode,
+  formatPickupDurationLabel,
   formatRupiah,
   formatWitaPeriodLabel,
   getArchivePeriodOptions,
@@ -25,9 +26,11 @@ import {
   getStoreOpenStatusMeta,
   getUnsentWhatsAppOrders,
   groupOrderItemsByCategory,
+  minutesToPickupHours,
   nikToInternalEmail,
   normalizeIndoPhone,
   partitionAdminOrdersByWitaMonth,
+  pickupHoursToMinutes,
   sortAdminOrdersFifo,
   sortCatalogProducts,
   summarizeArchivedOrders,
@@ -930,5 +933,16 @@ describe('formatters', () => {
     );
     expect(next.newPending.map((o) => o.id)).toEqual(['ord-new']);
     expect(next.newlyExpired.map((o) => o.id)).toEqual(['ord-r']);
+  });
+
+  it('converts and clamps pickup expiry settings between 1 and 12 hours', () => {
+    expect(minutesToPickupHours(120)).toBe(2);
+    expect(minutesToPickupHours(90)).toBe(2);
+    expect(minutesToPickupHours(15)).toBe(1);
+    expect(minutesToPickupHours(999)).toBe(12);
+    expect(pickupHoursToMinutes(1)).toBe(60);
+    expect(pickupHoursToMinutes(12)).toBe(720);
+    expect(pickupHoursToMinutes(20)).toBe(720);
+    expect(formatPickupDurationLabel(180)).toBe('3 jam');
   });
 });

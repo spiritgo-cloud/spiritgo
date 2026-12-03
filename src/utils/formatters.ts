@@ -66,6 +66,22 @@ export function formatMonthlyOrderCode(
   return `${prefix}${month}${String(safeSeq).padStart(5, '0')}`;
 }
 
+export const PICKUP_EXPIRY_HOUR_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+
+export function minutesToPickupHours(minutes: number): number {
+  if (!Number.isFinite(minutes) || minutes <= 0) return 2;
+  return Math.max(1, Math.min(12, Math.round(minutes / 60) || 1));
+}
+
+export function pickupHoursToMinutes(hours: number): number {
+  const safeHours = !Number.isFinite(hours) ? 2 : Math.max(1, Math.min(12, Math.round(hours)));
+  return safeHours * 60;
+}
+
+export function formatPickupDurationLabel(minutes: number): string {
+  return `${minutesToPickupHours(minutes)} jam`;
+}
+
 export function computePickupExpiryIso(
   nowMs: number,
   pickupExpiryMinutes: number,

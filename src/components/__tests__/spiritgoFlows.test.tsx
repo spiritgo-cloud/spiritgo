@@ -496,4 +496,73 @@ describe('SpiritGo UI integration flows (Seam D)', () => {
     );
     expect(await screen.findByText('Minyak Goreng Bimoli 2L')).toBeInTheDocument();
   });
+
+  it('renders Master Katalog categories as a single-row table with direct position move, 1-step up/down, and edit/delete protection', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(adminNav).getByRole('button', { name: /Master Katalog/i }));
+
+    await user.click(await screen.findByRole('button', { name: /^Kategori \(17\)$/i }));
+
+    const table = await screen.findByRole('table', { name: /Daftar kategori/i });
+    const getBodyRows = () => within(table).getAllByRole('row').slice(1);
+
+    expect(getBodyRows()).toHaveLength(17);
+    expect(within(getBodyRows()[0]).getByText('Sembako & Bumbu')).toBeInTheDocument();
+    expect(within(getBodyRows()[16]).getByText('Lainnya')).toBeInTheDocument();
+
+    // Direct position jump: move Lainnya (#17) directly to position 1
+    const lainnyaSelect = within(getBodyRows()[16]).getByRole('combobox', {
+      name: /Posisi urutan Lainnya/i,
+    });
+    expect(lainnyaSelect).toHaveValue('17');
+    await user.selectOptions(lainnyaSelect, '1');
+
+    await waitFor(() => {
+      const rowsAfterJump = getBodyRows();
+      expect(within(rowsAfterJump[0]).getByText('Lainnya')).toBeInTheDocument();
+      expect(within(rowsAfterJump[1]).getByText('Sembako & Bumbu')).toBeInTheDocument();
+    });
+    expect(
+      within(getBodyRows()[0]).getByRole('combobox', { name: /Posisi urutan Lainnya/i }),
+    ).toHaveValue('1');
+
+    // 1-step move down: move Lainnya from #1 to #2
+    await user.click(
+      within(getBodyRows()[0]).getByRole('button', { name: /Turunkan urutan Lainnya/i }),
+    );
+    await waitFor(() => {
+      const rowsAfterDown = getBodyRows();
+      expect(within(rowsAfterDown[0]).getByText('Sembako & Bumbu')).toBeInTheDocument();
+      expect(within(rowsAfterDown[1]).getByText('Lainnya')).toBeInTheDocument();
+    });
+
+    // In-use category delete protection
+    await user.click(
+      within(getBodyRows()[0]).getByRole('button', { name: /Hapus kategori Sembako & Bumbu/i }),
+    );
+    expect(await screen.findByText(/Kategori masih dipakai produk/i)).toBeInTheDocument();
+
+    // Create and delete an empty category from the table view
+    await user.click(screen.getByRole('button', { name: /Tambah Kategori/i }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('textbox'), 'Kategori Baru Uji');
+    await user.click(within(dialog).getByRole('button', { name: /Simpan Kategori/i }));
+
+    await waitFor(() => {
+      expect(getBodyRows()).toHaveLength(18);
+    });
+    const newRow = getBodyRows().find((r) => within(r).queryByText('Kategori Baru Uji'));
+    expect(newRow).toBeDefined();
+
+    await user.click(
+      within(newRow!).getByRole('button', { name: /Hapus kategori Kategori Baru Uji/i }),
+    );
+    await waitFor(() => {
+      expect(getBodyRows()).toHaveLength(17);
+    });
+  }, 15000);
 });

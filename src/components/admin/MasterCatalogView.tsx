@@ -102,6 +102,7 @@ export function MasterCatalogView() {
     saveCategoryItem,
     removeCategoryItem,
     moveCategoryOrder,
+    moveCategoryPosition,
     notify,
   } = useSpiritGo();
 
@@ -574,68 +575,124 @@ export function MasterCatalogView() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {categories.map((cat, idx) => {
-              const count = products.filter((p) => p.category_id === cat.id).length;
-              return (
-                <div
-                  key={cat.id}
-                  className="flex items-center justify-between rounded-spirit border border-hairline bg-paper-white p-4"
-                >
-                  <div className="flex items-center gap-3">
-                    <span
-                      className="flex h-12 w-12 items-center justify-center rounded-full bg-fog"
-                      style={{ color: cat.accent_color }}
-                    >
-                      <CategoryIcon name={cat.icon_name} className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <h3 className="font-bold text-graphite">{cat.nama_kategori}</h3>
-                      <p className="text-xs text-[#737373] tabular-nums">
-                        Urutan #{cat.urutan} · {count} produk
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => void moveCategoryOrder(cat.id, 'up')}
-                      aria-label="Naikkan urutan"
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-fog text-graphite disabled:opacity-30"
-                    >
-                      <ArrowUp className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === categories.length - 1}
-                      onClick={() => void moveCategoryOrder(cat.id, 'down')}
-                      aria-label="Turunkan urutan"
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-fog text-graphite disabled:opacity-30"
-                    >
-                      <ArrowDown className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingCat(cat)}
-                      aria-label="Edit kategori"
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-fog text-graphite"
-                    >
-                      <Edit3 className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void removeCategoryItem(cat.id).catch((e: Error) => notify('error', e.message))}
-                      aria-label="Hapus kategori"
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-fog text-alert-red"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+          <div className="overflow-x-auto rounded-spirit border border-hairline bg-paper-white p-4">
+            <table aria-label="Daftar kategori" className="w-full min-w-[640px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-hairline text-xs font-bold text-[#737373]">
+                  <th className="py-3 pr-3">Urutan</th>
+                  <th className="py-3 pr-3">Kategori</th>
+                  <th className="py-3 pr-3">Jumlah Produk</th>
+                  <th className="py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                {categories.map((cat, idx) => {
+                  const position = idx + 1;
+                  const count = productCountByCat.get(cat.id) ?? 0;
+                  return (
+                    <tr key={cat.id} className="hover:bg-fog/50">
+                      <td className="py-3 pr-3">
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            aria-label={`Posisi urutan ${cat.nama_kategori}`}
+                            value={position}
+                            onChange={(e) =>
+                              void moveCategoryPosition(cat.id, Number(e.target.value)).catch(
+                                (err: Error) => notify('error', err.message),
+                              )
+                            }
+                            className="min-h-[38px] rounded-spirit bg-fog px-3 text-xs font-bold text-graphite tabular-nums"
+                          >
+                            {categories.map((_, posIdx) => {
+                              const pos = posIdx + 1;
+                              return (
+                                <option key={pos} value={pos}>
+                                  #{pos}
+                                </option>
+                              );
+                            })}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() =>
+                              void moveCategoryOrder(cat.id, 'up').catch((err: Error) =>
+                                notify('error', err.message),
+                              )
+                            }
+                            aria-label={`Naikkan urutan ${cat.nama_kategori}`}
+                            className="flex h-9 w-9 items-center justify-center rounded-full bg-fog text-graphite hover:bg-[#ececec] disabled:opacity-30"
+                          >
+                            <ArrowUp className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === categories.length - 1}
+                            onClick={() =>
+                              void moveCategoryOrder(cat.id, 'down').catch((err: Error) =>
+                                notify('error', err.message),
+                              )
+                            }
+                            aria-label={`Turunkan urutan ${cat.nama_kategori}`}
+                            className="flex h-9 w-9 items-center justify-center rounded-full bg-fog text-graphite hover:bg-[#ececec] disabled:opacity-30"
+                          >
+                            <ArrowDown className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                      <td className="py-3 pr-3">
+                        <div className="flex items-center gap-3">
+                          <span
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-fog"
+                            style={{ color: cat.accent_color }}
+                          >
+                            <CategoryIcon name={cat.icon_name} className="h-5 w-5" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-graphite">{cat.nama_kategori}</div>
+                            <div className="flex items-center gap-1.5 text-xs text-[#737373]">
+                              <span
+                                aria-hidden="true"
+                                className="inline-block h-2.5 w-2.5 rounded-full"
+                                style={{ backgroundColor: cat.accent_color }}
+                              />
+                              <span className="tabular-nums">Urutan #{position}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 pr-3 font-bold text-graphite tabular-nums">
+                        {count} produk
+                      </td>
+                      <td className="py-3 text-right">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setEditingCat(cat)}
+                            aria-label={`Edit kategori ${cat.nama_kategori}`}
+                            className="flex h-9 w-9 items-center justify-center rounded-full bg-fog text-graphite hover:bg-[#ececec]"
+                          >
+                            <Edit3 className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void removeCategoryItem(cat.id).catch((e: Error) =>
+                                notify('error', e.message),
+                              )
+                            }
+                            aria-label={`Hapus kategori ${cat.nama_kategori}`}
+                            className="flex h-9 w-9 items-center justify-center rounded-full bg-fog text-alert-red hover:bg-[#ececec]"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

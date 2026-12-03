@@ -496,4 +496,57 @@ describe('SpiritGo UI integration flows (Seam D)', () => {
     );
     expect(await screen.findByText('Minyak Goreng Bimoli 2L')).toBeInTheDocument();
   });
+
+  it('provides a dedicated stock-status filter on Master Katalog Produk tab combined with category and search without Habis in category dropdown', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(adminNav).getByRole('button', { name: /Master Katalog/i }));
+
+    expect(await screen.findByText('Minyak Goreng Bimoli 2L')).toBeInTheDocument();
+
+    const categorySelect = screen.getByRole('combobox', { name: /Filter kategori/i });
+    const stockSelect = screen.getByRole('combobox', { name: /Filter status stok/i });
+
+    // Category dropdown only has "Semua Kategori" + categories (no legacy "Habis" / OUT_OF_STOCK option)
+    expect(within(categorySelect).getByRole('option', { name: /Semua Kategori \(14\)/i })).toBeInTheDocument();
+    expect(within(categorySelect).queryByRole('option', { name: /Habis/i })).not.toBeInTheDocument();
+
+    // Stock dropdown lists all 4 stock statuses with counts
+    expect(within(stockSelect).getByRole('option', { name: /Semua Stok \(14\)/i })).toBeInTheDocument();
+    expect(within(stockSelect).getByRole('option', { name: /Tersedia \(> 0\) \(13\)/i })).toBeInTheDocument();
+    expect(within(stockSelect).getByRole('option', { name: /Menipis \(1–5\) \(1\)/i })).toBeInTheDocument();
+    expect(within(stockSelect).getByRole('option', { name: /Stok 0 \(Habis\) \(1\)/i })).toBeInTheDocument();
+
+    // Filter Stok 0 (Habis) -> shows Biskuit Roma Kelapa 300g only
+    await user.selectOptions(stockSelect, 'out_of_stock');
+    expect(screen.getByText('Biskuit Roma Kelapa 300g')).toBeInTheDocument();
+    expect(screen.queryByText('Minyak Goreng Bimoli 2L')).not.toBeInTheDocument();
+    expect(screen.queryByText('Indomie Goreng (Paket 5 pcs)')).not.toBeInTheDocument();
+
+    // Combine Stok 0 (Habis) + Sembako & Bumbu -> 0 matches
+    await user.selectOptions(categorySelect, 'cat-sembako');
+    expect(screen.queryByText('Biskuit Roma Kelapa 300g')).not.toBeInTheDocument();
+    expect(screen.getByText(/Tidak ada produk yang sesuai filter/i)).toBeInTheDocument();
+
+    // Combine Stok 0 (Habis) + Minuman Kemasan & Seduh -> Biskuit Roma Kelapa 300g
+    await user.selectOptions(categorySelect, 'cat-minuman');
+    expect(screen.getByText('Biskuit Roma Kelapa 300g')).toBeInTheDocument();
+
+    // Switch to Menipis (1–5) + Semua Kategori -> Indomie Goreng (stok 4)
+    await user.selectOptions(categorySelect, 'ALL');
+    await user.selectOptions(stockSelect, 'low');
+    expect(screen.getByText('Indomie Goreng (Paket 5 pcs)')).toBeInTheDocument();
+    expect(screen.queryByText('Minyak Goreng Bimoli 2L')).not.toBeInTheDocument();
+    expect(screen.queryByText('Biskuit Roma Kelapa 300g')).not.toBeInTheDocument();
+
+    // Combine Tersedia (> 0) + Sembako & Bumbu + search "Indomie" -> AND logic
+    await user.selectOptions(stockSelect, 'available');
+    await user.selectOptions(categorySelect, 'cat-sembako');
+    await user.type(screen.getByPlaceholderText(/Cari nama atau kode POS/i), 'Indomie');
+    expect(screen.getByText('Indomie Goreng (Paket 5 pcs)')).toBeInTheDocument();
+    expect(screen.queryByText('Minyak Goreng Bimoli 2L')).not.toBeInTheDocument();
+  });
 });

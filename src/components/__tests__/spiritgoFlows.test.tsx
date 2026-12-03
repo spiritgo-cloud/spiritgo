@@ -1,3 +1,4 @@
+import * as XLSX from 'xlsx';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -565,4 +566,106 @@ describe('SpiritGo UI integration flows (Seam D)', () => {
       expect(getBodyRows()).toHaveLength(17);
     });
   }, 15000);
+
+  it('allows admin to download template and bulk upload members via Excel with skip/error preview and sequential creation', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(adminNav).getByRole('button', { name: /Data Anggota/i }));
+
+    expect(await screen.findByText('Budi Santoso')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Unduh Template \(\.xlsx\)/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Upload Massal/i }));
+    const dialog = await screen.findByRole('dialog');
+
+    const ws = XLSX.utils.json_to_sheet([
+      {
+        nik: 10301,
+        nama_lengkap: 'Dewi Lestari',
+        no_wa: '081234567890',
+        role: '',
+        password: '',
+      },
+      {
+        nik: '10302',
+        nama_lengkap: 'Andi Kasir',
+        no_wa: '81398765432',
+        role: 'admin',
+        password: 'password88',
+      },
+      {
+        nik: '10293',
+        nama_lengkap: 'Budi Jangan Ditimpa',
+        no_wa: '081100001111',
+        role: 'admin',
+        password: 'password99',
+      },
+      {
+        nik: '10301',
+        nama_lengkap: 'Dewi Duplikat',
+        no_wa: '081200009999',
+        role: 'anggota',
+        password: '123456',
+      },
+      {
+        nik: '10303',
+        nama_lengkap: 'PIN Pendek',
+        no_wa: '',
+        role: 'anggota',
+        password: '123',
+      },
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Anggota');
+    const xlsxBytes = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+    const xlsxFile = new File([xlsxBytes], 'anggota_massal.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+
+    const fileInput = within(dialog).getByLabelText(/Pilih file spreadsheet anggota/i);
+    await user.upload(fileInput, xlsxFile);
+
+    // Preview table renders classifications
+    expect(await within(dialog).findByText('Dewi Lestari')).toBeInTheDocument();
+    expect(within(dialog).getByText('6281234567890')).toBeInTheDocument();
+    expect(within(dialog).getByText('Andi Kasir')).toBeInTheDocument();
+    expect(within(dialog).getByText('Budi Jangan Ditimpa')).toBeInTheDocument();
+    expect(within(dialog).getByText('Dewi Duplikat')).toBeInTheDocument();
+    expect(within(dialog).getByText('PIN Pendek')).toBeInTheDocument();
+
+    expect(within(dialog).getByText(/2 Baru/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/1 Dilewati/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/2 Error/i)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: /Simpan 2 Anggota Baru/i }));
+
+    // Final summary displayed in modal
+    expect(await within(dialog).findByText(/2 Berhasil Ditambahkan/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/1 Dilewati/i)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: /Selesai & Tutup/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // New members appear in table; existing member 10293 remains untouched
+    expect(await screen.findByText('Dewi Lestari')).toBeInTheDocument();
+    expect(screen.getByText('Andi Kasir')).toBeInTheDocument();
+    expect(screen.getByText('Budi Santoso')).toBeInTheDocument();
+    expect(screen.queryByText('Budi Jangan Ditimpa')).not.toBeInTheDocument();
+    expect(screen.queryByText('Dewi Duplikat')).not.toBeInTheDocument();
+    expect(screen.queryByText('PIN Pendek')).not.toBeInTheDocument();
+
+    // Verify persisted state in simulation storage
+    const sim = loadSimState();
+    const budi = sim.users.find((u) => u.nik === '10293');
+    expect(budi?.nama_lengkap).toBe('Budi Santoso');
+    expect(budi?.role).toBe('anggota');
+    const dewi = sim.users.find((u) => u.nik === '10301');
+    expect(dewi?.password).toBe('123456');
+    expect(dewi?.no_wa).toBe('6281234567890');
+  });
 });

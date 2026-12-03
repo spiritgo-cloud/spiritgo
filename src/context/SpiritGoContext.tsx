@@ -4,6 +4,8 @@ import {
   CartItem,
   Category,
   DataBackendMode,
+  MemberBulkImportResult,
+  MemberImportPreviewRow,
   Order,
   OrderStatus,
   PosRawRow,
@@ -98,6 +100,12 @@ interface SpiritGoContextValue {
     role: UserRole;
     password: string;
   }) => Promise<void>;
+  bulkImportMembers: (
+    rows: MemberImportPreviewRow[],
+    options?: {
+      onProgress?: (progress: { processed: number; total: number }) => void;
+    },
+  ) => Promise<MemberBulkImportResult>;
   editMember: (input: {
     userId: string;
     nik: string;
@@ -571,6 +579,66 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     [loadDataForUser, notify, user],
   );
 
+  const bulkImportMembers = useCallback(
+    async (
+      rows: MemberImportPreviewRow[],
+      options?: {
+        onProgress?: (progress: { processed: number; total: number }) => void;
+      },
+    ): Promise<MemberBulkImportResult> => {
+      const creatableRows = rows.filter((r) => r.action === 'create');
+      const skipped = rows.filter((r) => r.action === 'skip').length;
+      const total = creatableRows.length;
+
+      let created = 0;
+      let processed = 0;
+      const failed: MemberBulkImportResult['failed'] = [];
+
+      options?.onProgress?.({ processed: 0, total });
+
+      for (const row of creatableRows) {
+        try {
+          await svc.createMember({
+            nik: row.nik,
+            nama_lengkap: row.nama_lengkap,
+            no_wa: row.no_wa,
+            role: row.role,
+            password: row.password,
+          });
+          created += 1;
+        } catch (err) {
+          failed.push({
+            rowIndex: row.rowIndex,
+            nik: row.nik,
+            nama_lengkap: row.nama_lengkap,
+            error: (err as Error).message || 'Gagal menambah anggota.',
+          });
+        } finally {
+          processed += 1;
+          options?.onProgress?.({ processed, total });
+        }
+      }
+
+      if (created > 0 && user) {
+        await loadDataForUser(user);
+      }
+
+      if (failed.length > 0 && created === 0) {
+        notify('error', `Import anggota gagal: ${failed.length} baris gagal diproses.`);
+      } else if (failed.length > 0) {
+        notify(
+          'info',
+          `Import anggota selesai: ${created} ditambahkan, ${skipped} dilewati, ${failed.length} gagal.`,
+        );
+      } else {
+        notify('success', `Import anggota selesai: ${created} ditambahkan, ${skipped} dilewati.`);
+      }
+
+      return { created, skipped, failed };
+    },
+    [loadDataForUser, notify, user],
+  );
+
   const editMember = useCallback(
     async (input: {
       userId: string;
@@ -737,6 +805,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     bulkUploadPhotos,
     bulkAssignProducts,
     addMember,
+    bulkImportMembers,
     editMember,
     resetPassword,
     setMemberActive,

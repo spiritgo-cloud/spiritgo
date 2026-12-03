@@ -1,14 +1,36 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Edit3, KeyRound, MoreVertical, Search, UserCheck, UserPlus, UserX, X } from 'lucide-react';
+import {
+  Download,
+  Edit3,
+  KeyRound,
+  MoreVertical,
+  Search,
+  Upload,
+  UserCheck,
+  UserPlus,
+  UserX,
+  X,
+} from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { AppUser, UserRole } from '../../types/spiritgo';
+import { downloadMemberTemplate } from '../../utils/memberParser';
 import { TwoToneHeading } from '../common/BrandMark';
+import { MemberBulkUploadModal } from './MemberBulkUploadModal';
 
 export function MembersView() {
-  const { users, user: currentUser, addMember, editMember, resetPassword, setMemberActive, notify } =
-    useSpiritGo();
+  const {
+    users,
+    user: currentUser,
+    addMember,
+    bulkImportMembers,
+    editMember,
+    resetPassword,
+    setMemberActive,
+    notify,
+  } = useSpiritGo();
   const [search, setSearch] = useState('');
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const [formMode, setFormMode] = useState<'closed' | 'create' | 'edit'>('closed');
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [nik, setNik] = useState('');
@@ -141,14 +163,38 @@ export function MembersView() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-ember-orange px-5 py-2.5 text-xs font-bold text-paper-white hover:bg-signal-red-orange"
-        >
-          <UserPlus className="h-4 w-4" />
-          <span>Tambah Anggota</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              void downloadMemberTemplate().catch((err: Error) =>
+                notify('error', err.message || 'Gagal mengunduh template Excel.'),
+              );
+            }}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-fog px-4 py-2.5 text-xs font-bold text-graphite hover:bg-[#ececec]"
+          >
+            <Download className="h-4 w-4 text-ember-orange" />
+            <span>Unduh Template (.xlsx)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setBulkModalOpen(true)}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-graphite px-4 py-2.5 text-xs font-bold text-paper-white hover:bg-charcoal"
+          >
+            <Upload className="h-4 w-4" />
+            <span>Upload Massal</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-ember-orange px-5 py-2.5 text-xs font-bold text-paper-white hover:bg-signal-red-orange"
+          >
+            <UserPlus className="h-4 w-4" />
+            <span>Tambah Anggota</span>
+          </button>
+        </div>
       </div>
 
       <div className="relative max-w-md">
@@ -486,6 +532,13 @@ export function MembersView() {
           </div>
         </div>
       )}
+      <MemberBulkUploadModal
+        open={bulkModalOpen}
+        existingUsers={users}
+        onClose={() => setBulkModalOpen(false)}
+        onImport={bulkImportMembers}
+        onNotifyError={(message) => notify('error', message)}
+      />
     </div>
   );
 }

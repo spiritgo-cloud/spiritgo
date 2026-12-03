@@ -398,31 +398,55 @@ export async function deleteCategory(categoryId: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-export async function reorderCategory(categoryId: string, direction: 'up' | 'down'): Promise<void> {
+function buildReorderedCategories(
+  categories: Category[],
+  categoryId: string,
+  resolveTargetIdx: (currentIdx: number, total: number) => number,
+): Category[] | null {
+  const sorted = [...categories].sort((a, b) => a.urutan - b.urutan);
+  const idx = sorted.findIndex((c) => c.id === categoryId);
+  if (idx < 0 || sorted.length === 0) return null;
+  const targetIdx = resolveTargetIdx(idx, sorted.length);
+  if (targetIdx < 0 || targetIdx >= sorted.length) return null;
+  const [moved] = sorted.splice(idx, 1);
+  sorted.splice(targetIdx, 0, moved);
+  return sorted.map((c, i) => ({ ...c, urutan: i + 1 }));
+}
+
+async function persistCategoryOrder(
+  categoryId: string,
+  resolveTargetIdx: (currentIdx: number, total: number) => number,
+): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) {
     const state = loadSimState();
-    const sorted = [...state.categories].sort((a, b) => a.urutan - b.urutan);
-    const idx = sorted.findIndex((c) => c.id === categoryId);
-    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
-    if (idx < 0 || targetIdx < 0 || targetIdx >= sorted.length) return;
-    const [moved] = sorted.splice(idx, 1);
-    sorted.splice(targetIdx, 0, moved);
-    state.categories = sorted.map((c, i) => ({ ...c, urutan: i + 1 }));
+    const next = buildReorderedCategories(state.categories, categoryId, resolveTargetIdx);
+    if (!next) return;
+    state.categories = next;
     saveSimState(state);
     return;
   }
 
-  const { data } = await sb.from('categories').select('*').order('urutan', { ascending: true });
-  const sorted = (data ?? []) as Category[];
-  const idx = sorted.findIndex((c) => c.id === categoryId);
-  const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
-  if (idx < 0 || targetIdx < 0 || targetIdx >= sorted.length) return;
-  const [moved] = sorted.splice(idx, 1);
-  sorted.splice(targetIdx, 0, moved);
+  const { data, error } = await sb.from('categories').select('*').order('urutan', { ascending: true });
+  if (error) throw new Error(error.message);
+  const next = buildReorderedCategories((data ?? []) as Category[], categoryId, resolveTargetIdx);
+  if (!next) return;
 
-  await Promise.all(
-    sorted.map((c, i) => sb.from('categories').update({ urutan: i + 1 }).eq('id', c.id)),
+  const updates = await Promise.all(
+    next.map((c) => sb.from('categories').update({ urutan: c.urutan }).eq('id', c.id)),
+  );
+  const failed = updates.find((res) => res.error);
+  if (failed?.error) throw new Error(failed.error.message);
+}
+
+export async function reorderCategory(categoryId: string, direction: 'up' | 'down'): Promise<void> {
+  await persistCategoryOrder(categoryId, (idx) => (direction === 'up' ? idx - 1 : idx + 1));
+}
+
+export async function moveCategoryPosition(categoryId: string, targetPosition: number): Promise<void> {
+  if (!Number.isFinite(targetPosition)) return;
+  await persistCategoryOrder(categoryId, (_idx, total) =>
+    Math.max(0, Math.min(total - 1, Math.floor(targetPosition) - 1)),
   );
 }
 

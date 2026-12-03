@@ -10,6 +10,7 @@ import {
   getCurrentSessionUser,
   loginWithNik,
   logoutUser,
+  moveCategoryPosition,
   reorderCategory,
   resetMemberPassword,
   saveCategory,
@@ -190,5 +191,45 @@ describe('spiritgoService auth, member & category boundaries', () => {
     expect(bootCleared.orders).toHaveLength(0);
     expect(bootCleared.stockImports).toHaveLength(0);
     expect(bootCleared.categories.length).toBeGreaterThan(0);
+  });
+
+  it('moves category directly to target position 1..N and normalizes duplicate urutan values', async () => {
+    const admin = await loginWithNik('90001', 'admin123');
+
+    await saveCategory({
+      nama_kategori: 'Kategori Duplikat A',
+      icon_name: 'Package',
+      accent_color: '#00a9dd',
+      urutan: 50,
+    });
+    await saveCategory({
+      nama_kategori: 'Kategori Duplikat B',
+      icon_name: 'Package',
+      accent_color: '#5856de',
+      urutan: 50,
+    });
+
+    const bootBefore = await fetchBootstrapData(admin);
+    const total = bootBefore.categories.length;
+    const dupB = bootBefore.categories.find((c) => c.nama_kategori === 'Kategori Duplikat B')!;
+    const firstBefore = bootBefore.categories[0];
+
+    // Move last/duplicate category directly to position 1
+    await moveCategoryPosition(dupB.id, 1);
+
+    const bootAfterTop = await fetchBootstrapData(admin);
+    expect(bootAfterTop.categories[0].id).toBe(dupB.id);
+    expect(bootAfterTop.categories[1].id).toBe(firstBefore.id);
+    expect(bootAfterTop.categories.map((c) => c.urutan)).toEqual(
+      Array.from({ length: total }, (_, i) => i + 1),
+    );
+
+    // Clamp out-of-range target positions cleanly (e.g. 999 -> last position N)
+    await moveCategoryPosition(dupB.id, 999);
+    const bootAfterBottom = await fetchBootstrapData(admin);
+    expect(bootAfterBottom.categories[total - 1].id).toBe(dupB.id);
+    expect(bootAfterBottom.categories.map((c) => c.urutan)).toEqual(
+      Array.from({ length: total }, (_, i) => i + 1),
+    );
   });
 });

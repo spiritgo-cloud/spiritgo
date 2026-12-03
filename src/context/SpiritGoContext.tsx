@@ -73,6 +73,7 @@ interface SpiritGoContextValue {
   }) => Promise<void>;
   removeCategoryItem: (categoryId: string) => Promise<void>;
   moveCategoryOrder: (categoryId: string, dir: 'up' | 'down') => Promise<void>;
+  moveCategoryPosition: (categoryId: string, targetPosition: number) => Promise<void>;
   saveProductItem: (
     input: {
       kode_barang: string;
@@ -507,6 +508,14 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     [loadDataForUser, user],
   );
 
+  const moveCategoryPosition = useCallback(
+    async (categoryId: string, targetPosition: number) => {
+      await svc.moveCategoryPosition(categoryId, targetPosition);
+      if (user) await loadDataForUser(user);
+    },
+    [loadDataForUser, user],
+  );
+
   const saveProductItem = useCallback(
     async (
       input: {
@@ -791,6 +800,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     saveCategoryItem,
     removeCategoryItem,
     moveCategoryOrder,
+    moveCategoryPosition,
     saveProductItem,
     bulkUploadPhotos,
     bulkAssignProducts,

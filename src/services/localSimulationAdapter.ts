@@ -438,6 +438,49 @@ export function simClearCatalogAndTransactions(
   return next;
 }
 
+/**
+ * Deletes only order transactions while restoring active order stocks and keeping
+ * catalog products, stock imports, categories, users, settings, and monthly order sequence.
+ */
+export function simClearTransactionsOnly(
+  state: SimulationState,
+  nowMs = Date.now(),
+): SimulationState {
+  const products = state.products.map((p) => ({ ...p }));
+  const prodMap = new Map(products.map((p) => [p.kode_barang, p]));
+  const nowIso = new Date(nowMs).toISOString();
+
+  for (const order of state.orders) {
+    if (order.status === 'PENDING' || order.status === 'SIAP_DIAMBIL') {
+      for (const item of order.items) {
+        const prod = prodMap.get(item.kode_barang);
+        if (prod) {
+          prod.stok_tersedia += item.qty;
+          prod.updated_at = nowIso;
+        }
+      }
+    }
+  }
+
+  const next: SimulationState = {
+    ...state,
+    products,
+    orders: [],
+  };
+  saveSimState(next);
+  return next;
+}
+
+export function simVerifyUserPassword(
+  state: SimulationState,
+  userId: string,
+  password: string,
+): boolean {
+  if (!password) return false;
+  const found = state.users.find((u) => u.id === userId && u.is_active);
+  return Boolean(found && found.password === password);
+}
+
 export function stripPassword(u: SimUserRecord): AppUser {
   const { password: _pwd, ...rest } = u;
   return rest;

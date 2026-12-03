@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Database, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { Database, Eye, EyeOff, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { normalizeTime24, validateCheckoutWindow } from '../../utils/formatters';
 import { TwoToneHeading } from '../common/BrandMark';
+import { NotificationVolumeControl } from '../common/NotificationVolumeControl';
 
 const HOURS_24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
@@ -61,8 +62,19 @@ function Time24Picker({
 }
 
 export function SettingsView() {
-  const { settings, backendMode, saveSettings, clearCatalogAndOrders, resetDemo, notify } =
-    useSpiritGo();
+  const {
+    settings,
+    backendMode,
+    saveSettings,
+    clearTransactionsOnly,
+    clearCatalogAndOrders,
+    resetDemo,
+    notify,
+  } = useSpiritGo();
+  const [confirmClearTx, setConfirmClearTx] = useState(false);
+  const [txPassword, setTxPassword] = useState('');
+  const [showTxPass, setShowTxPass] = useState(false);
+  const [clearingTx, setClearingTx] = useState(false);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [clearAllPhrase, setClearAllPhrase] = useState('');
   const [clearingAll, setClearingAll] = useState(false);
@@ -114,6 +126,24 @@ export function SettingsView() {
     }
   }
 
+  async function handleClearTransactionsOnly(e: React.FormEvent) {
+    e.preventDefault();
+    if (!txPassword) {
+      notify('error', 'Masukkan password admin terlebih dahulu.');
+      return;
+    }
+    setClearingTx(true);
+    try {
+      await clearTransactionsOnly(txPassword);
+      setConfirmClearTx(false);
+      setTxPassword('');
+    } catch (err) {
+      notify('error', (err as Error).message || 'Gagal menghapus transaksi pesanan.');
+    } finally {
+      setClearingTx(false);
+    }
+  }
+
   async function handleClearAllData() {
     setClearingAll(true);
     try {
@@ -130,7 +160,7 @@ export function SettingsView() {
     <div className="space-y-6">
       <TwoToneHeading
         accent="Pengaturan"
-        rest="Toko & Integrasi"
+        rest="Toko"
         accentTone="orange"
         as="h1"
         className="text-[28px]"
@@ -235,79 +265,166 @@ export function SettingsView() {
           </button>
         </form>
 
-        <section className="space-y-4 rounded-spirit bg-fog p-6 lg:col-span-5">
-          <div className="flex items-center gap-2.5">
-            <Database className="h-5 w-5 text-ember-orange" />
-            <h2 className="text-base font-bold text-graphite">Pemeliharaan Data Toko</h2>
-          </div>
+        <div className="space-y-6 lg:col-span-5">
+          <NotificationVolumeControl
+            title="Volume Suara Notifikasi Kasir"
+            subtitle="Atur keras suara notifikasi saat ada pesanan baru masuk di perangkat kasir ini."
+          />
 
-          <p className="rounded-[20px] bg-paper-white p-4 text-xs leading-relaxed text-[#595959]">
-            Gunakan menu ini hanya jika ingin mengosongkan seluruh transaksi pesanan, riwayat import
-            POS, dan daftar barang. Data akun anggota serta kategori tetap tersimpan aman.
-          </p>
+          <section className="space-y-4 rounded-spirit bg-fog p-6">
+            <div className="flex items-center gap-2.5">
+              <Database className="h-5 w-5 text-ember-orange" />
+              <h2 className="text-base font-bold text-graphite">Pemeliharaan Data Toko</h2>
+            </div>
 
-          {confirmClearAll ? (
-            <div className="space-y-3 rounded-[20px] border border-[#f5c2c7] bg-[#ffecef] p-4 text-xs">
-              <p className="font-bold text-alert-red">
-                Tindakan ini akan menghapus permanen seluruh pesanan, riwayat import POS, dan data
-                barang. Ketik <code className="font-mono">HAPUS SEMUA</code> untuk melanjutkan:
-              </p>
-              <input
-                type="text"
-                value={clearAllPhrase}
-                onChange={(e) => setClearAllPhrase(e.target.value)}
-                placeholder="Ketik HAPUS SEMUA"
-                className="min-h-[40px] w-full rounded-spirit border border-[#f5c2c7] bg-paper-white px-3.5 py-2 text-xs font-bold text-graphite uppercase focus:border-alert-red focus:outline-none"
-              />
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={clearingAll || clearAllPhrase.trim().toUpperCase() !== 'HAPUS SEMUA'}
-                  onClick={async () => {
-                    await handleClearAllData();
-                    setClearAllPhrase('');
-                  }}
-                  className="min-h-[40px] rounded-spirit bg-alert-red px-4 py-2 font-bold text-paper-white disabled:opacity-50"
+            <div className="space-y-3 rounded-[20px] bg-paper-white p-4 text-xs">
+              <div>
+                <p className="font-bold text-graphite">Hapus Transaksi Pesanan Saja</p>
+                <p className="mt-1 leading-relaxed text-[#595959]">
+                  Menghapus seluruh daftar transaksi pesanan. Stok barang dari pesanan yang masih
+                  aktif otomatis dikembalikan, sedangkan katalog barang, foto, akun, dan nomor urut
+                  order tetap berlanjut aman.
+                </p>
+              </div>
+
+              {confirmClearTx ? (
+                <form
+                  onSubmit={handleClearTransactionsOnly}
+                  className="space-y-3 rounded-[16px] border border-[#f5dca8] bg-[#fff6e5] p-3.5"
                 >
-                  {clearingAll ? 'Mengosongkan...' : 'Ya, Kosongkan Semua'}
-                </button>
+                  <label
+                    htmlFor="clear-tx-password"
+                    className="block font-bold text-[#945300]"
+                  >
+                    Masukkan Password Admin untuk Konfirmasi:
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="clear-tx-password"
+                      type={showTxPass ? 'text' : 'password'}
+                      required
+                      value={txPassword}
+                      onChange={(e) => setTxPassword(e.target.value)}
+                      placeholder="Masukkan password admin Anda"
+                      className="min-h-[40px] w-full rounded-spirit border border-[#f5dca8] bg-paper-white px-3.5 py-2 pr-10 text-xs font-semibold text-graphite focus:border-ember-orange focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowTxPass((v) => !v)}
+                      aria-label={showTxPass ? 'Sembunyikan password' : 'Tampilkan password'}
+                      className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#595959] hover:bg-fog"
+                    >
+                      {showTxPass ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="submit"
+                      disabled={clearingTx || !txPassword}
+                      className="min-h-[40px] rounded-spirit bg-ember-orange px-4 py-2 font-bold text-paper-white hover:bg-signal-red-orange disabled:opacity-50"
+                    >
+                      {clearingTx ? 'Menghapus...' : 'Ya, Hapus Transaksi Pesanan'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmClearTx(false);
+                        setTxPassword('');
+                        setShowTxPass(false);
+                      }}
+                      className="min-h-[40px] rounded-spirit bg-paper-white px-4 py-2 font-semibold text-graphite"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                </form>
+              ) : (
                 <button
                   type="button"
                   onClick={() => {
-                    setConfirmClearAll(false);
-                    setClearAllPhrase('');
+                    setTxPassword('');
+                    setShowTxPass(false);
+                    setConfirmClearTx(true);
                   }}
-                  className="min-h-[40px] rounded-spirit bg-paper-white px-4 py-2 font-semibold text-graphite"
+                  className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-spirit border border-[#f5dca8] bg-[#fff6e5] px-4 py-2 text-xs font-bold text-[#945300] hover:bg-[#ffedd0]"
                 >
-                  Batal
+                  <Trash2 className="h-4 w-4" />
+                  <span>Hapus Transaksi Pesanan Saja</span>
                 </button>
-              </div>
+              )}
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setClearAllPhrase('');
-                setConfirmClearAll(true);
-              }}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-spirit border border-hairline bg-paper-white px-4 py-2.5 text-xs font-bold text-alert-red hover:bg-[#ffecef]"
-            >
-              <Trash2 className="h-4 w-4" />
-              <span>Kosongkan Semua Transaksi &amp; Data Barang</span>
-            </button>
-          )}
 
-          {backendMode === 'simulation' && (
-            <button
-              type="button"
-              onClick={() => void resetDemo(true)}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-spirit border border-hairline bg-paper-white px-4 py-2.5 text-xs font-semibold text-[#595959] hover:text-graphite"
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>Muat Contoh Data Simulasi (Demo)</span>
-            </button>
-          )}
-        </section>
+            <div className="space-y-3 rounded-[20px] bg-paper-white p-4 text-xs">
+              <p className="leading-relaxed text-[#595959]">
+                Atau gunakan opsi di bawah ini jika ingin mengosongkan seluruh transaksi pesanan,
+                riwayat import POS, sekaligus seluruh daftar barang di katalog.
+              </p>
+
+              {confirmClearAll ? (
+                <div className="space-y-3 rounded-[16px] border border-[#f5c2c7] bg-[#ffecef] p-3.5 text-xs">
+                  <p className="font-bold text-alert-red">
+                    Tindakan ini akan menghapus permanen seluruh pesanan, riwayat import POS, dan
+                    data barang. Ketik <code className="font-mono">HAPUS SEMUA</code> untuk
+                    melanjutkan:
+                  </p>
+                  <input
+                    type="text"
+                    value={clearAllPhrase}
+                    onChange={(e) => setClearAllPhrase(e.target.value)}
+                    placeholder="Ketik HAPUS SEMUA"
+                    className="min-h-[40px] w-full rounded-spirit border border-[#f5c2c7] bg-paper-white px-3.5 py-2 text-xs font-bold text-graphite uppercase focus:border-alert-red focus:outline-none"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={clearingAll || clearAllPhrase.trim().toUpperCase() !== 'HAPUS SEMUA'}
+                      onClick={async () => {
+                        await handleClearAllData();
+                        setClearAllPhrase('');
+                      }}
+                      className="min-h-[40px] rounded-spirit bg-alert-red px-4 py-2 font-bold text-paper-white disabled:opacity-50"
+                    >
+                      {clearingAll ? 'Mengosongkan...' : 'Ya, Kosongkan Semua'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmClearAll(false);
+                        setClearAllPhrase('');
+                      }}
+                      className="min-h-[40px] rounded-spirit bg-paper-white px-4 py-2 font-semibold text-graphite"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setClearAllPhrase('');
+                    setConfirmClearAll(true);
+                  }}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-spirit border border-hairline bg-paper-white px-4 py-2.5 text-xs font-bold text-alert-red hover:bg-[#ffecef]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Kosongkan Semua Transaksi &amp; Data Barang</span>
+                </button>
+              )}
+            </div>
+
+            {backendMode === 'simulation' && (
+              <button
+                type="button"
+                onClick={() => void resetDemo(true)}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-spirit border border-hairline bg-paper-white px-4 py-2.5 text-xs font-semibold text-[#595959] hover:text-graphite"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>Muat Contoh Data Simulasi (Demo)</span>
+              </button>
+            )}
+          </section>
+        </div>
       </div>
     </div>
   );

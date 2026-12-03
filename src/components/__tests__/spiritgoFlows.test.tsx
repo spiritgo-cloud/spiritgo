@@ -10,7 +10,7 @@ import {
   simUpdateOrderStatus,
 } from '../../services/localSimulationAdapter';
 import { formatMonthlyOrderCode } from '../../utils/formatters';
-import { __resetSoundStateForTests } from '../../utils/sound';
+import { __resetSoundStateForTests, SOUND_VOLUME_STORAGE_KEY } from '../../utils/sound';
 
 const TEST_OPEN_WITA_MS = Date.parse('2026-11-28T10:00:00+08:00');
 
@@ -451,9 +451,49 @@ describe('SpiritGo UI integration flows (Seam D)', () => {
         expect(playSpy).toHaveBeenCalledTimes(2);
         expect(screen.queryByText(/sudah SIAP DIAMBIL di loket koperasi!/i)).not.toBeInTheDocument();
       });
+
+      // Member Profile -> verify notification volume slider & Tes Suara button
+      await user.click(within(desktopNav).getByRole('button', { name: /Profil/i }));
+      const memberVolumeHeading = await screen.findByText(/Volume Suara Notifikasi Pesanan/i);
+      expect(memberVolumeHeading).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /Tes Suara/i }));
+      expect(playSpy).toHaveBeenCalledTimes(3);
     } finally {
+      window.localStorage.removeItem(SOUND_VOLUME_STORAGE_KEY);
       vi.unstubAllGlobals();
       __resetSoundStateForTests();
     }
+  });
+
+  it('allows admin to configure cashier notification volume and clear transactions only after password confirmation', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(adminNav).getByRole('button', { name: /Pengaturan Toko/i }));
+
+    expect(await screen.findByText(/Volume Suara Notifikasi Kasir/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Volume suara notifikasi/i)).toHaveValue('100');
+
+    await user.click(screen.getByRole('button', { name: /Hapus Transaksi Pesanan Saja/i }));
+    const passInput = await screen.findByLabelText(/Masukkan Password Admin untuk Konfirmasi/i);
+
+    await user.type(passInput, 'salah123');
+    await user.click(screen.getByRole('button', { name: /Ya, Hapus Transaksi Pesanan/i }));
+    expect(await screen.findByText(/Password admin salah\./i)).toBeInTheDocument();
+
+    await user.clear(passInput);
+    await user.type(passInput, 'admin123');
+    await user.click(screen.getByRole('button', { name: /Ya, Hapus Transaksi Pesanan/i }));
+    expect(await screen.findByText(/Transaksi pesanan dihapus/i)).toBeInTheDocument();
+
+    // Confirm catalog products are still intact while orders are empty
+    await user.click(
+      within(screen.getByRole('navigation', { name: /Menu Admin Kasir/i })).getByRole('button', {
+        name: /Master Katalog/i,
+      }),
+    );
+    expect(await screen.findByText('Minyak Goreng Bimoli 2L')).toBeInTheDocument();
   });
 });

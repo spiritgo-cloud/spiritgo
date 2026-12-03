@@ -15,9 +15,12 @@ import {
 import * as svc from '../services/spiritgoService';
 import { CompressedImageResult } from '../utils/imageOptimizer';
 import {
+  clampSoundVolume,
   isNotificationAudioUnlocked,
+  loadStoredSoundVolume,
   playNotificationSound,
   primeNotificationAudio,
+  setStoredSoundVolume,
 } from '../utils/sound';
 
 export interface ToastMessage {
@@ -42,6 +45,8 @@ interface SpiritGoContextValue {
   cartTotal: number;
   soundEnabled: boolean;
   setSoundEnabled: (v: boolean) => void;
+  soundVolume: number;
+  setSoundVolume: (v: number) => void;
   toasts: ToastMessage[];
   notify: (type: ToastMessage['type'], text: string) => void;
   dismissToast: (id: number) => void;
@@ -103,6 +108,7 @@ interface SpiritGoContextValue {
   setMemberActive: (userId: string, isActive: boolean) => Promise<void>;
   saveSettings: (patch: Partial<StoreSettings>) => Promise<void>;
   updateOwnPin: (newPassword: string) => Promise<void>;
+  clearTransactionsOnly: (adminPassword: string) => Promise<void>;
   clearCatalogAndOrders: () => Promise<void>;
   resetDemo: (includeDemoData?: boolean) => Promise<void>;
 }
@@ -135,15 +141,40 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
   const [stockImports, setStockImports] = useState<StockImportLog[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [soundVolume, setSoundVolumeState] = useState<number>(() => loadStoredSoundVolume());
+  const [soundEnabled, setSoundEnabledState] = useState<boolean>(
+    () => loadStoredSoundVolume() > 0,
+  );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const knownPendingIdsRef = useRef<Set<string> | null>(null);
   const knownMemberOrderStatusesRef = useRef<Map<string, OrderStatus> | null>(null);
+  const lastNonZeroVolumeRef = useRef<number>(loadStoredSoundVolume() || 100);
   const soundEnabledRef = useRef(soundEnabled);
   soundEnabledRef.current = soundEnabled;
+  const soundVolumeRef = useRef(soundVolume);
+  soundVolumeRef.current = soundVolume;
   const toastSeqRef = useRef(0);
   const backendMode = svc.getBackendMode();
+
+  const setSoundVolume = useCallback((nextValue: number) => {
+    const saved = setStoredSoundVolume(clampSoundVolume(nextValue));
+    setSoundVolumeState(saved);
+    if (saved > 0) {
+      lastNonZeroVolumeRef.current = saved;
+      setSoundEnabledState(true);
+    } else {
+      setSoundEnabledState(false);
+    }
+  }, []);
+
+  const setSoundEnabled = useCallback((enabled: boolean) => {
+    setSoundEnabledState(enabled);
+    if (enabled && soundVolumeRef.current <= 0) {
+      const restored = setStoredSoundVolume(lastNonZeroVolumeRef.current || 100);
+      setSoundVolumeState(restored);
+    }
+  }, []);
 
   const dismissToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -183,7 +214,9 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
               if (!knownPendingIdsRef.current?.has(id)) hasNew = true;
             });
             if (hasNew) {
-              if (soundEnabledRef.current) playNotificationSound();
+              if (soundEnabledRef.current && soundVolumeRef.current > 0) {
+                playNotificationSound(Date.now(), soundVolumeRef.current);
+              }
               notify('info', 'Pesanan pre-order baru masuk!');
             }
           }
@@ -205,8 +238,8 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
               return prev !== undefined && prev !== 'SELESAI' && o.status === 'SELESAI';
             });
 
-            if ((newlyReady.length > 0 || newlyDone.length > 0) && soundEnabledRef.current) {
-              playNotificationSound();
+            if ((newlyReady.length > 0 || newlyDone.length > 0) && soundEnabledRef.current && soundVolumeRef.current > 0) {
+              playNotificationSound(Date.now(), soundVolumeRef.current);
             }
           }
           knownMemberOrderStatusesRef.current = nextStatuses;
@@ -592,6 +625,21 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     [notify, user],
   );
 
+  const clearTransactionsOnly = useCallback(
+    async (adminPassword: string) => {
+      if (!user) return;
+      await svc.clearTransactionsOnly(user, adminPassword);
+      knownPendingIdsRef.current = null;
+      knownMemberOrderStatusesRef.current = null;
+      await loadDataForUser(user);
+      notify(
+        'success',
+        'Transaksi pesanan dihapus, stok pesanan aktif dikembalikan, dan katalog tetap aman.',
+      );
+    },
+    [loadDataForUser, notify, user],
+  );
+
   const clearCatalogAndOrders = useCallback(async () => {
     if (!user) return;
     await svc.clearCatalogAndTransactions(user);
@@ -655,6 +703,8 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     cartTotal,
     soundEnabled,
     setSoundEnabled,
+    soundVolume,
+    setSoundVolume,
     toasts,
     notify,
     dismissToast,
@@ -682,6 +732,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     setMemberActive,
     saveSettings,
     updateOwnPin,
+    clearTransactionsOnly,
     clearCatalogAndOrders,
     resetDemo,
   };

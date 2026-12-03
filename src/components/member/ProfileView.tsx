@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { KeyRound, LogOut, Phone, Shield, User } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { TwoToneHeading } from '../common/BrandMark';
+import { NotificationVolumeControl } from '../common/NotificationVolumeControl';
 
 export function ProfileView() {
   const { user, updateOwnPin, logout, notify } = useSpiritGo();
@@ -132,6 +133,14 @@ export function ProfileView() {
             </button>
           </form>
         </section>
+
+        <div className="lg:col-span-12">
+          <NotificationVolumeControl
+            title="Volume Suara Notifikasi Pesanan"
+            subtitle="Atur volume bunyi notifikasi saat pesanan Anda siap diambil atau selesai diproses kasir di perangkat ini."
+            surface="white"
+          />
+        </div>
       </div>
     </div>
   );

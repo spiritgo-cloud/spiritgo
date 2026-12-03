@@ -4,10 +4,12 @@ import {
   createInitialSimulationState,
   simCheckoutOrder,
   simClearCatalogAndTransactions,
+  simClearTransactionsOnly,
   simExpireOverdueOrders,
   simMarkOrdersWaSent,
   simUpdateOrderStatus,
   simUpsertPosStock,
+  simVerifyUserPassword,
   stripPassword,
 } from './localSimulationAdapter';
 import { OFFICIAL_POS_CATEGORIES, upgradeLegacyCategoryOrder } from '../utils/officialCategories';
@@ -286,5 +288,28 @@ describe('localSimulationAdapter transactional integrity', () => {
       'Perawatan Tubuh & Rambut',
       'Perawatan Wajah & Kosmetik',
     ]);
+  });
+
+  it('deletes only order transactions, restores active order stocks, keeps catalog and sequence, and verifies password', () => {
+    const demo = createDemoSimulationState();
+    const admin = demo.users.find((u) => u.role === 'admin')!;
+    expect(simVerifyUserPassword(demo, admin.id, 'wrong')).toBe(false);
+    expect(simVerifyUserPassword(demo, admin.id, admin.password)).toBe(true);
+
+    const sbkBefore = demo.products.find((p) => p.kode_barang === 'SBK-001')!.stok_tersedia;
+    const smbBefore = demo.products.find((p) => p.kode_barang === 'SMB-001')!.stok_tersedia;
+    const prodCountBefore = demo.products.length;
+    const seqBefore = demo.orderSeq;
+
+    const cleared = simClearTransactionsOnly(demo);
+    expect(cleared.orders).toHaveLength(0);
+    expect(cleared.products).toHaveLength(prodCountBefore);
+    expect(cleared.orderSeq).toBe(seqBefore);
+    expect(cleared.products.find((p) => p.kode_barang === 'SBK-001')!.stok_tersedia).toBe(
+      sbkBefore + 1,
+    );
+    expect(cleared.products.find((p) => p.kode_barang === 'SMB-001')!.stok_tersedia).toBe(
+      smbBefore + 2,
+    );
   });
 });

@@ -20,7 +20,11 @@ import {
 } from '../utils/imageOptimizer';
 import { upgradeLegacyCategoryOrder } from '../utils/officialCategories';
 import { createProductIllustration } from '../utils/productArt';
-import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
+import {
+  createEphemeralSupabaseClient,
+  getSupabaseClient,
+  isSupabaseConfigured,
+} from './supabaseClient';
 import {
   SIM_STORAGE_KEY,
   loadSimState,
@@ -28,10 +32,12 @@ import {
   saveSimState,
   simCheckoutOrder,
   simClearCatalogAndTransactions,
+  simClearTransactionsOnly,
   simExpireOverdueOrders,
   simMarkOrdersWaSent,
   simUpdateOrderStatus,
   simUpsertPosStock,
+  simVerifyUserPassword,
   stripPassword,
 } from './localSimulationAdapter';
 
@@ -829,6 +835,48 @@ export async function clearCatalogAndTransactions(actor: AppUser): Promise<void>
     return;
   }
   const { error } = await sb.rpc('admin_clear_catalog_and_transactions');
+  if (error) throw new Error(error.message);
+}
+
+export async function verifyCurrentUserPassword(
+  actor: AppUser,
+  password: string,
+): Promise<void> {
+  if (!password) {
+    throw new Error('Masukkan password admin untuk konfirmasi.');
+  }
+  const verifySb = createEphemeralSupabaseClient();
+  if (!verifySb) {
+    const ok = simVerifyUserPassword(loadSimState(), actor.id, password);
+    if (!ok) throw new Error('Password admin salah.');
+    return;
+  }
+
+  const email = nikToInternalEmail(actor.nik);
+  const { data, error } = await verifySb.auth.signInWithPassword({
+    email,
+    password,
+  });
+  if (error || !data.user || data.user.id !== actor.id) {
+    throw new Error('Password admin salah.');
+  }
+}
+
+export async function clearTransactionsOnly(
+  actor: AppUser,
+  adminPassword: string,
+): Promise<void> {
+  if (actor.role !== 'admin') {
+    throw new Error('Hanya Admin/Kasir yang dapat menghapus transaksi pesanan.');
+  }
+  await verifyCurrentUserPassword(actor, adminPassword);
+
+  const sb = getSupabaseClient();
+  if (!sb) {
+    simClearTransactionsOnly(loadSimState());
+    return;
+  }
+  const { error } = await sb.rpc('admin_clear_transactions_only');
   if (error) throw new Error(error.message);
 }
 

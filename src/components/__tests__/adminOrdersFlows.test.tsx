@@ -118,22 +118,29 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
     const carryoverArticle = screen.getByText('SPG-1000040').closest('article')!;
     expect(within(carryoverArticle).getByText(/Limpahan Bulan Lalu/i)).toBeInTheDocument();
 
-    const selesaiKpiCard = screen.getByText('Selesai (Input POS)').closest('div')!;
-    expect(within(selesaiKpiCard).getByText('0')).toBeInTheDocument();
+    const selesaiFilterBtn = screen.getByRole('button', { name: /^Selesai \(/i });
+    expect(within(selesaiFilterBtn).getByText('0')).toBeInTheDocument();
+
+    // Expand Detail on SPG-1000040 to inspect category-grouped item breakdown & notes
+    await user.click(
+      within(carryoverArticle).getByRole('button', { name: /Detail pesanan SPG-1000040/i }),
+    );
+    expect(within(carryoverArticle).getByText('Gula Pasir Gulaku 1kg')).toBeInTheDocument();
+    expect(within(carryoverArticle).getByText('Limpahan akhir bulan')).toBeInTheDocument();
 
     // 2. Finalizing Limpahan Bulan Lalu moves it to Arsip Bulanan in its original month (Oktober 2026)
-    // and keeps current-month Selesai KPI at 0.
+    // and keeps current-month Selesai pill count at 0.
     await user.click(within(carryoverArticle).getByRole('button', { name: /Langsung Selesai/i }));
     await waitFor(() => {
       expect(screen.queryByText('SPG-1000040')).not.toBeInTheDocument();
     });
-    expect(within(selesaiKpiCard).getByText('0')).toBeInTheDocument();
+    expect(within(selesaiFilterBtn).getByText('0')).toBeInTheDocument();
 
-    // Finalizing current-month order SPG-1100002 increments Selesai KPI to 1
+    // Finalizing current-month order SPG-1100002 increments Selesai pill count to 1
     const novArticle = screen.getByText(formatMonthlyOrderCode(2)).closest('article')!;
     await user.click(within(novArticle).getByRole('button', { name: /Langsung Selesai/i }));
     await waitFor(() => {
-      expect(within(selesaiKpiCard).getByText('1')).toBeInTheDocument();
+      expect(within(selesaiFilterBtn).getByText('1')).toBeInTheDocument();
     });
 
     // 3. Switch to Arsip Bulanan -> defaults to latest archived month with data (2026-10 / Oktober)

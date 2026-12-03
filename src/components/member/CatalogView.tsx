@@ -152,7 +152,7 @@ export function CatalogView({
       </section>
 
       {/* Freeze Panes Toolbar: Search + Sort + Mobile Category Sheet Trigger */}
-      <div className="sticky top-[68px] z-20 -mx-4 space-y-2 border-b border-hairline bg-paper-white/95 px-4 py-2.5 backdrop-blur-sm sm:-mx-5 sm:px-5">
+      <div className="sticky top-[60px] z-20 -mx-4 space-y-2 border-b border-hairline bg-paper-white px-4 py-2.5 sm:-mx-5 sm:px-5">
         <section className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search

@@ -77,68 +77,70 @@ function AdminOrderCard({
 
   return (
     <article
-      className={`flex flex-col justify-between space-y-4 rounded-xl border bg-paper-white p-5 ${
+      className={`flex flex-col justify-between space-y-3 rounded-xl border bg-paper-white p-4 ${
         isHighlighted ? 'border-2 border-ember-orange' : 'border-hairline'
       }`}
     >
-      <div className="space-y-4">
+      <div className="space-y-3">
         {/* Top Info */}
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-2xl font-semibold text-graphite tabular-nums">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xl font-semibold text-graphite tabular-nums">
                 {order.order_code}
               </span>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${meta.pillClass}`}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[11px] font-semibold ${meta.pillClass}`}
               >
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.dotColor }} />
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: meta.dotColor }}
+                />
                 {meta.label}
               </span>
               {isCarryover && (
-                <span className="inline-flex items-center rounded-lg border border-[#f5dca8] bg-[#fff6e5] px-2.5 py-1 text-xs font-semibold text-[#945300]">
+                <span className="inline-flex items-center rounded-lg border border-[#f5dca8] bg-[#fff6e5] px-2 py-0.5 text-[11px] font-semibold text-[#945300]">
                   Limpahan Bulan Lalu
                 </span>
               )}
             </div>
-            <p className="mt-1 text-sm font-semibold text-graphite">
+            <p className="mt-1 text-xs font-semibold text-graphite">
               {order.member_name ?? 'Anggota'} ·{' '}
               <span className="font-medium text-[#595959] tabular-nums">
                 NIK {order.member_nik ?? '-'}
+              </span>{' '}
+              ·{' '}
+              <span className="font-normal text-[#737373] tabular-nums">
+                Masuk:{' '}
+                {readOnly
+                  ? formatDateTimeFullWita(order.created_at)
+                  : formatDateTimeShort(order.created_at)}
               </span>
-            </p>
-            <p className="text-xs text-[#737373] tabular-nums">
-              Masuk:{' '}
-              {readOnly
-                ? formatDateTimeFullWita(order.created_at)
-                : formatDateTimeShort(order.created_at)}
             </p>
           </div>
 
-          <div className="flex flex-col items-end gap-1.5">
-            {!readOnly && meta.isActive && (
-              <span
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums ${
-                  countdown.urgent ? 'bg-[#ffecef] text-alert-red' : 'bg-fog text-graphite'
-                }`}
-              >
-                <Clock className="h-3.5 w-3.5" />
-                {countdown.text}
-              </span>
-            )}
-          </div>
+          {!readOnly && meta.isActive && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                countdown.urgent ? 'bg-[#ffecef] text-alert-red' : 'bg-fog text-graphite'
+              }`}
+            >
+              <Clock className="h-3 w-3" />
+              {countdown.text}
+            </span>
+          )}
         </div>
 
         {/* Items Grouped By Category */}
-        <div className="space-y-2.5 rounded-xl bg-fog p-4">
+        <div className="space-y-2 rounded-xl bg-fog p-3">
           {grouped.map((grp) => (
             <div key={grp.category} className="space-y-1">
-              <div className="text-xs font-semibold text-ember-orange">{grp.category}</div>
+              <div className="text-[11px] font-semibold text-ember-orange">{grp.category}</div>
               <ul className="space-y-1">
                 {grp.items.map((item) => (
-                  <li key={item.id} className="flex items-center justify-between gap-2 text-sm">
+                  <li key={item.id} className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-medium text-graphite">
-                      <span className="mr-1.5 inline-block rounded-md bg-paper-white px-1.5 py-0.5 text-xs font-semibold text-graphite tabular-nums">
+                      <span className="mr-1.5 inline-block rounded-md bg-paper-white px-1.5 py-0.5 text-[11px] font-semibold text-graphite tabular-nums">
                         {item.qty}×
                       </span>
                       {item.nama_barang_snapshot}
@@ -154,14 +156,14 @@ function AdminOrderCard({
         </div>
 
         {order.notes && (
-          <p className="rounded-xl border border-hairline bg-fog px-3.5 py-2 text-xs font-medium text-graphite">
+          <p className="rounded-lg border border-hairline bg-fog px-3 py-1.5 text-xs font-medium text-graphite">
             <span className="font-semibold text-[#945300]">Catatan Anggota:</span> {order.notes}
           </p>
         )}
       </div>
 
       {/* Bottom Summary & Actions */}
-      <div className="space-y-3 border-t border-hairline pt-3">
+      <div className="space-y-2.5 border-t border-hairline pt-2.5">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-xs font-medium text-[#737373]">
             {readOnly ? 'Total Transaksi' : 'Total Estimasi'}

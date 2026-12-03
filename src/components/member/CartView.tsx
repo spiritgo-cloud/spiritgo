@@ -277,7 +277,7 @@ export function CartView({
                   ? 'Pre-Order Sedang Tutup'
                   : submitting
                     ? 'Memproses Pesanan...'
-                    : 'Checkout Pesanan Sekarang'}
+                    : 'Checkout Sekarang'}
               </span>
               <ArrowRight className="h-4 w-4" />
             </button>

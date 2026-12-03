@@ -74,7 +74,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
 
     expect(await screen.findByText(/Ringkasan Pre-Order/i)).toBeInTheDocument();
     await user.type(screen.getByLabelText(/Catatan untuk Kasir/i), 'Ambil jam 12 siang');
-    await user.click(screen.getByRole('button', { name: /Checkout Pesanan Sekarang/i }));
+    await user.click(screen.getByRole('button', { name: /Checkout Sekarang/i }));
 
     // Verify order confirmation modal displays item details, monthly order code, and cashier WA link
     const dialog = await screen.findByRole('dialog');
@@ -84,7 +84,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     expect(within(dialog).getByText(/1 × Rp 35\.000/i)).toBeInTheDocument();
     expect(within(dialog).getByText(/Ambil jam 12 siang/i)).toBeInTheDocument();
 
-    const waLink = within(dialog).getByRole('link', { name: /Kirim Notifikasi ke WA Kasir/i });
+    const waLink = within(dialog).getByRole('link', { name: /Kirim Pesan Ke Kasir/i });
     expect(waLink.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/6287771998277\?text=/);
 
     // Navigate to Pesanan Saya and verify itemized breakdown renders on order cards
@@ -158,7 +158,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     );
     const desktopNav = screen.getByRole('navigation', { name: /Navigasi anggota/i });
     await user.click(within(desktopNav).getByRole('button', { name: /Keranjang/i }));
-    await user.click(await screen.findByRole('button', { name: /Checkout Pesanan Sekarang/i }));
+    await user.click(await screen.findByRole('button', { name: /Checkout Sekarang/i }));
 
     const dialog = await screen.findByRole('dialog');
     const code2 = formatMonthlyOrderCode(2);
@@ -202,7 +202,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
       await screen.findByRole('button', { name: /Masukkan Minyak Goreng Bimoli 2L ke keranjang/i }),
     );
     await user.click(within(desktopNav).getByRole('button', { name: /Keranjang/i }));
-    await user.click(await screen.findByRole('button', { name: /Checkout Pesanan Sekarang/i }));
+    await user.click(await screen.findByRole('button', { name: /Checkout Sekarang/i }));
 
     const dialog3 = await screen.findByRole('dialog');
     const code4 = formatMonthlyOrderCode(4);
@@ -240,14 +240,14 @@ describe('SpiritGo member UI flows (Seam D)', () => {
 
     // Simulate 06:30 WITA (< 07:00 earliest) -> friendly BEFORE_OPEN_WINDOW message
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-28T06:30:00+08:00'));
-    await user.click(await screen.findByRole('button', { name: /Checkout Pesanan Sekarang/i }));
+    await user.click(await screen.findByRole('button', { name: /Checkout Sekarang/i }));
     const earlyAlert = await screen.findByRole('alert');
     expect(earlyAlert).toHaveTextContent(/07:00 WITA/i);
     expect(earlyAlert).toHaveTextContent(/1 jam sebelum koperasi buka/i);
 
     // Simulate 16:40 WITA (> 16:30 latest) -> friendly AFTER_CLOSE_WINDOW message
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-28T16:40:00+08:00'));
-    await user.click(screen.getByRole('button', { name: /Checkout Pesanan Sekarang/i }));
+    await user.click(screen.getByRole('button', { name: /Checkout Sekarang/i }));
     const lateAlert = await screen.findByRole('alert');
     expect(lateAlert).toHaveTextContent(/16:30 WITA/i);
     expect(lateAlert).toHaveTextContent(/30 menit sebelum koperasi tutup/i);
@@ -358,7 +358,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
       // Checkout -> no toast and NO member sound on own checkout
       const desktopNav = screen.getByRole('navigation', { name: /Navigasi anggota/i });
       await user.click(within(desktopNav).getByRole('button', { name: /Keranjang/i }));
-      await user.click(await screen.findByRole('button', { name: /Checkout Pesanan Sekarang/i }));
+      await user.click(await screen.findByRole('button', { name: /Checkout Sekarang/i }));
       const checkoutDialog = await screen.findByRole('dialog');
       expect(within(checkoutDialog).getByText(formatMonthlyOrderCode(3))).toBeInTheDocument();
       expect(screen.queryByText(/Pesanan .* berhasil dibuat!/i)).not.toBeInTheDocument();

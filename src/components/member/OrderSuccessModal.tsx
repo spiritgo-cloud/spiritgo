@@ -133,11 +133,12 @@ export function OrderSuccessModal({
               rel="noopener noreferrer"
               onClick={() => {
                 if (onMarkWaSent) void onMarkWaSent([order.id]);
+                onClose();
               }}
               className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-lg bg-verdant-green px-6 py-3 text-base font-semibold text-paper-white transition-colors hover:opacity-95"
             >
               <MessageCircle className="h-5 w-5" />
-              <span>Kirim Notifikasi ke WA Kasir</span>
+              <span>Kirim Pesan Ke Kasir</span>
               <ExternalLink className="h-4 w-4" />
             </a>
           ) : (

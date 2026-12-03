@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import * as XLSX from 'xlsx';
 import {
+  buildArchiveExcelWorkbook,
   buildMemberReadyWhatsAppMessage,
   buildWhatsAppMultiOrderMessage,
   buildWhatsAppOrderMessage,
@@ -7,10 +9,15 @@ import {
   canSendOrderWhatsApp,
   computePickupExpiryIso,
   filterAndSortCatalogProducts,
+  filterArchivedOrders,
   formatCountdown,
+  formatDateTimeFullWita,
   formatMonthlyOrderCode,
   formatRupiah,
+  formatWitaPeriodLabel,
+  getArchivePeriodOptions,
   getOrderWaLockLabel,
+  getOrderWitaPeriodYm,
   getProductDetailDescription,
   getStockStatusMeta,
   getStoreOpenStatusMeta,
@@ -18,8 +25,10 @@ import {
   groupOrderItemsByCategory,
   nikToInternalEmail,
   normalizeIndoPhone,
+  partitionAdminOrdersByWitaMonth,
   sortAdminOrdersFifo,
   sortCatalogProducts,
+  summarizeArchivedOrders,
   summarizeCatalogCategories,
   validateCheckoutWindow,
 } from './formatters';
@@ -526,5 +535,243 @@ describe('formatters', () => {
         searchQuery: '',
       }).map((p) => p.kode_barang),
     ).toEqual(['SMB-009', 'MNM-003']);
+  });
+
+  it('partitions orders into Antrean Live vs Arsip Bulanan across WITA month boundary (31 -> 1)', () => {
+    const mkOrder = (
+      id: string,
+      order_code: string,
+      status: Order['status'],
+      created_at: string,
+      total_harga = 25000,
+    ): Order => ({
+      id,
+      order_code,
+      user_id: 'u1',
+      member_name: 'Budi Santoso',
+      member_nik: '10293',
+      total_harga,
+      status,
+      notes: '',
+      expires_at: created_at,
+      created_at,
+      items: [],
+    });
+
+    // 2026-10-31 23:59:59 WITA is still 2026-10; 2026-10-31T16:30:00Z is 2026-11-01 00:30:00 WITA
+    expect(getOrderWitaPeriodYm('2026-10-31T23:59:59+08:00')).toBe('2026-10');
+    expect(getOrderWitaPeriodYm('2026-10-31T16:30:00Z')).toBe('2026-11');
+
+    const nowNovMs = Date.parse('2026-11-01T09:00:00+08:00');
+    const orders: Order[] = [
+      // Previous month finalized -> Arsip Bulanan
+      mkOrder('oct-done', 'SPG-1000010', 'SELESAI', '2026-10-31T23:59:59+08:00', 50000),
+      mkOrder('oct-cancel', 'SPG-1000009', 'DIBATALKAN', '2026-10-28T14:00:00+08:00', 15000),
+      mkOrder('oct-exp', 'SPG-1000008', 'KADALUARSA', '2026-10-25T11:00:00+08:00', 20000),
+      // Previous month still active -> stays in Antrean Live as Limpahan Bulan Lalu
+      mkOrder('oct-pending', 'SPG-1000011', 'PENDING', '2026-10-31T23:45:00+08:00', 30000),
+      mkOrder('oct-ready', 'SPG-1000012', 'SIAP_DIAMBIL', '2026-10-31T23:50:00+08:00', 40000),
+      // Current WITA month (even when UTC is still Oct 31!) -> Antrean Live (not carryover)
+      mkOrder('nov-done', 'SPG-1100001', 'SELESAI', '2026-10-31T16:30:00Z', 60000),
+      mkOrder('nov-pending', 'SPG-1100002', 'PENDING', '2026-11-01T08:30:00+08:00', 25000),
+    ];
+
+    const partitioned = partitionAdminOrdersByWitaMonth(orders, nowNovMs);
+
+    expect(partitioned.currentPeriodYm).toBe('2026-11');
+    expect(partitioned.carryoverCount).toBe(2);
+    expect(partitioned.currentMonthDoneCount).toBe(1);
+
+    expect(partitioned.archivedOrders.map((o) => o.id)).toEqual([
+      'oct-done',
+      'oct-cancel',
+      'oct-exp',
+    ]);
+    expect(partitioned.liveItems.map((item) => item.order.id)).toEqual([
+      'oct-pending',
+      'oct-ready',
+      'nov-pending',
+      'nov-done',
+    ]);
+    expect(partitioned.liveItems.filter((item) => item.isCarryover).map((i) => i.order.id)).toEqual([
+      'oct-pending',
+      'oct-ready',
+    ]);
+
+    // Once Limpahan Bulan Lalu is finalized, it moves automatically to Arsip Bulanan in its original month
+    const afterFinalized = partitionAdminOrdersByWitaMonth(
+      orders.map((o) => (o.id === 'oct-pending' ? { ...o, status: 'SELESAI' } : o)),
+      nowNovMs,
+    );
+    expect(afterFinalized.carryoverCount).toBe(1);
+    expect(afterFinalized.currentMonthDoneCount).toBe(1); // still only nov-done!
+    expect(afterFinalized.archivedOrders.map((o) => o.id)).toContain('oct-pending');
+    expect(afterFinalized.liveItems.map((i) => i.order.id)).not.toContain('oct-pending');
+  });
+
+  it('derives archive Year/Month options, filters by year/month/search, and summarizes period KPIs', () => {
+    const mkArchived = (
+      id: string,
+      order_code: string,
+      status: Order['status'],
+      created_at: string,
+      total_harga: number,
+      member_name: string,
+      member_nik: string,
+    ): Order => ({
+      id,
+      order_code,
+      user_id: `u-${member_nik}`,
+      member_name,
+      member_nik,
+      total_harga,
+      status,
+      notes: '',
+      expires_at: created_at,
+      created_at,
+      items: [],
+    });
+
+    const archived: Order[] = [
+      mkArchived('a1', 'SPG-1000001', 'SELESAI', '2026-10-15T10:00:00+08:00', 45000, 'Budi Santoso', '10293'),
+      mkArchived('a2', 'SPG-1000002', 'DIBATALKAN', '2026-10-20T11:00:00+08:00', 25000, 'Rina Wijaya', '10294'),
+      mkArchived('a3', 'SPG-0900005', 'SELESAI', '2026-09-12T09:00:00+08:00', 80000, 'Siti Aminah', '10300'),
+      mkArchived('a4', 'SPG-0900006', 'KADALUARSA', '2026-09-18T17:00:00+08:00', 12000, 'Budi Santoso', '10293'),
+      mkArchived('a5', 'SPG-1200099', 'SELESAI', '2025-12-28T15:00:00+08:00', 30000, 'Andi Pratama', '10400'),
+    ];
+
+    const options = getArchivePeriodOptions(archived);
+    expect(options.years).toEqual(['2026', '2025']);
+    expect(options.defaultYear).toBe('2026');
+    expect(options.defaultMonth).toBe('10');
+    expect(options.monthsByYear['2026']).toEqual(['10', '09']);
+    expect(options.monthsByYear['2025']).toEqual(['12']);
+
+    expect(formatWitaPeriodLabel('2026', '10')).toBe('Oktober 2026');
+    expect(formatWitaPeriodLabel('2026', 'ALL')).toBe('Semua Bulan 2026');
+    expect(formatDateTimeFullWita('2026-10-15T10:00:00+08:00')).toContain('2026');
+
+    const octOnly = filterArchivedOrders(archived, { year: '2026', month: '10', searchQuery: '' });
+    expect(octOnly.map((o) => o.id)).toEqual(['a2', 'a1']);
+    expect(summarizeArchivedOrders(octOnly)).toEqual({
+      totalOrders: 2,
+      completedCount: 1,
+      completedRevenue: 45000,
+      closedCount: 1,
+    });
+
+    const all2026 = filterArchivedOrders(archived, { year: '2026', month: 'ALL', searchQuery: '' });
+    expect(all2026).toHaveLength(4);
+    expect(summarizeArchivedOrders(all2026)).toEqual({
+      totalOrders: 4,
+      completedCount: 2,
+      completedRevenue: 125000,
+      closedCount: 2,
+    });
+
+    // Search by NIK, name, or order code
+    expect(
+      filterArchivedOrders(archived, { year: '2026', month: 'ALL', searchQuery: '10293' }).map(
+        (o) => o.id,
+      ),
+    ).toEqual(['a1', 'a4']);
+    expect(
+      filterArchivedOrders(archived, { year: '2026', month: 'ALL', searchQuery: 'rina' }).map(
+        (o) => o.id,
+      ),
+    ).toEqual(['a2']);
+    expect(
+      filterArchivedOrders(archived, { year: '2026', month: 'ALL', searchQuery: 'SPG-0900005' }).map(
+        (o) => o.id,
+      ),
+    ).toEqual(['a3']);
+  });
+
+  it('builds an Excel workbook for filtered Arsip Bulanan orders and period summary', async () => {
+    const orders: Order[] = [
+      {
+        id: 'arch-1',
+        order_code: 'SPG-1000039',
+        user_id: 'user-budi',
+        member_name: 'Budi Santoso',
+        member_nik: '10293',
+        total_harga: 35500,
+        status: 'SELESAI',
+        notes: 'Ambil sore',
+        expires_at: '2026-10-27T12:00:00+08:00',
+        created_at: '2026-10-27T10:00:00+08:00',
+        items: [
+          {
+            id: 'oi-1',
+            order_id: 'arch-1',
+            kode_barang: 'MNM-001',
+            nama_barang_snapshot: 'Kopi Kapal Api Special 165g',
+            kategori_snapshot: 'Susu, Kopi & Sirup',
+            qty: 1,
+            harga_saat_pesan: 16000,
+          },
+          {
+            id: 'oi-2',
+            order_id: 'arch-1',
+            kode_barang: 'MNM-002',
+            nama_barang_snapshot: 'Teh Pucuk Harum 350ml',
+            kategori_snapshot: 'Minuman Kemasan & Seduh',
+            qty: 4,
+            harga_saat_pesan: 4000,
+          },
+        ],
+      },
+      {
+        id: 'arch-2',
+        order_code: 'SPG-1000040',
+        user_id: 'user-rina',
+        member_name: 'Rina Wijaya',
+        member_nik: '10294',
+        total_harga: 25000,
+        status: 'DIBATALKAN',
+        notes: '',
+        expires_at: '2026-10-28T12:00:00+08:00',
+        created_at: '2026-10-28T10:00:00+08:00',
+        items: [],
+      },
+    ];
+
+    const { workbook, filename } = await buildArchiveExcelWorkbook(orders, {
+      year: '2026',
+      month: '10',
+    });
+
+    expect(filename).toBe('arsip_pesanan_spiritgo_2026-10.xlsx');
+    expect(workbook.SheetNames).toEqual(['Arsip_Transaksi', 'Ringkasan_Periode']);
+
+    const txRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
+      workbook.Sheets['Arsip_Transaksi'],
+    );
+    expect(txRows).toHaveLength(2);
+    expect(txRows[0]).toMatchObject({
+      'Kode Order': 'SPG-1000039',
+      'Bulan Periode': '2026-10',
+      'Nama Anggota': 'Budi Santoso',
+      NIK: '10293',
+      Status: 'Selesai',
+      Catatan: 'Ambil sore',
+      'Total (Rp)': 35500,
+    });
+    expect(String(txRows[0]['Daftar Barang'])).toContain('1x Kopi Kapal Api Special 165g');
+    expect(String(txRows[0]['Daftar Barang'])).toContain('4x Teh Pucuk Harum 350ml');
+
+    const summaryRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
+      workbook.Sheets['Ringkasan_Periode'],
+    );
+    expect(summaryRows[0]).toMatchObject({
+      Periode: 'Oktober 2026',
+      'Jumlah Transaksi': 2,
+      'Pesanan Selesai': 1,
+      'Total Omzet Selesai (Rp)': 35500,
+      'Batal / Kadaluarsa': 1,
+    });
+
+    const allYear = await buildArchiveExcelWorkbook(orders, { year: '2026', month: 'ALL' });
+    expect(allYear.filename).toBe('arsip_pesanan_spiritgo_2026_semua.xlsx');
   });
 });

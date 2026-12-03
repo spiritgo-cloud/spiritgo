@@ -1,9 +1,16 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import App from '../../App';
-import { createDemoSimulationState, saveSimState } from '../../services/localSimulationAdapter';
+import {
+  createDemoSimulationState,
+  loadSimState,
+  saveSimState,
+  SIM_STORAGE_KEY,
+  simExpireOverdueOrders,
+} from '../../services/localSimulationAdapter';
 import { formatMonthlyOrderCode } from '../../utils/formatters';
+import { __resetSoundStateForTests, SOUND_VOLUME_STORAGE_KEY } from '../../utils/sound';
 import { setupSpiritGoFlowClock, TEST_OPEN_WITA_MS } from './testHelpers';
 
 describe('SpiritGo admin orders UI flows (Seam D)', () => {
@@ -178,5 +185,57 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
     await user.type(searchInput, 'TIDAKADA999');
     expect(screen.queryByText('SPG-0900012')).not.toBeInTheDocument();
     expect(exportBtn).toBeDisabled();
+  });
+
+  it('plays MP3 sound and shows toast for admin when an order automatically expires', async () => {
+    const user = userEvent.setup();
+    __resetSoundStateForTests();
+    const playSpy = vi.fn();
+    class MockAudio {
+      preload = '';
+      muted = false;
+      currentTime = 0;
+      play = () => {
+        if (!this.muted) playSpy();
+        return Promise.resolve();
+      };
+      pause = vi.fn();
+    }
+    vi.stubGlobal('Audio', MockAudio);
+
+    let nowMs = TEST_OPEN_WITA_MS;
+    vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
+
+    try {
+      render(<App />);
+      await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+      expect(
+        await screen.findByRole('heading', { level: 1, name: /Antrean/i }),
+      ).toBeInTheDocument();
+      expect(playSpy).not.toHaveBeenCalled();
+
+      nowMs += 3000;
+      const state = loadSimState();
+      const targetOrder = state.orders.find((o) => o.id === 'ord-init-2')!;
+      targetOrder.status = 'SIAP_DIAMBIL';
+      targetOrder.expires_at = new Date(nowMs - 1000).toISOString();
+      simExpireOverdueOrders(state, nowMs);
+      saveSimState(state);
+      window.dispatchEvent(new StorageEvent('storage', { key: SIM_STORAGE_KEY }));
+
+      expect(
+        await screen.findByText(
+          new RegExp(
+            `Pesanan ${targetOrder.order_code} otomatis kadaluarsa \\(stok dikembalikan\\)\\.`,
+            'i',
+          ),
+        ),
+      ).toBeInTheDocument();
+      expect(playSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      window.localStorage.removeItem(SOUND_VOLUME_STORAGE_KEY);
+      vi.unstubAllGlobals();
+      __resetSoundStateForTests();
+    }
   });
 });

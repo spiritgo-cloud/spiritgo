@@ -1,11 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ClipboardList,
+  Clock3,
   Home,
   LayoutDashboard,
   PackageCheck,
   ShoppingCart,
   User,
+  X,
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { getStoreOpenStatusMeta } from '../../utils/formatters';
@@ -18,7 +21,8 @@ import { ProfileView } from './ProfileView';
 export type MemberTab = 'home' | 'cart' | 'orders' | 'profile';
 
 export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void }) {
-  const { user, settings, cartCount, orders } = useSpiritGo();
+  const { user, settings, cartCount, orders, memberClosedAlerts, dismissMemberClosedAlert } =
+    useSpiritGo();
   const [activeTab, setActiveTab] = useState<MemberTab>('home');
 
   const activeOrderCount = useMemo(
@@ -151,6 +155,76 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
             )}
           </div>
         )}
+        {memberClosedAlerts.map((alert) => {
+          const isCancelled = alert.status === 'DIBATALKAN';
+          return (
+            <div
+              key={alert.id}
+              role={isCancelled ? 'alert' : 'status'}
+              aria-live="polite"
+              className={`mb-4 flex flex-col justify-between gap-3 rounded-2xl border bg-paper-white px-4 py-3.5 sm:flex-row sm:items-center ${
+                isCancelled ? 'border-[#f5c2c7]' : 'border-[#f5dca8]'
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <span
+                  className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                    isCancelled ? 'bg-[#fff1f2] text-crimson-red' : 'bg-[#fff8eb] text-[#b45309]'
+                  }`}
+                >
+                  {isCancelled ? (
+                    <AlertTriangle className="h-4 w-4" />
+                  ) : (
+                    <Clock3 className="h-4 w-4" />
+                  )}
+                </span>
+                <div className="text-xs sm:text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        isCancelled
+                          ? 'bg-[#fff1f2] text-crimson-red'
+                          : 'bg-[#fff8eb] text-[#b45309]'
+                      }`}
+                    >
+                      {isCancelled ? 'Dibatalkan' : 'Kadaluarsa'}
+                    </span>
+                    <p className="font-semibold text-graphite">
+                      Pesanan <span className="tabular-nums">{alert.orderCode}</span>{' '}
+                      {isCancelled ? 'dibatalkan oleh kasir.' : 'otomatis kadaluarsa.'}
+                    </p>
+                  </div>
+                  <p className="mt-0.5 text-xs font-normal text-[#595959]">
+                    {isCancelled
+                      ? alert.reason
+                        ? `Alasan: ${alert.reason}`
+                        : 'Silakan cek riwayat pesanan Anda untuk detailnya.'
+                      : 'Batas waktu pengambilan telah terlewati dan stok dikembalikan.'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+                {activeTab !== 'orders' && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('orders')}
+                    className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-line-gray bg-paper-white px-3 py-1.5 text-xs font-semibold text-graphite transition-colors hover:bg-[#f5f5f5]"
+                  >
+                    Lihat Pesanan
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => dismissMemberClosedAlert(alert.id)}
+                  aria-label={`Tutup notifikasi pesanan ${alert.orderCode}`}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line-gray bg-paper-white text-[#595959] transition-colors hover:bg-[#f5f5f5] hover:text-graphite"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
         {activeTab === 'home' && <CatalogView onGoToCart={() => setActiveTab('cart')} />}
         {activeTab === 'cart' && (
           <CartView

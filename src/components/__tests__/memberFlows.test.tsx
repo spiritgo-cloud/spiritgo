@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import App from '../../App';
 import {
   loadSimState,
+  saveSimState,
   SIM_STORAGE_KEY,
+  simExpireOverdueOrders,
   simUpdateOrderStatus,
 } from '../../services/localSimulationAdapter';
 import { formatMonthlyOrderCode } from '../../utils/formatters';
@@ -397,6 +399,102 @@ describe('SpiritGo member UI flows (Seam D)', () => {
       expect(memberVolumeHeading).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /Tes Suara/i }));
       expect(playSpy).toHaveBeenCalledTimes(3);
+    } finally {
+      window.localStorage.removeItem(SOUND_VOLUME_STORAGE_KEY);
+      vi.unstubAllGlobals();
+      __resetSoundStateForTests();
+    }
+  });
+
+  it('plays MP3 sound, shows toast, and renders dismissible banners when member order is cancelled or expires', async () => {
+    const user = userEvent.setup();
+    __resetSoundStateForTests();
+    const playSpy = vi.fn();
+    class MockAudio {
+      preload = '';
+      muted = false;
+      currentTime = 0;
+      play = () => {
+        if (!this.muted) playSpy();
+        return Promise.resolve();
+      };
+      pause = vi.fn();
+    }
+    vi.stubGlobal('Audio', MockAudio);
+
+    let nowMs = TEST_OPEN_WITA_MS;
+    vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
+
+    try {
+      render(<App />);
+      await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+      expect(await screen.findByLabelText(/Cari produk koperasi/i)).toBeInTheDocument();
+
+      // Create a second order via checkout so we can test both DIBATALKAN and KADALUARSA
+      await user.click(
+        await screen.findByRole('button', {
+          name: /Masukkan Minyak Goreng Bimoli 2L ke keranjang/i,
+        }),
+      );
+      const desktopNav = screen.getByRole('navigation', { name: /Navigasi anggota/i });
+      await user.click(within(desktopNav).getByRole('button', { name: /Keranjang/i }));
+      await user.click(await screen.findByRole('button', { name: /Checkout Sekarang/i }));
+      await screen.findByRole('dialog');
+      await user.click(screen.getByRole('button', { name: /Tutup/i }));
+      expect(playSpy).not.toHaveBeenCalled();
+
+      // 1. Admin cancels the newly created order -> MP3 + toast + dismissible red banner
+      nowMs += 3000;
+      const stateBeforeCancel = loadSimState();
+      const adminActor = stateBeforeCancel.users.find((u) => u.role === 'admin')!;
+      const createdCode = formatMonthlyOrderCode(3);
+      const createdOrder = stateBeforeCancel.orders.find((o) => o.order_code === createdCode)!;
+      simUpdateOrderStatus(stateBeforeCancel, createdOrder.id, 'DIBATALKAN', adminActor, nowMs);
+      window.dispatchEvent(new StorageEvent('storage', { key: SIM_STORAGE_KEY }));
+
+      const cancelBanner = await screen.findByRole('alert');
+      expect(cancelBanner).toHaveTextContent(createdCode);
+      expect(cancelBanner).toHaveTextContent(/Dibatalkan/i);
+      expect(playSpy).toHaveBeenCalledTimes(1);
+      expect(
+        screen.getByText(new RegExp(`Pesanan ${createdCode} dibatalkan oleh kasir\\.`, 'i')),
+      ).toBeInTheDocument();
+
+      await user.click(
+        within(cancelBanner).getByRole('button', {
+          name: new RegExp(`Tutup notifikasi pesanan ${createdCode}`, 'i'),
+        }),
+      );
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      // 2. Seeded order ord-init-2 expires automatically -> MP3 + toast + dismissible amber banner
+      nowMs += 3000;
+      const stateBeforeExpire = loadSimState();
+      const seededOrder = stateBeforeExpire.orders.find((o) => o.id === 'ord-init-2')!;
+      seededOrder.status = 'SIAP_DIAMBIL';
+      seededOrder.expires_at = new Date(nowMs - 1000).toISOString();
+      simExpireOverdueOrders(stateBeforeExpire, nowMs);
+      saveSimState(stateBeforeExpire);
+      window.dispatchEvent(new StorageEvent('storage', { key: SIM_STORAGE_KEY }));
+
+      const expireCloseBtn = await screen.findByRole('button', {
+        name: new RegExp(`Tutup notifikasi pesanan ${seededOrder.order_code}`, 'i'),
+      });
+      const expireBanner = expireCloseBtn.closest('[role="status"]') as HTMLElement;
+      expect(expireBanner).not.toBeNull();
+      expect(expireBanner).toHaveTextContent(seededOrder.order_code);
+      expect(expireBanner).toHaveTextContent(/Kadaluarsa/i);
+      expect(playSpy).toHaveBeenCalledTimes(2);
+      expect(
+        screen.getByText(new RegExp(`Pesanan ${seededOrder.order_code} otomatis kadaluarsa`, 'i')),
+      ).toBeInTheDocument();
+
+      await user.click(expireCloseBtn);
+      expect(
+        screen.queryByRole('button', {
+          name: new RegExp(`Tutup notifikasi pesanan ${seededOrder.order_code}`, 'i'),
+        }),
+      ).not.toBeInTheDocument();
     } finally {
       window.localStorage.removeItem(SOUND_VOLUME_STORAGE_KEY);
       vi.unstubAllGlobals();

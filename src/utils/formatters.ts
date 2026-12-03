@@ -28,7 +28,8 @@ export function getWitaDateParts(nowMs: number = Date.now()): {
     minute: '2-digit',
   }).formatToParts(new Date(nowMs));
 
-  const get = (type: string, fallback = '00') => parts.find((p) => p.type === type)?.value ?? fallback;
+  const get = (type: string, fallback = '00') =>
+    parts.find((p) => p.type === type)?.value ?? fallback;
   const year = get('year', '1970');
   const month = get('month', '01');
   const day = get('day', '01');
@@ -88,7 +89,10 @@ export function formatRupiah(amount: number): string {
 }
 
 export function nikToInternalEmail(nik: string): string {
-  const clean = nik.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+  const clean = nik
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, '');
   return `${clean}@spiritgo.internal`;
 }
 
@@ -635,8 +639,7 @@ export function compareOrdersNewestFirst(a: Order, b: Order): number {
  * 2. Pesanan selesai/batal/kadaluarsa di bawahnya (terbaru -> terlama) agar mudah dilacak.
  */
 export function sortAdminOrdersFifo(orders: Order[]): Order[] {
-  const isActiveOrder = (status: OrderStatus) =>
-    status === 'PENDING' || status === 'SIAP_DIAMBIL';
+  const isActiveOrder = (status: OrderStatus) => status === 'PENDING' || status === 'SIAP_DIAMBIL';
 
   return [...orders].sort((a, b) => {
     const aActive = isActiveOrder(a.status);
@@ -806,7 +809,11 @@ export function filterArchivedOrders(
     const periodYm = getOrderWitaPeriodYm(order.created_at);
     if (options.year && options.year !== 'ALL') {
       if (!periodYm.startsWith(`${options.year}-`)) return false;
-      if (options.month && options.month !== 'ALL' && periodYm !== `${options.year}-${options.month}`) {
+      if (
+        options.month &&
+        options.month !== 'ALL' &&
+        periodYm !== `${options.year}-${options.month}`
+      ) {
         return false;
       }
     }
@@ -936,4 +943,76 @@ export async function exportArchiveOrdersToExcel(
   const { workbook, filename } = await buildArchiveExcelWorkbook(orders, options);
   XLSX.writeFile(workbook, filename);
   return filename;
+}
+
+export interface MemberOrderTransitionEvents {
+  newlyReady: Order[];
+  newlyDone: Order[];
+  newlyCancelled: Order[];
+  newlyExpired: Order[];
+  nextStatuses: Map<string, OrderStatus>;
+}
+
+/** Detects real-time member order status transitions without firing on initial load. */
+export function detectMemberOrderTransitions(
+  myOrders: Order[],
+  previousStatuses: Map<string, OrderStatus> | null,
+): MemberOrderTransitionEvents {
+  const nextStatuses = new Map<string, OrderStatus>(myOrders.map((o) => [o.id, o.status]));
+  if (previousStatuses === null) {
+    return {
+      newlyReady: [],
+      newlyDone: [],
+      newlyCancelled: [],
+      newlyExpired: [],
+      nextStatuses,
+    };
+  }
+
+  const newlyReady: Order[] = [];
+  const newlyDone: Order[] = [];
+  const newlyCancelled: Order[] = [];
+  const newlyExpired: Order[] = [];
+
+  for (const order of myOrders) {
+    const prev = previousStatuses.get(order.id);
+    if (prev === undefined || prev === order.status) continue;
+    if (order.status === 'SIAP_DIAMBIL') newlyReady.push(order);
+    else if (order.status === 'SELESAI') newlyDone.push(order);
+    else if (order.status === 'DIBATALKAN') newlyCancelled.push(order);
+    else if (order.status === 'KADALUARSA') newlyExpired.push(order);
+  }
+
+  return { newlyReady, newlyDone, newlyCancelled, newlyExpired, nextStatuses };
+}
+
+export interface AdminOrderTransitionEvents {
+  newPending: Order[];
+  newlyExpired: Order[];
+  nextStatuses: Map<string, OrderStatus>;
+}
+
+/** Detects newly arrived PENDING orders and newly KADALUARSA orders for admin alerts. */
+export function detectAdminOrderTransitions(
+  orders: Order[],
+  previousStatuses: Map<string, OrderStatus> | null,
+): AdminOrderTransitionEvents {
+  const nextStatuses = new Map<string, OrderStatus>(orders.map((o) => [o.id, o.status]));
+  if (previousStatuses === null) {
+    return { newPending: [], newlyExpired: [], nextStatuses };
+  }
+
+  const newPending: Order[] = [];
+  const newlyExpired: Order[] = [];
+
+  for (const order of orders) {
+    const prev = previousStatuses.get(order.id);
+    if (order.status === 'PENDING' && prev !== 'PENDING') {
+      newPending.push(order);
+    } else if (order.status === 'KADALUARSA' && prev !== undefined && prev !== 'KADALUARSA') {
+      newlyExpired.push(order);
+    }
+  }
+
+  return { newPending, newlyExpired, nextStatuses };
 }

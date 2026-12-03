@@ -8,6 +8,8 @@ import {
   buildWhatsAppUrl,
   canSendOrderWhatsApp,
   computePickupExpiryIso,
+  detectAdminOrderTransitions,
+  detectMemberOrderTransitions,
   filterAndSortCatalogProducts,
   filterArchivedOrders,
   formatCountdown,
@@ -248,7 +250,12 @@ describe('formatters', () => {
       'SPG-1100009',
     ]);
 
-    const onlyUnsent = buildWhatsAppMultiOrderMessage([sentOrder8, order9], member, settings, origin);
+    const onlyUnsent = buildWhatsAppMultiOrderMessage(
+      [sentOrder8, order9],
+      member,
+      settings,
+      origin,
+    );
     expect(onlyUnsent).not.toContain('SPG-1100008');
     expect(onlyUnsent).toContain('SPG-1100009');
     expect(onlyUnsent).toContain('*Total Estimasi:* Rp 20.000');
@@ -376,27 +383,21 @@ describe('formatters', () => {
       closing_time: '17:00',
     };
 
-    const tooEarly = validateCheckoutWindow(
-      settings,
-      Date.parse('2026-11-28T06:59:00+08:00'),
-    );
+    const tooEarly = validateCheckoutWindow(settings, Date.parse('2026-11-28T06:59:00+08:00'));
     expect(tooEarly.allowed).toBe(false);
     expect(tooEarly.reason).toBe('BEFORE_OPEN_WINDOW');
     expect(tooEarly.earliestHhmm).toBe('07:00');
     expect(tooEarly.message).toContain('07:00 WITA');
     expect(tooEarly.message).toContain('08:00 WITA');
 
-    expect(
-      validateCheckoutWindow(settings, Date.parse('2026-11-28T07:00:00+08:00')).allowed,
-    ).toBe(true);
-    expect(
-      validateCheckoutWindow(settings, Date.parse('2026-11-28T16:30:00+08:00')).allowed,
-    ).toBe(true);
-
-    const tooLate = validateCheckoutWindow(
-      settings,
-      Date.parse('2026-11-28T16:31:00+08:00'),
+    expect(validateCheckoutWindow(settings, Date.parse('2026-11-28T07:00:00+08:00')).allowed).toBe(
+      true,
     );
+    expect(validateCheckoutWindow(settings, Date.parse('2026-11-28T16:30:00+08:00')).allowed).toBe(
+      true,
+    );
+
+    const tooLate = validateCheckoutWindow(settings, Date.parse('2026-11-28T16:31:00+08:00'));
     expect(tooLate.allowed).toBe(false);
     expect(tooLate.reason).toBe('AFTER_CLOSE_WINDOW');
     expect(tooLate.latestHhmm).toBe('16:30');
@@ -593,10 +594,9 @@ describe('formatters', () => {
       'nov-pending',
       'nov-done',
     ]);
-    expect(partitioned.liveItems.filter((item) => item.isCarryover).map((i) => i.order.id)).toEqual([
-      'oct-pending',
-      'oct-ready',
-    ]);
+    expect(partitioned.liveItems.filter((item) => item.isCarryover).map((i) => i.order.id)).toEqual(
+      ['oct-pending', 'oct-ready'],
+    );
 
     // Once Limpahan Bulan Lalu is finalized, it moves automatically to Arsip Bulanan in its original month
     const afterFinalized = partitionAdminOrdersByWitaMonth(
@@ -633,11 +633,51 @@ describe('formatters', () => {
     });
 
     const archived: Order[] = [
-      mkArchived('a1', 'SPG-1000001', 'SELESAI', '2026-10-15T10:00:00+08:00', 45000, 'Budi Santoso', '10293'),
-      mkArchived('a2', 'SPG-1000002', 'DIBATALKAN', '2026-10-20T11:00:00+08:00', 25000, 'Rina Wijaya', '10294'),
-      mkArchived('a3', 'SPG-0900005', 'SELESAI', '2026-09-12T09:00:00+08:00', 80000, 'Siti Aminah', '10300'),
-      mkArchived('a4', 'SPG-0900006', 'KADALUARSA', '2026-09-18T17:00:00+08:00', 12000, 'Budi Santoso', '10293'),
-      mkArchived('a5', 'SPG-1200099', 'SELESAI', '2025-12-28T15:00:00+08:00', 30000, 'Andi Pratama', '10400'),
+      mkArchived(
+        'a1',
+        'SPG-1000001',
+        'SELESAI',
+        '2026-10-15T10:00:00+08:00',
+        45000,
+        'Budi Santoso',
+        '10293',
+      ),
+      mkArchived(
+        'a2',
+        'SPG-1000002',
+        'DIBATALKAN',
+        '2026-10-20T11:00:00+08:00',
+        25000,
+        'Rina Wijaya',
+        '10294',
+      ),
+      mkArchived(
+        'a3',
+        'SPG-0900005',
+        'SELESAI',
+        '2026-09-12T09:00:00+08:00',
+        80000,
+        'Siti Aminah',
+        '10300',
+      ),
+      mkArchived(
+        'a4',
+        'SPG-0900006',
+        'KADALUARSA',
+        '2026-09-18T17:00:00+08:00',
+        12000,
+        'Budi Santoso',
+        '10293',
+      ),
+      mkArchived(
+        'a5',
+        'SPG-1200099',
+        'SELESAI',
+        '2025-12-28T15:00:00+08:00',
+        30000,
+        'Andi Pratama',
+        '10400',
+      ),
     ];
 
     const options = getArchivePeriodOptions(archived);
@@ -681,9 +721,11 @@ describe('formatters', () => {
       ),
     ).toEqual(['a2']);
     expect(
-      filterArchivedOrders(archived, { year: '2026', month: 'ALL', searchQuery: 'SPG-0900005' }).map(
-        (o) => o.id,
-      ),
+      filterArchivedOrders(archived, {
+        year: '2026',
+        month: 'ALL',
+        searchQuery: 'SPG-0900005',
+      }).map((o) => o.id),
     ).toEqual(['a3']);
   });
 
@@ -773,5 +815,89 @@ describe('formatters', () => {
 
     const allYear = await buildArchiveExcelWorkbook(orders, { year: '2026', month: 'ALL' });
     expect(allYear.filename).toBe('arsip_pesanan_spiritgo_2026_semua.xlsx');
+  });
+
+  it('detects member order transitions only after initial load and covers all terminal statuses', () => {
+    const baseOrder = {
+      id: 'ord-1',
+      order_code: 'PO-001',
+      user_id: 'user-1',
+      member_name: 'Budi',
+      member_nik: '1001',
+      total_harga: 10000,
+      status: 'PENDING' as const,
+      notes: '',
+      expires_at: '2026-10-10T03:00:00Z',
+      created_at: '2026-10-10T01:00:00Z',
+      items: [],
+    };
+
+    const initial = detectMemberOrderTransitions([baseOrder], null);
+    expect(initial.newlyReady).toHaveLength(0);
+    expect(initial.newlyDone).toHaveLength(0);
+    expect(initial.newlyCancelled).toHaveLength(0);
+    expect(initial.newlyExpired).toHaveLength(0);
+    expect(initial.nextStatuses.get('ord-1')).toBe('PENDING');
+
+    const ready = detectMemberOrderTransitions(
+      [{ ...baseOrder, status: 'SIAP_DIAMBIL' }],
+      initial.nextStatuses,
+    );
+    expect(ready.newlyReady.map((o) => o.id)).toEqual(['ord-1']);
+
+    const cancelled = detectMemberOrderTransitions(
+      [{ ...baseOrder, status: 'DIBATALKAN' }],
+      initial.nextStatuses,
+    );
+    expect(cancelled.newlyCancelled.map((o) => o.id)).toEqual(['ord-1']);
+
+    const expired = detectMemberOrderTransitions(
+      [{ ...baseOrder, status: 'KADALUARSA' }],
+      ready.nextStatuses,
+    );
+    expect(expired.newlyExpired.map((o) => o.id)).toEqual(['ord-1']);
+
+    const done = detectMemberOrderTransitions(
+      [{ ...baseOrder, status: 'SELESAI' }],
+      ready.nextStatuses,
+    );
+    expect(done.newlyDone.map((o) => o.id)).toEqual(['ord-1']);
+  });
+
+  it('detects admin new PENDING orders and newly KADALUARSA transitions after initial load', () => {
+    const orderPending = {
+      id: 'ord-p',
+      order_code: 'PO-001',
+      user_id: 'user-1',
+      member_name: 'Budi',
+      member_nik: '1001',
+      total_harga: 10000,
+      status: 'PENDING' as const,
+      notes: '',
+      expires_at: '2026-10-10T03:00:00Z',
+      created_at: '2026-10-10T01:00:00Z',
+      items: [],
+    };
+    const orderReady = {
+      ...orderPending,
+      id: 'ord-r',
+      order_code: 'PO-002',
+      status: 'SIAP_DIAMBIL' as const,
+    };
+
+    const initial = detectAdminOrderTransitions([orderPending, orderReady], null);
+    expect(initial.newPending).toHaveLength(0);
+    expect(initial.newlyExpired).toHaveLength(0);
+
+    const next = detectAdminOrderTransitions(
+      [
+        orderPending,
+        { ...orderReady, status: 'KADALUARSA' },
+        { ...orderPending, id: 'ord-new', order_code: 'PO-003', status: 'PENDING' },
+      ],
+      initial.nextStatuses,
+    );
+    expect(next.newPending.map((o) => o.id)).toEqual(['ord-new']);
+    expect(next.newlyExpired.map((o) => o.id)).toEqual(['ord-r']);
   });
 });

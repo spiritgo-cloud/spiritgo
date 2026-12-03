@@ -1,4 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   AppUser,
   CartItem,
@@ -16,6 +24,7 @@ import {
 } from '../types/spiritgo';
 import * as svc from '../services/spiritgoService';
 import { CompressedImageResult } from '../utils/imageOptimizer';
+import { detectAdminOrderTransitions, detectMemberOrderTransitions } from '../utils/formatters';
 import { extractCreatableMembers } from '../utils/memberParser';
 import {
   clampSoundVolume,
@@ -30,6 +39,13 @@ export interface ToastMessage {
   id: number;
   type: 'success' | 'error' | 'info';
   text: string;
+}
+
+export interface MemberClosedOrderAlert {
+  id: string;
+  orderCode: string;
+  status: 'DIBATALKAN' | 'KADALUARSA';
+  reason?: string;
 }
 
 interface SpiritGoContextValue {
@@ -53,6 +69,8 @@ interface SpiritGoContextValue {
   toasts: ToastMessage[];
   notify: (type: ToastMessage['type'], text: string) => void;
   dismissToast: (id: number) => void;
+  memberClosedAlerts: MemberClosedOrderAlert[];
+  dismissMemberClosedAlert: (orderId: string) => void;
   login: (nik: string, password: string) => Promise<AppUser>;
   logout: () => Promise<void>;
   refreshData: () => Promise<void>;
@@ -64,7 +82,10 @@ interface SpiritGoContextValue {
   checkout: (notes: string) => Promise<Order>;
   changeOrderStatus: (orderId: string, newStatus: OrderStatus) => Promise<void>;
   markOrdersWaSent: (orderIds: string[]) => Promise<number>;
-  importPosRows: (rows: PosRawRow[], fileName: string) => Promise<{ updated: number; inserted: number }>;
+  importPosRows: (
+    rows: PosRawRow[],
+    fileName: string,
+  ) => Promise<{ updated: number; inserted: number }>;
   saveCategoryItem: (input: {
     id?: string;
     nama_kategori: string;
@@ -152,12 +173,11 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
   const [stockImports, setStockImports] = useState<StockImportLog[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [soundVolume, setSoundVolumeState] = useState<number>(() => loadStoredSoundVolume());
-  const [soundEnabled, setSoundEnabledState] = useState<boolean>(
-    () => loadStoredSoundVolume() > 0,
-  );
+  const [soundEnabled, setSoundEnabledState] = useState<boolean>(() => loadStoredSoundVolume() > 0);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [memberClosedAlerts, setMemberClosedAlerts] = useState<MemberClosedOrderAlert[]>([]);
 
-  const knownPendingIdsRef = useRef<Set<string> | null>(null);
+  const knownAdminOrderStatusesRef = useRef<Map<string, OrderStatus> | null>(null);
   const knownMemberOrderStatusesRef = useRef<Map<string, OrderStatus> | null>(null);
   const lastNonZeroVolumeRef = useRef<number>(loadStoredSoundVolume() || 100);
   const soundEnabledRef = useRef(soundEnabled);
@@ -190,6 +210,10 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const dismissMemberClosedAlert = useCallback((orderId: string) => {
+    setMemberClosedAlerts((prev) => prev.filter((item) => item.id !== orderId));
+  }, []);
+
   const notify = useCallback(
     (type: ToastMessage['type'], text: string) => {
       toastSeqRef.current += 1;
@@ -215,44 +239,72 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
         setStockImports(data.stockImports);
 
         if (activeUser.role === 'admin') {
-          const pendingIds = new Set(
-            data.orders.filter((o) => o.status === 'PENDING').map((o) => o.id),
+          const adminTransitions = detectAdminOrderTransitions(
+            data.orders,
+            knownAdminOrderStatusesRef.current,
           );
-          if (knownPendingIdsRef.current !== null) {
-            let hasNew = false;
-            pendingIds.forEach((id) => {
-              if (!knownPendingIdsRef.current?.has(id)) hasNew = true;
-            });
-            if (hasNew) {
-              if (soundEnabledRef.current && soundVolumeRef.current > 0) {
-                playNotificationSound(Date.now(), soundVolumeRef.current);
-              }
-              notify('info', 'Pesanan pre-order baru masuk!');
+          if (adminTransitions.newPending.length > 0) {
+            if (soundEnabledRef.current && soundVolumeRef.current > 0) {
+              playNotificationSound(Date.now(), soundVolumeRef.current);
             }
+            notify('info', 'Pesanan pre-order baru masuk!');
           }
-          knownPendingIdsRef.current = pendingIds;
+          if (adminTransitions.newlyExpired.length > 0) {
+            if (soundEnabledRef.current && soundVolumeRef.current > 0) {
+              playNotificationSound(Date.now(), soundVolumeRef.current);
+            }
+            const codes = adminTransitions.newlyExpired.map((o) => o.order_code).join(', ');
+            notify('info', `Pesanan ${codes} otomatis kadaluarsa (stok dikembalikan).`);
+          }
+          knownAdminOrderStatusesRef.current = adminTransitions.nextStatuses;
         }
 
         if (activeUser.role === 'anggota') {
           const myOrders = data.orders.filter((o) => o.user_id === activeUser.id);
-          const nextStatuses = new Map<string, OrderStatus>(
-            myOrders.map((o) => [o.id, o.status]),
+          const memberTransitions = detectMemberOrderTransitions(
+            myOrders,
+            knownMemberOrderStatusesRef.current,
           );
-          if (knownMemberOrderStatusesRef.current !== null) {
-            const newlyReady = myOrders.filter((o) => {
-              const prev = knownMemberOrderStatusesRef.current?.get(o.id);
-              return prev !== undefined && prev !== 'SIAP_DIAMBIL' && o.status === 'SIAP_DIAMBIL';
-            });
-            const newlyDone = myOrders.filter((o) => {
-              const prev = knownMemberOrderStatusesRef.current?.get(o.id);
-              return prev !== undefined && prev !== 'SELESAI' && o.status === 'SELESAI';
-            });
+          const hasAnyTransition =
+            memberTransitions.newlyReady.length > 0 ||
+            memberTransitions.newlyDone.length > 0 ||
+            memberTransitions.newlyCancelled.length > 0 ||
+            memberTransitions.newlyExpired.length > 0;
 
-            if ((newlyReady.length > 0 || newlyDone.length > 0) && soundEnabledRef.current && soundVolumeRef.current > 0) {
-              playNotificationSound(Date.now(), soundVolumeRef.current);
-            }
+          if (hasAnyTransition && soundEnabledRef.current && soundVolumeRef.current > 0) {
+            playNotificationSound(Date.now(), soundVolumeRef.current);
           }
-          knownMemberOrderStatusesRef.current = nextStatuses;
+
+          for (const order of memberTransitions.newlyCancelled) {
+            notify('error', `Pesanan ${order.order_code} dibatalkan oleh kasir.`);
+          }
+          for (const order of memberTransitions.newlyExpired) {
+            notify(
+              'info',
+              `Pesanan ${order.order_code} otomatis kadaluarsa karena melewati batas waktu pengambilan.`,
+            );
+          }
+
+          const closedTransitions: MemberClosedOrderAlert[] = [
+            ...memberTransitions.newlyCancelled.map((order) => ({
+              id: order.id,
+              orderCode: order.order_code,
+              status: 'DIBATALKAN' as const,
+            })),
+            ...memberTransitions.newlyExpired.map((order) => ({
+              id: order.id,
+              orderCode: order.order_code,
+              status: 'KADALUARSA' as const,
+            })),
+          ];
+          if (closedTransitions.length > 0) {
+            setMemberClosedAlerts((prev) => {
+              const incomingIds = new Set(closedTransitions.map((item) => item.id));
+              return [...closedTransitions, ...prev.filter((item) => !incomingIds.has(item.id))];
+            });
+          }
+
+          knownMemberOrderStatusesRef.current = memberTransitions.nextStatuses;
         }
       } catch (err) {
         notify('error', (err as Error).message || 'Gagal memuat data koperasi.');
@@ -334,8 +386,9 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(
     async (nik: string, password: string): Promise<AppUser> => {
       const logged = await svc.loginWithNik(nik, password);
-      knownPendingIdsRef.current = null;
+      knownAdminOrderStatusesRef.current = null;
       knownMemberOrderStatusesRef.current = null;
+      setMemberClosedAlerts([]);
       setUser(logged);
       const rawCart = window.localStorage.getItem(cartStorageKey(logged.id));
       setCart(rawCart ? (JSON.parse(rawCart) as CartItem[]) : []);
@@ -347,8 +400,9 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     await svc.logoutUser();
-    knownPendingIdsRef.current = null;
+    knownAdminOrderStatusesRef.current = null;
     knownMemberOrderStatusesRef.current = null;
+    setMemberClosedAlerts([]);
     setUser(null);
     setCart([]);
     setOrders([]);
@@ -370,7 +424,10 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
         const currentQty = existing?.qty ?? 0;
         const nextQty = currentQty + qty;
         if (nextQty > prod.stok_tersedia) {
-          notify('error', `Maksimal stok tersedia untuk "${prod.nama_barang}" adalah ${prod.stok_tersedia} pcs.`);
+          notify(
+            'error',
+            `Maksimal stok tersedia untuk "${prod.nama_barang}" adalah ${prod.stok_tersedia} pcs.`,
+          );
           return prev;
         }
         if (existing) {
@@ -549,7 +606,10 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
   );
 
   const bulkUploadPhotos = useCallback(
-    async (items: Array<{ kodeBarang: string; file: File }>, options?: { removeBackground?: boolean }) => {
+    async (
+      items: Array<{ kodeBarang: string; file: File }>,
+      options?: { removeBackground?: boolean },
+    ) => {
       const result = await svc.bulkUploadProductPhotos(items, options);
       if (user) await loadDataForUser(user);
       if (result.failed.length > 0) {
@@ -702,8 +762,9 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     async (adminPassword: string) => {
       if (!user) return;
       await svc.clearTransactionsOnly(user, adminPassword);
-      knownPendingIdsRef.current = null;
+      knownAdminOrderStatusesRef.current = null;
       knownMemberOrderStatusesRef.current = null;
+      setMemberClosedAlerts([]);
       await loadDataForUser(user);
       notify(
         'success',
@@ -716,8 +777,9 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
   const clearCatalogAndOrders = useCallback(async () => {
     if (!user) return;
     await svc.clearCatalogAndTransactions(user);
-    knownPendingIdsRef.current = null;
+    knownAdminOrderStatusesRef.current = null;
     knownMemberOrderStatusesRef.current = null;
+    setMemberClosedAlerts([]);
     setCart([]);
     await loadDataForUser(user);
     notify('success', 'Semua transaksi dan data barang berhasil dikosongkan.');
@@ -726,8 +788,9 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
   const resetDemo = useCallback(
     async (includeDemoData = false) => {
       svc.resetDemoDatabase(includeDemoData);
-      knownPendingIdsRef.current = null;
+      knownAdminOrderStatusesRef.current = null;
       knownMemberOrderStatusesRef.current = null;
+      setMemberClosedAlerts([]);
       setUser(null);
       setCart([]);
       setOrders([]);
@@ -741,15 +804,9 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     [notify],
   );
 
-  const productMap = useMemo(
-    () => new Map(products.map((p) => [p.kode_barang, p])),
-    [products],
-  );
+  const productMap = useMemo(() => new Map(products.map((p) => [p.kode_barang, p])), [products]);
 
-  const cartCount = useMemo(
-    () => cart.reduce((acc, item) => acc + item.qty, 0),
-    [cart],
-  );
+  const cartCount = useMemo(() => cart.reduce((acc, item) => acc + item.qty, 0), [cart]);
 
   const cartTotal = useMemo(
     () =>
@@ -781,6 +838,8 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     toasts,
     notify,
     dismissToast,
+    memberClosedAlerts,
+    dismissMemberClosedAlert,
     login,
     logout,
     refreshData,

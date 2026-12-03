@@ -64,17 +64,17 @@ function RemoveBgSwitch({
       role="switch"
       aria-checked={checked}
       onClick={onToggle}
-      className={`flex w-full items-center justify-between gap-3 rounded-[16px] border px-3.5 py-2.5 text-left text-xs transition-colors ${
-        checked ? 'border-ember-orange bg-[#fff1eb]' : 'border-hairline bg-fog'
+      className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-xs transition-colors ${
+        checked ? 'border-ember-orange bg-paper-white' : 'border-hairline bg-fog'
       }`}
     >
       <div className="min-w-0">
-        <div className="font-bold text-graphite">Hapus Background Otomatis (AI)</div>
+        <div className="font-semibold text-graphite">Hapus Background Otomatis (AI)</div>
         <div className="text-[11px] text-[#595959]">{subtitle}</div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <span
-          className={`text-[11px] font-extrabold tabular-nums ${
+          className={`text-[11px] font-semibold tabular-nums ${
             checked ? 'text-ember-orange' : 'text-[#737373]'
           }`}
         >
@@ -344,12 +344,14 @@ export function MasterCatalogView() {
           className="text-[28px]"
         />
 
-        <div className="inline-flex rounded-spirit bg-fog p-1">
+        <div className="inline-flex rounded-xl bg-fog p-1">
           <button
             type="button"
             onClick={() => setSubTab('products')}
-            className={`min-h-[42px] rounded-spirit px-5 py-2 text-xs font-bold ${
-              subTab === 'products' ? 'bg-graphite text-paper-white' : 'text-[#595959]'
+            className={`min-h-[40px] rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
+              subTab === 'products'
+                ? 'bg-graphite text-paper-white'
+                : 'text-[#595959] hover:text-graphite'
             }`}
           >
             Produk ({products.length})
@@ -357,8 +359,10 @@ export function MasterCatalogView() {
           <button
             type="button"
             onClick={() => setSubTab('categories')}
-            className={`min-h-[42px] rounded-spirit px-5 py-2 text-xs font-bold ${
-              subTab === 'categories' ? 'bg-graphite text-paper-white' : 'text-[#595959]'
+            className={`min-h-[40px] rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
+              subTab === 'categories'
+                ? 'bg-graphite text-paper-white'
+                : 'text-[#595959] hover:text-graphite'
             }`}
           >
             Kategori ({categories.length})
@@ -368,93 +372,91 @@ export function MasterCatalogView() {
 
       {subTab === 'products' ? (
         <div className="space-y-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap">
-              <div className="relative min-w-[200px] flex-1">
-                <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373]" />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Cari nama atau kode POS..."
-                  className="min-h-[44px] w-full rounded-spirit bg-fog pl-10 pr-4 text-sm text-graphite focus:border-ember-orange"
-                />
-              </div>
-              <select
-                aria-label="Filter kategori"
-                value={catFilter}
-                onChange={(e) => setCatFilter(e.target.value)}
-                className="min-h-[44px] rounded-spirit bg-fog px-4 text-sm font-semibold text-graphite tabular-nums"
-              >
-                <option value="ALL">Semua Kategori ({products.length})</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nama_kategori} ({productCountByCat.get(c.id) ?? 0})
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Filter status stok"
-                value={stockFilter}
-                onChange={(e) => setStockFilter(e.target.value as CatalogStockFilter)}
-                className={`min-h-[44px] rounded-spirit bg-fog px-4 text-sm font-semibold tabular-nums ${
-                  stockFilter === 'out_of_stock'
-                    ? 'border border-alert-red text-alert-red'
-                    : 'border border-transparent text-graphite'
-                }`}
-              >
-                <option value="all">Semua Stok ({stockCounts.all})</option>
-                <option value="available">Tersedia (&gt; 0) ({stockCounts.available})</option>
-                <option value="low">Menipis (1–5) ({stockCounts.low})</option>
-                <option value="out_of_stock">Stok 0 (Habis) ({stockCounts.outOfStock})</option>
-              </select>
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12">
+            <div className="relative md:col-span-5">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373]" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari nama atau kode POS..."
+                className="min-h-[40px] w-full rounded-lg border border-hairline bg-fog pl-10 pr-4 text-sm text-graphite focus:border-ember-orange focus:bg-paper-white"
+              />
             </div>
+            <select
+              aria-label="Filter kategori"
+              value={catFilter}
+              onChange={(e) => setCatFilter(e.target.value)}
+              className="min-h-[40px] rounded-lg border border-hairline bg-fog px-3.5 text-sm font-semibold text-graphite tabular-nums md:col-span-4"
+            >
+              <option value="ALL">Semua Kategori ({products.length})</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nama_kategori} ({productCountByCat.get(c.id) ?? 0})
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter status stok"
+              value={stockFilter}
+              onChange={(e) => setStockFilter(e.target.value as CatalogStockFilter)}
+              className={`min-h-[40px] rounded-lg bg-fog px-3.5 text-sm font-semibold tabular-nums md:col-span-3 ${
+                stockFilter === 'out_of_stock'
+                  ? 'border border-alert-red text-alert-red'
+                  : 'border border-hairline text-graphite'
+              }`}
+            >
+              <option value="all">Semua Stok ({stockCounts.all})</option>
+              <option value="available">Tersedia (&gt; 0) ({stockCounts.available})</option>
+              <option value="low">Menipis (1–5) ({stockCounts.low})</option>
+              <option value="out_of_stock">Stok 0 (Habis) ({stockCounts.outOfStock})</option>
+            </select>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setBulkPhotoFiles([]);
-                  setShowBulkPhotoModal(true);
-                }}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit border border-hairline bg-fog px-4 py-2 text-xs font-bold text-graphite hover:bg-[#ececec]"
-              >
-                <ImagePlus className="h-4 w-4 text-ember-orange" />
-                <span>Upload Banyak Foto</span>
-              </button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setBulkPhotoFiles([]);
+                setShowBulkPhotoModal(true);
+              }}
+              className="inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-lg border border-hairline bg-paper-white px-4 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
+            >
+              <ImagePlus className="h-4 w-4 text-[#595959]" />
+              <span>Upload Banyak Foto</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setEditingProd({
-                    kode_barang: '',
-                    nama_barang: '',
-                    category_id: categories[0]?.id ?? '',
-                    harga_satuan: 0,
-                    stok_tersedia: 0,
-                    deskripsi: '',
-                    is_active: true,
-                  })
-                }
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-ember-orange px-5 py-2 text-xs font-bold text-paper-white hover:bg-signal-red-orange"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Tambah Produk</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setEditingProd({
+                  kode_barang: '',
+                  nama_barang: '',
+                  category_id: categories[0]?.id ?? '',
+                  harga_satuan: 0,
+                  stok_tersedia: 0,
+                  deskripsi: '',
+                  is_active: true,
+                })
+              }
+              className="inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-lg bg-ember-orange px-4 py-2 text-xs font-semibold text-paper-white transition-colors hover:bg-signal-red-orange"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Tambah Produk</span>
+            </button>
           </div>
 
           {/* Bulk Assign Bar */}
           {selectedCodes.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-spirit bg-[#fff1eb] px-5 py-3">
-              <span className="text-xs font-bold text-ember-orange tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-fog px-5 py-3">
+              <span className="text-xs font-semibold text-ember-orange tabular-nums">
                 {selectedCodes.length} produk dipilih
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <select
                   value={bulkCatId}
                   onChange={(e) => setBulkCatId(e.target.value)}
-                  className="min-h-[40px] rounded-spirit bg-paper-white px-4 text-xs font-semibold text-graphite"
+                  className="min-h-[40px] rounded-lg border border-hairline bg-paper-white px-4 text-xs font-semibold text-graphite"
                 >
                   <option value="">Pilih kategori tujuan...</option>
                   {categories.map((c) => (
@@ -467,14 +469,14 @@ export function MasterCatalogView() {
                   type="button"
                   disabled={!bulkCatId}
                   onClick={() => void handleBulkAssign()}
-                  className="min-h-[40px] rounded-spirit bg-graphite px-4 text-xs font-bold text-paper-white disabled:opacity-40"
+                  className="min-h-[40px] rounded-lg bg-graphite px-4 text-xs font-semibold text-paper-white transition-colors hover:bg-charcoal disabled:opacity-40"
                 >
                   Terapkan Kategori Massal
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedCodes([])}
-                  className="min-h-[40px] rounded-spirit bg-paper-white px-3 text-xs font-semibold text-graphite"
+                  className="min-h-[40px] rounded-lg border border-hairline bg-paper-white px-3 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
                 >
                   Batal
                 </button>
@@ -482,7 +484,7 @@ export function MasterCatalogView() {
             </div>
           )}
 
-          <div className="overflow-x-auto rounded-spirit border border-hairline bg-paper-white p-4">
+          <div className="overflow-x-auto rounded-xl border border-hairline bg-paper-white p-4">
             <table className="w-full min-w-[740px] text-left text-sm">
               <thead>
                 <tr className="border-b border-hairline text-xs font-bold text-[#737373]">
@@ -490,7 +492,9 @@ export function MasterCatalogView() {
                     <button
                       type="button"
                       onClick={toggleSelectAllFiltered}
-                      aria-label={allFilteredSelected ? 'Batal pilih semua' : 'Pilih semua produk tampil'}
+                      aria-label={
+                        allFilteredSelected ? 'Batal pilih semua' : 'Pilih semua produk tampil'
+                      }
                       className="flex h-9 w-9 items-center justify-center rounded-full text-graphite hover:bg-fog"
                     >
                       {allFilteredSelected ? (
@@ -510,7 +514,10 @@ export function MasterCatalogView() {
               <tbody className="divide-y divide-hairline">
                 {filteredProducts.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="py-10 text-center text-sm font-medium text-[#737373]">
+                    <td
+                      colSpan={6}
+                      className="py-10 text-center text-sm font-medium text-[#737373]"
+                    >
                       Tidak ada produk yang sesuai filter saat ini.
                     </td>
                   </tr>
@@ -541,23 +548,25 @@ export function MasterCatalogView() {
                           <img
                             src={getProductImageUrl(prod, cat?.accent_color)}
                             alt={prod.nama_barang}
-                            className="h-11 w-11 rounded-[14px] bg-fog object-cover"
+                            className="h-11 w-11 rounded-lg bg-fog object-cover"
                           />
                           <div>
-                            <div className="font-bold text-graphite">{prod.nama_barang}</div>
-                            <div className="font-mono text-xs text-[#737373]">{prod.kode_barang}</div>
+                            <div className="font-semibold text-graphite">{prod.nama_barang}</div>
+                            <div className="font-mono text-xs text-[#737373]">
+                              {prod.kode_barang}
+                            </div>
                           </div>
                         </div>
                       </td>
                       <td className="py-3 pr-3">
                         <span
-                          className="rounded-spirit bg-fog px-3 py-1 text-xs font-bold"
+                          className="rounded-lg bg-fog px-2.5 py-1 text-xs font-semibold"
                           style={{ color: cat?.accent_color ?? '#2f2f2f' }}
                         >
                           {cat?.nama_kategori ?? 'Lainnya'}
                         </span>
                       </td>
-                      <td className="py-3 pr-3 font-bold text-graphite tabular-nums">
+                      <td className="py-3 pr-3 font-semibold text-graphite tabular-nums">
                         {formatRupiah(prod.harga_satuan)}
                       </td>
                       <td className="py-3 pr-3">
@@ -565,17 +574,19 @@ export function MasterCatalogView() {
                           <button
                             type="button"
                             onClick={() => void handleQuickStock(prod, prod.stok_tersedia - 1)}
-                            className="h-8 w-8 rounded-full bg-fog text-sm font-bold text-graphite hover:bg-[#ececec]"
+                            className="h-8 w-8 rounded-full bg-fog text-sm font-semibold text-graphite transition-colors hover:bg-[#ececec]"
                           >
                             -
                           </button>
-                          <span className={`min-w-[56px] text-center text-xs font-extrabold tabular-nums ${stockMeta.colorClass}`}>
+                          <span
+                            className={`min-w-[56px] text-center text-xs font-semibold tabular-nums ${stockMeta.colorClass}`}
+                          >
                             {prod.stok_tersedia} pcs
                           </span>
                           <button
                             type="button"
                             onClick={() => void handleQuickStock(prod, prod.stok_tersedia + 1)}
-                            className="h-8 w-8 rounded-full bg-fog text-sm font-bold text-graphite hover:bg-[#ececec]"
+                            className="h-8 w-8 rounded-full bg-fog text-sm font-semibold text-graphite transition-colors hover:bg-[#ececec]"
                           >
                             +
                           </button>
@@ -588,7 +599,7 @@ export function MasterCatalogView() {
                             setEditingProd(prod);
                             setImageFile(null);
                           }}
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-spirit bg-fog px-3.5 py-1.5 text-xs font-bold text-graphite hover:bg-[#ececec]"
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-fog px-3.5 py-1.5 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec]"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                           <span>Edit</span>
@@ -614,17 +625,17 @@ export function MasterCatalogView() {
                   urutan: categories.length + 1,
                 })
               }
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-ember-orange px-5 py-2 text-xs font-bold text-paper-white"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-ember-orange px-5 py-2 text-xs font-semibold text-paper-white transition-colors hover:bg-signal-red-orange"
             >
               <FolderPlus className="h-4 w-4" />
               <span>Tambah Kategori</span>
             </button>
           </div>
 
-          <div className="overflow-x-auto rounded-spirit border border-hairline bg-paper-white p-4">
+          <div className="overflow-x-auto rounded-xl border border-hairline bg-paper-white p-4">
             <table aria-label="Daftar kategori" className="w-full min-w-[640px] text-left text-sm">
               <thead>
-                <tr className="border-b border-hairline text-xs font-bold text-[#737373]">
+                <tr className="border-b border-hairline text-xs font-semibold text-[#737373]">
                   <th className="py-3 pr-3">Urutan</th>
                   <th className="py-3 pr-3">Kategori</th>
                   <th className="py-3 pr-3">Jumlah Produk</th>
@@ -647,7 +658,7 @@ export function MasterCatalogView() {
                                 (err: Error) => notify('error', err.message),
                               )
                             }
-                            className="min-h-[38px] rounded-spirit bg-fog px-3 text-xs font-bold text-graphite tabular-nums"
+                            className="min-h-[40px] rounded-lg bg-fog px-3 text-xs font-semibold text-graphite tabular-nums"
                           >
                             {categories.map((_, posIdx) => {
                               const pos = posIdx + 1;
@@ -750,9 +761,9 @@ export function MasterCatalogView() {
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-spirit border border-hairline bg-paper-white p-6">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-hairline bg-paper-white p-6">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-graphite">
+              <h2 className="text-lg font-semibold text-graphite">
                 {products.some((p) => p.kode_barang === editingProd.kode_barang)
                   ? 'Edit Produk'
                   : 'Tambah Produk Baru'}
@@ -769,7 +780,9 @@ export function MasterCatalogView() {
             <form onSubmit={handleSaveProduct} className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-graphite">Kode Barang POS</label>
+                  <label className="mb-1 block text-xs font-semibold text-graphite">
+                    Kode Barang POS
+                  </label>
                   <input
                     type="text"
                     required
@@ -777,17 +790,17 @@ export function MasterCatalogView() {
                     onChange={(e) =>
                       setEditingProd({ ...editingProd, kode_barang: e.target.value })
                     }
-                    className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
+                    className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-graphite">Kategori</label>
+                  <label className="mb-1 block text-xs font-semibold text-graphite">Kategori</label>
                   <select
                     value={editingProd.category_id ?? ''}
                     onChange={(e) =>
                       setEditingProd({ ...editingProd, category_id: e.target.value })
                     }
-                    className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
+                    className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite"
                   >
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -799,19 +812,23 @@ export function MasterCatalogView() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-graphite">Nama Barang</label>
+                <label className="mb-1 block text-xs font-semibold text-graphite">
+                  Nama Barang
+                </label>
                 <input
                   type="text"
                   required
                   value={editingProd.nama_barang ?? ''}
                   onChange={(e) => setEditingProd({ ...editingProd, nama_barang: e.target.value })}
-                  className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
+                  className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-graphite">Harga Satuan (Rp)</label>
+                  <label className="mb-1 block text-xs font-semibold text-graphite">
+                    Harga Satuan (Rp)
+                  </label>
                   <input
                     type="number"
                     min={0}
@@ -820,11 +837,13 @@ export function MasterCatalogView() {
                     onChange={(e) =>
                       setEditingProd({ ...editingProd, harga_satuan: Number(e.target.value) })
                     }
-                    className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite tabular-nums"
+                    className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-graphite">Stok Tersedia</label>
+                  <label className="mb-1 block text-xs font-semibold text-graphite">
+                    Stok Tersedia
+                  </label>
                   <input
                     type="number"
                     min={0}
@@ -833,17 +852,17 @@ export function MasterCatalogView() {
                     onChange={(e) =>
                       setEditingProd({ ...editingProd, stok_tersedia: Number(e.target.value) })
                     }
-                    className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite tabular-nums"
+                    className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite tabular-nums"
                   />
                 </div>
               </div>
 
               <div className="space-y-2">
-                <label className="block text-xs font-bold text-graphite">
+                <label className="block text-xs font-semibold text-graphite">
                   Foto Produk (Opsional · otomatis dikompres ≤ 80 KB)
                 </label>
                 {!imageFile && (
-                  <div className="flex items-center justify-between gap-3 rounded-[16px] border border-hairline bg-fog p-2.5">
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fog p-2.5">
                     <div className="flex min-w-0 items-center gap-3">
                       <img
                         src={getProductImageUrl({
@@ -852,11 +871,13 @@ export function MasterCatalogView() {
                           image_url: editingProd.image_url,
                         })}
                         alt={editingProd.nama_barang || 'Pratinjau foto produk'}
-                        className="h-12 w-12 shrink-0 rounded-[12px] border border-hairline bg-paper-white object-cover"
+                        className="h-12 w-12 shrink-0 rounded-lg border border-hairline bg-paper-white object-cover"
                       />
                       <div className="min-w-0 text-xs">
-                        <div className="font-bold text-graphite">
-                          {editingProd.image_url?.trim() ? 'Foto Produk Aktif' : 'Gambar Default Aktif'}
+                        <div className="font-semibold text-graphite">
+                          {editingProd.image_url?.trim()
+                            ? 'Foto Produk Aktif'
+                            : 'Gambar Default Aktif'}
                         </div>
                         <div className="truncate text-[11px] text-[#595959]">
                           {editingProd.image_url?.trim()
@@ -873,7 +894,7 @@ export function MasterCatalogView() {
                           if (singlePhotoInputRef.current) singlePhotoInputRef.current.value = '';
                           setEditingProd({ ...editingProd, image_url: '' });
                         }}
-                        className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-spirit border border-[#f5c2c7] bg-paper-white px-3 py-1.5 text-[11px] font-bold text-alert-red hover:bg-[#ffecef]"
+                        className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-[#f5c2c7] bg-paper-white px-3 py-1.5 text-[11px] font-semibold text-alert-red transition-colors hover:bg-[#ffecef]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>Hapus Foto</span>
@@ -887,7 +908,7 @@ export function MasterCatalogView() {
                     type="file"
                     accept="image/*"
                     onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
-                    className="block min-w-0 flex-1 text-xs text-[#595959] file:mr-3 file:rounded-spirit file:border-0 file:bg-fog file:px-4 file:py-2 file:text-xs file:font-bold file:text-graphite"
+                    className="block min-w-0 flex-1 text-xs text-[#595959] file:mr-3 file:rounded-lg file:border-0 file:bg-fog file:px-4 file:py-2 file:text-xs file:font-semibold file:text-graphite"
                   />
                   {imageFile && (
                     <button
@@ -897,7 +918,7 @@ export function MasterCatalogView() {
                         if (singlePhotoInputRef.current) singlePhotoInputRef.current.value = '';
                         setEditingProd({ ...editingProd, image_url: '' });
                       }}
-                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-spirit border border-[#f5c2c7] bg-paper-white px-3 py-1.5 text-[11px] font-bold text-alert-red hover:bg-[#ffecef]"
+                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-[#f5c2c7] bg-paper-white px-3 py-1.5 text-[11px] font-semibold text-alert-red transition-colors hover:bg-[#ffecef]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>Hapus Foto</span>
@@ -913,15 +934,15 @@ export function MasterCatalogView() {
                     />
 
                     {/* Preview Sebelum vs Sesudah */}
-                    <div className="grid grid-cols-2 gap-3 rounded-[18px] border border-hairline bg-fog p-3">
+                    <div className="grid grid-cols-2 gap-3 rounded-xl border border-hairline bg-fog p-3">
                       <div className="space-y-1.5 text-center">
-                        <div className="flex items-center justify-between text-[11px] font-bold text-[#595959]">
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-[#595959]">
                           <span>Sebelum</span>
                           <span className="tabular-nums">
                             {Math.max(1, Math.round(imageFile.size / 1024))} KB
                           </span>
                         </div>
-                        <div className="aspect-square overflow-hidden rounded-[12px] border border-hairline bg-paper-white">
+                        <div className="aspect-square overflow-hidden rounded-lg border border-hairline bg-paper-white">
                           {originalPreviewUrl && (
                             <img
                               src={originalPreviewUrl}
@@ -933,7 +954,7 @@ export function MasterCatalogView() {
                       </div>
 
                       <div className="space-y-1.5 text-center">
-                        <div className="flex items-center justify-between text-[11px] font-bold text-graphite">
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-graphite">
                           <span>Sesudah {removeBgSingle ? '(AI)' : ''}</span>
                           <span className="text-verdant-green tabular-nums">
                             {processedPreview
@@ -943,7 +964,7 @@ export function MasterCatalogView() {
                                 : '-'}
                           </span>
                         </div>
-                        <div className="flex aspect-square items-center justify-center overflow-hidden rounded-[12px] border border-hairline bg-paper-white">
+                        <div className="flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-hairline bg-paper-white">
                           {previewProcessing ? (
                             <span className="px-2 text-[11px] font-semibold text-[#595959]">
                               {removeBgSingle ? 'Memproses AI...' : 'Mengompres...'}
@@ -969,7 +990,7 @@ export function MasterCatalogView() {
               <button
                 type="submit"
                 disabled={savingProd || previewProcessing}
-                className="min-h-[48px] w-full rounded-spirit bg-graphite px-5 py-3 text-sm font-bold text-paper-white hover:bg-charcoal disabled:opacity-50"
+                className="min-h-[42px] w-full rounded-lg bg-graphite px-5 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-charcoal disabled:opacity-50"
               >
                 {savingProd
                   ? removeBgSingle && imageFile
@@ -989,9 +1010,9 @@ export function MasterCatalogView() {
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-spirit border border-hairline bg-paper-white p-6">
+          <div className="w-full max-w-md rounded-2xl border border-hairline bg-paper-white p-6">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-graphite">
+              <h2 className="text-lg font-semibold text-graphite">
                 {editingCat.id ? 'Edit Kategori' : 'Tambah Kategori'}
               </h2>
               <button
@@ -1005,25 +1026,27 @@ export function MasterCatalogView() {
 
             <form onSubmit={handleSaveCategory} className="space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-bold text-graphite">Nama Kategori</label>
+                <label className="mb-1 block text-xs font-semibold text-graphite">
+                  Nama Kategori
+                </label>
                 <input
                   type="text"
                   required
                   value={editingCat.nama_kategori ?? ''}
                   onChange={(e) => setEditingCat({ ...editingCat, nama_kategori: e.target.value })}
-                  className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
+                  className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-graphite">Ikon</label>
+                <label className="mb-1 block text-xs font-semibold text-graphite">Ikon</label>
                 <div className="flex flex-wrap gap-2">
                   {ICON_OPTIONS.map((ic) => (
                     <button
                       key={ic}
                       type="button"
                       onClick={() => setEditingCat({ ...editingCat, icon_name: ic })}
-                      className={`flex h-10 w-10 items-center justify-center rounded-full ${
+                      className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
                         editingCat.icon_name === ic
                           ? 'bg-graphite text-paper-white'
                           : 'bg-fog text-graphite'
@@ -1036,7 +1059,9 @@ export function MasterCatalogView() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-graphite">Warna Aksen</label>
+                <label className="mb-1 block text-xs font-semibold text-graphite">
+                  Warna Aksen
+                </label>
                 <div className="flex flex-wrap gap-2">
                   {ACCENT_OPTIONS.map((clr) => (
                     <button
@@ -1044,8 +1069,10 @@ export function MasterCatalogView() {
                       type="button"
                       onClick={() => setEditingCat({ ...editingCat, accent_color: clr })}
                       aria-label={`Warna ${clr}`}
-                      className={`h-9 w-9 rounded-full border-2 ${
-                        editingCat.accent_color === clr ? 'border-graphite scale-110' : 'border-transparent'
+                      className={`h-9 w-9 rounded-full border-2 transition-colors ${
+                        editingCat.accent_color === clr
+                          ? 'border-graphite ring-2 ring-graphite ring-offset-2'
+                          : 'border-transparent'
                       }`}
                       style={{ backgroundColor: clr }}
                     />
@@ -1056,7 +1083,7 @@ export function MasterCatalogView() {
               <button
                 type="submit"
                 disabled={savingCat}
-                className="min-h-[48px] w-full rounded-spirit bg-graphite px-5 py-3 text-sm font-bold text-paper-white"
+                className="min-h-[42px] w-full rounded-lg bg-graphite px-5 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-charcoal"
               >
                 {savingCat ? 'Menyimpan...' : 'Simpan Kategori'}
               </button>
@@ -1073,9 +1100,9 @@ export function MasterCatalogView() {
           aria-modal="true"
           aria-label="Upload banyak foto produk"
         >
-          <div className="w-full max-w-lg rounded-spirit border border-hairline bg-paper-white p-6">
+          <div className="w-full max-w-lg rounded-2xl border border-hairline bg-paper-white p-6">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-graphite">Upload Banyak Foto Sekaligus</h2>
+              <h2 className="text-lg font-semibold text-graphite">Upload Banyak Foto Sekaligus</h2>
               <button
                 type="button"
                 aria-label="Tutup upload banyak foto"
@@ -1087,8 +1114,8 @@ export function MasterCatalogView() {
             </div>
 
             <div className="space-y-4">
-              <div className="rounded-[18px] bg-fog p-3.5 text-xs leading-relaxed text-[#595959]">
-                <p className="font-bold text-graphite">Cara pakai (ramah Supabase Gratis):</p>
+              <div className="rounded-xl bg-fog p-3.5 text-xs leading-relaxed text-[#595959]">
+                <p className="font-semibold text-graphite">Cara pakai (ramah Supabase Gratis):</p>
                 <p className="mt-1">
                   1. Beri nama file foto persis sesuai <strong>Kode Barang</strong> (contoh:{' '}
                   <code className="font-mono">8992761136017.jpg</code> atau{' '}
@@ -1096,13 +1123,14 @@ export function MasterCatalogView() {
                 </p>
                 <p>
                   2. Pilih puluhan foto sekaligus. Aplikasi otomatis mengecilkan ke maks.{' '}
-                  <strong>600×600 px (≤ 80 KB)</strong> &amp; menimpa file lama tanpa menumpuk sampah.
+                  <strong>600×600 px (≤ 80 KB)</strong> &amp; menimpa file lama tanpa menumpuk
+                  sampah.
                 </p>
               </div>
 
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-spirit border-2 border-dashed border-border-strong bg-fog px-5 py-6 text-center hover:border-ember-orange">
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border-strong bg-fog px-5 py-6 text-center transition-colors hover:border-ember-orange">
                 <Upload className="h-6 w-6 text-ember-orange" />
-                <span className="mt-2 text-xs font-bold text-graphite">
+                <span className="mt-2 text-xs font-semibold text-graphite">
                   Pilih Banyak File Foto (JPG / PNG / WebP)
                 </span>
                 <input
@@ -1115,8 +1143,8 @@ export function MasterCatalogView() {
               </label>
 
               {bulkPhotoFiles.length > 0 && (
-                <div className="space-y-2 rounded-[18px] border border-hairline p-3.5 text-xs">
-                  <div className="flex items-center justify-between font-bold tabular-nums">
+                <div className="space-y-2 rounded-xl border border-hairline p-3.5 text-xs">
+                  <div className="flex items-center justify-between font-semibold tabular-nums">
                     <span className="text-verdant-green">
                       Cocok: {bulkPhotoPreview.matched.length} produk
                     </span>
@@ -1163,7 +1191,7 @@ export function MasterCatalogView() {
                     setUploadingBulkPhotos(false);
                   }
                 }}
-                className="min-h-[48px] w-full rounded-spirit bg-ember-orange px-5 py-3 text-sm font-bold text-paper-white hover:bg-signal-red-orange disabled:opacity-45"
+                className="min-h-[42px] w-full rounded-lg bg-ember-orange px-5 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-signal-red-orange disabled:opacity-45"
               >
                 {uploadingBulkPhotos
                   ? removeBgBulk

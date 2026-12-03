@@ -39,10 +39,7 @@ import { TwoToneHeading } from '../common/BrandMark';
 type ViewTab = 'live' | 'archive';
 type FilterTab = 'ALL' | 'PENDING' | 'SIAP_DIAMBIL' | 'SELESAI' | 'CLOSED';
 
-function isOrderHighlighted(
-  orderCode: string,
-  highlightedOrderCode?: string | null,
-): boolean {
+function isOrderHighlighted(orderCode: string, highlightedOrderCode?: string | null): boolean {
   return Boolean(
     highlightedOrderCode && orderCode.toLowerCase() === highlightedOrderCode.toLowerCase(),
   );
@@ -73,7 +70,7 @@ function AdminOrderCard({
 
   return (
     <article
-      className={`flex flex-col justify-between space-y-4 rounded-spirit border bg-paper-white p-5 ${
+      className={`flex flex-col justify-between space-y-4 rounded-xl border bg-paper-white p-5 ${
         isHighlighted ? 'border-2 border-ember-orange' : 'border-hairline'
       }`}
     >
@@ -82,27 +79,24 @@ function AdminOrderCard({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-2xl font-extrabold text-graphite tabular-nums">
+              <span className="text-2xl font-semibold text-graphite tabular-nums">
                 {order.order_code}
               </span>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-spirit px-3 py-1 text-xs font-bold ${meta.pillClass}`}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${meta.pillClass}`}
               >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: meta.dotColor }}
-                />
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.dotColor }} />
                 {meta.label}
               </span>
               {isCarryover && (
-                <span className="inline-flex items-center rounded-spirit border border-[#f5dca8] bg-[#fff6e5] px-3 py-1 text-xs font-bold text-[#945300]">
+                <span className="inline-flex items-center rounded-lg border border-[#f5dca8] bg-[#fff6e5] px-2.5 py-1 text-xs font-semibold text-[#945300]">
                   Limpahan Bulan Lalu
                 </span>
               )}
             </div>
-            <p className="mt-1 text-sm font-bold text-graphite">
+            <p className="mt-1 text-sm font-semibold text-graphite">
               {order.member_name ?? 'Anggota'} ·{' '}
-              <span className="font-semibold text-[#595959] tabular-nums">
+              <span className="font-medium text-[#595959] tabular-nums">
                 NIK {order.member_nik ?? '-'}
               </span>
             </p>
@@ -117,7 +111,7 @@ function AdminOrderCard({
           <div className="flex flex-col items-end gap-1.5">
             {!readOnly && meta.isActive && (
               <span
-                className={`inline-flex items-center gap-1 rounded-spirit px-3 py-1 text-xs font-bold tabular-nums ${
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums ${
                   countdown.urgent ? 'bg-[#ffecef] text-alert-red' : 'bg-fog text-graphite'
                 }`}
               >
@@ -129,22 +123,20 @@ function AdminOrderCard({
         </div>
 
         {/* Items Grouped By Category */}
-        <div className="space-y-2.5 rounded-[20px] bg-fog p-4">
+        <div className="space-y-2.5 rounded-xl bg-fog p-4">
           {grouped.map((grp) => (
             <div key={grp.category} className="space-y-1">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-ember-orange">
-                {grp.category}
-              </div>
+              <div className="text-xs font-semibold text-ember-orange">{grp.category}</div>
               <ul className="space-y-1">
                 {grp.items.map((item) => (
                   <li key={item.id} className="flex items-center justify-between gap-2 text-sm">
-                    <span className="font-semibold text-graphite">
-                      <span className="mr-1.5 inline-block rounded-md bg-paper-white px-1.5 py-0.5 text-xs font-extrabold text-graphite tabular-nums">
+                    <span className="font-medium text-graphite">
+                      <span className="mr-1.5 inline-block rounded-md bg-paper-white px-1.5 py-0.5 text-xs font-semibold text-graphite tabular-nums">
                         {item.qty}×
                       </span>
                       {item.nama_barang_snapshot}
                     </span>
-                    <span className="shrink-0 text-xs font-bold text-[#595959] tabular-nums">
+                    <span className="shrink-0 text-xs font-semibold text-[#595959] tabular-nums">
                       {formatRupiah(item.harga_saat_pesan * item.qty)}
                     </span>
                   </li>
@@ -155,8 +147,8 @@ function AdminOrderCard({
         </div>
 
         {order.notes && (
-          <p className="rounded-[16px] bg-[#fff6e5] px-3.5 py-2 text-xs font-semibold text-amber">
-            Catatan Anggota: {order.notes}
+          <p className="rounded-xl border border-hairline bg-fog px-3.5 py-2 text-xs font-medium text-graphite">
+            <span className="font-semibold text-[#945300]">Catatan Anggota:</span> {order.notes}
           </p>
         )}
       </div>
@@ -167,13 +159,13 @@ function AdminOrderCard({
           <span className="text-xs font-medium text-[#737373]">
             {readOnly ? 'Total Transaksi' : 'Total Estimasi'}
           </span>
-          <div className="text-lg font-extrabold text-graphite tabular-nums">
+          <div className="text-lg font-semibold text-graphite tabular-nums">
             {formatRupiah(order.total_harga)}
           </div>
         </div>
 
         {readOnly ? (
-          <span className="rounded-spirit bg-fog px-3 py-1.5 text-[11px] font-bold text-[#737373]">
+          <span className="rounded-lg bg-fog px-3 py-1.5 text-[11px] font-semibold text-[#737373]">
             Arsip · Baca Saja
           </span>
         ) : (
@@ -184,7 +176,7 @@ function AdminOrderCard({
                   type="button"
                   disabled={busy}
                   onClick={() => void onAction?.(order.id, 'SIAP_DIAMBIL')}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-ember-orange px-4 py-2 text-xs font-bold text-paper-white hover:bg-signal-red-orange disabled:opacity-50"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-ember-orange px-4 py-2 text-xs font-semibold text-paper-white transition-colors hover:bg-signal-red-orange disabled:opacity-50"
                 >
                   <PackageCheck className="h-4 w-4" />
                   <span>Tandai Siap Diambil</span>
@@ -193,7 +185,7 @@ function AdminOrderCard({
                   type="button"
                   disabled={busy}
                   onClick={() => void onAction?.(order.id, 'SELESAI')}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite hover:bg-fog disabled:opacity-50"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog disabled:opacity-50"
                 >
                   <Check className="h-4 w-4 text-verdant-green" />
                   <span>Langsung Selesai</span>
@@ -208,13 +200,13 @@ function AdminOrderCard({
                     href={buildWhatsAppUrl(order.member_wa, buildMemberReadyWhatsAppMessage(order))}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit border border-[#b7ebc8] bg-[#eaf9ef] px-4 py-2 text-xs font-bold text-verdant-green hover:bg-[#daf4e3]"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#b7ebc8] bg-[#eaf9ef] px-4 py-2 text-xs font-semibold text-verdant-green transition-colors hover:bg-[#daf4e3]"
                   >
                     <MessageCircle className="h-4 w-4" />
                     <span>WA Anggota</span>
                   </a>
                 ) : (
-                  <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit border border-hairline bg-fog px-3.5 py-2 text-xs font-semibold text-[#737373]">
+                  <span className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-hairline bg-fog px-3.5 py-2 text-xs font-semibold text-[#737373]">
                     <MessageCircle className="h-4 w-4" />
                     <span>No. WA belum ada</span>
                   </span>
@@ -224,7 +216,7 @@ function AdminOrderCard({
                   type="button"
                   disabled={busy}
                   onClick={() => void onAction?.(order.id, 'SELESAI')}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-verdant-green px-4 py-2 text-xs font-bold text-paper-white hover:opacity-95 disabled:opacity-50"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-verdant-green px-4 py-2 text-xs font-semibold text-paper-white transition-opacity hover:opacity-95 disabled:opacity-50"
                 >
                   <CheckCheck className="h-4 w-4" />
                   <span>Selesaikan (Sudah Input POS)</span>
@@ -237,7 +229,7 @@ function AdminOrderCard({
                 type="button"
                 disabled={busy}
                 onClick={() => void onAction?.(order.id, 'DIBATALKAN')}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-fog px-3.5 py-2 text-xs font-bold text-alert-red hover:bg-[#ffecef] disabled:opacity-50"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-fog px-3.5 py-2 text-xs font-semibold text-alert-red transition-colors hover:bg-[#ffecef] disabled:opacity-50"
               >
                 <XCircle className="h-4 w-4" />
                 <span>Batalkan</span>
@@ -309,9 +301,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
 
   const stats = useMemo(() => {
     const pending = partition.liveItems.filter((item) => item.order.status === 'PENDING').length;
-    const ready = partition.liveItems.filter(
-      (item) => item.order.status === 'SIAP_DIAMBIL',
-    ).length;
+    const ready = partition.liveItems.filter((item) => item.order.status === 'SIAP_DIAMBIL').length;
     const lowStock = products.filter((p) => p.is_active && p.stok_tersedia <= 5).length;
     return {
       pending,
@@ -324,7 +314,8 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
   const filteredLiveItems = useMemo(() => {
     return partition.liveItems.filter(({ order }) => {
       if (filter === 'ALL') return true;
-      if (filter === 'CLOSED') return order.status === 'DIBATALKAN' || order.status === 'KADALUARSA';
+      if (filter === 'CLOSED')
+        return order.status === 'DIBATALKAN' || order.status === 'KADALUARSA';
       return order.status === filter;
     });
   }, [filter, partition.liveItems]);
@@ -347,7 +338,10 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
     if (!effectiveYear) return 'ALL';
     if (archiveMonth === 'ALL') return 'ALL';
     if (archiveMonth && availableMonths.includes(archiveMonth)) return archiveMonth;
-    if (effectiveYear === periodOptions.defaultYear && availableMonths.includes(periodOptions.defaultMonth)) {
+    if (
+      effectiveYear === periodOptions.defaultYear &&
+      availableMonths.includes(periodOptions.defaultMonth)
+    ) {
       return periodOptions.defaultMonth;
     }
     return availableMonths[0] ?? 'ALL';
@@ -406,68 +400,75 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
 
   return (
     <div className="space-y-6">
-      {/* Header + Page Switcher */}
-      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-        <div>
-          <TwoToneHeading
-            accent={viewTab === 'live' ? 'Antrean' : 'Arsip'}
-            rest={viewTab === 'live' ? 'Pesanan Live' : 'Bulanan'}
-            accentTone="orange"
-            as="h1"
-            className="text-[28px]"
-          />
-          <p className="mt-1 text-sm text-[#595959]">
-            {viewTab === 'live'
-              ? 'Barang dikelompokkan per kategori agar kasir lebih cepat menyiapkan pesanan di rak.'
-              : 'Rekap transaksi final bulan-bulan sebelumnya berdasarkan waktu WITA (mode baca saja).'}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-spirit bg-fog p-1">
-            <button
-              type="button"
-              onClick={() => setViewTab('live')}
-              className={`min-h-[42px] rounded-spirit px-4 py-2 text-xs font-bold tabular-nums transition-colors ${
-                viewTab === 'live'
-                  ? 'bg-graphite text-paper-white'
-                  : 'text-[#595959] hover:text-graphite'
-              }`}
-            >
-              Antrean Live ({partition.liveItems.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewTab('archive')}
-              className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-spirit px-4 py-2 text-xs font-bold tabular-nums transition-colors ${
-                viewTab === 'archive'
-                  ? 'bg-graphite text-paper-white'
-                  : 'text-[#595959] hover:text-graphite'
-              }`}
-            >
-              <Archive className="h-3.5 w-3.5" />
-              <span>Arsip Bulanan ({partition.archivedOrders.length})</span>
-            </button>
+      {/* Header */}
+      <div className="space-y-4">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <TwoToneHeading
+              accent={viewTab === 'live' ? 'Antrean' : 'Arsip'}
+              rest={viewTab === 'live' ? 'Pesanan Live' : 'Bulanan'}
+              accentTone="orange"
+              as="h1"
+              className="text-[28px]"
+            />
+            <p className="mt-1 text-sm text-[#595959]">
+              {viewTab === 'live'
+                ? 'Barang dikelompokkan per kategori agar kasir lebih cepat menyiapkan pesanan di rak.'
+                : 'Rekap transaksi final bulan-bulan sebelumnya berdasarkan waktu WITA (mode baca saja).'}
+            </p>
           </div>
 
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSoundEnabled(!soundEnabled)}
+              className="inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-4 w-4 text-verdant-green" />
+              ) : (
+                <VolumeX className="h-4 w-4 text-[#737373]" />
+              )}
+              <span>{soundEnabled ? 'Suara Aktif' : 'Suara Bisu'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void refreshData()}
+              disabled={loadingData}
+              className="inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
+            >
+              <RefreshCw
+                className={`h-4 w-4 text-[#595959] ${loadingData ? 'animate-spin' : ''}`}
+              />
+              <span>Segarkan</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Page Switcher */}
+        <div className="inline-flex rounded-xl bg-fog p-1">
           <button
             type="button"
-            onClick={() => setSoundEnabled(!soundEnabled)}
-            className={`inline-flex min-h-[44px] items-center gap-2 rounded-spirit px-4 py-2 text-xs font-bold ${
-              soundEnabled ? 'bg-[#eaf9ef] text-verdant-green' : 'bg-fog text-[#595959]'
+            onClick={() => setViewTab('live')}
+            className={`min-h-[40px] whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold tabular-nums transition-colors ${
+              viewTab === 'live'
+                ? 'bg-graphite text-paper-white'
+                : 'text-[#595959] hover:text-graphite'
             }`}
           >
-            {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-            <span>{soundEnabled ? 'Suara Aktif' : 'Suara Bisu'}</span>
+            Antrean Live ({partition.liveItems.length})
           </button>
           <button
             type="button"
-            onClick={() => void refreshData()}
-            disabled={loadingData}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-fog px-4 py-2 text-xs font-bold text-graphite hover:bg-[#ececec]"
+            onClick={() => setViewTab('archive')}
+            className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold tabular-nums transition-colors ${
+              viewTab === 'archive'
+                ? 'bg-graphite text-paper-white'
+                : 'text-[#595959] hover:text-graphite'
+            }`}
           >
-            <RefreshCw className={`h-4 w-4 ${loadingData ? 'animate-spin' : ''}`} />
-            <span>Segarkan</span>
+            <Archive className="h-3.5 w-3.5" />
+            <span>Arsip Bulanan ({partition.archivedOrders.length})</span>
           </button>
         </div>
       </div>
@@ -476,40 +477,39 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
         <div className="space-y-6">
           {/* Summary KPI Cards (Flat Fog cards + tabular-nums) */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-spirit bg-fog p-5">
-              <p className="text-xs font-bold text-[#595959]">Menunggu Disiapkan</p>
-              <p className="mt-2 text-3xl font-extrabold text-ember-orange tabular-nums">
+            <div className="rounded-xl bg-fog p-5">
+              <p className="text-xs font-semibold text-[#595959]">Menunggu Disiapkan</p>
+              <p className="mt-2 text-3xl font-semibold text-ember-orange tabular-nums">
                 {stats.pending}
               </p>
             </div>
-            <div className="rounded-spirit bg-fog p-5">
-              <p className="text-xs font-bold text-[#595959]">Siap Diambil</p>
-              <p className="mt-2 text-3xl font-extrabold text-verdant-green tabular-nums">
+            <div className="rounded-xl bg-fog p-5">
+              <p className="text-xs font-semibold text-[#595959]">Siap Diambil</p>
+              <p className="mt-2 text-3xl font-semibold text-verdant-green tabular-nums">
                 {stats.ready}
               </p>
             </div>
-            <div className="rounded-spirit bg-fog p-5">
-              <p className="text-xs font-bold text-[#595959]">Selesai (Input POS)</p>
-              <p className="mt-2 text-3xl font-extrabold text-graphite tabular-nums">
-                {stats.done}
-              </p>
-              <p className="mt-1 text-[11px] font-semibold text-[#737373]">{currentMonthLabel}</p>
+            <div className="rounded-xl bg-fog p-5">
+              <p className="text-xs font-semibold text-[#595959]">Selesai (Input POS)</p>
+              <p className="mt-2 text-3xl font-semibold text-graphite tabular-nums">{stats.done}</p>
+              <p className="mt-1 text-[11px] font-medium text-[#737373]">{currentMonthLabel}</p>
             </div>
-            <div className="rounded-spirit bg-fog p-5">
-              <p className="text-xs font-bold text-[#595959]">Stok Menipis / Habis</p>
-              <p className="mt-2 text-3xl font-extrabold text-amber tabular-nums">
+            <div className="rounded-xl bg-fog p-5">
+              <p className="text-xs font-semibold text-[#595959]">Stok Menipis / Habis</p>
+              <p className="mt-2 text-3xl font-semibold text-amber tabular-nums">
                 {stats.lowStock}
               </p>
             </div>
           </div>
 
           {partition.carryoverCount > 0 && (
-            <div className="flex flex-wrap items-center gap-2.5 rounded-spirit border border-[#f5dca8] bg-paper-white px-4 py-3 text-xs tabular-nums">
-              <span className="inline-flex shrink-0 items-center rounded-spirit border border-[#f5dca8] bg-[#fff6e5] px-2.5 py-0.5 text-[11px] font-bold text-[#945300]">
+            <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-hairline bg-paper-white px-4 py-3 text-xs tabular-nums">
+              <span className="inline-flex shrink-0 items-center rounded-lg border border-[#f5dca8] bg-[#fff6e5] px-2.5 py-0.5 text-[11px] font-semibold text-[#945300]">
                 Limpahan Bulan Lalu
               </span>
-              <p className="font-semibold text-[#595959]">
-                Terdapat <strong className="font-bold text-graphite">{partition.carryoverCount}</strong>{' '}
+              <p className="font-medium text-[#595959]">
+                Terdapat{' '}
+                <strong className="font-semibold text-graphite">{partition.carryoverCount}</strong>{' '}
                 pesanan aktif Limpahan Bulan Lalu yang masih menunggu penyelesaian. Pesanan akan
                 otomatis berpindah ke Arsip Bulanan setelah berstatus final.
               </p>
@@ -531,7 +531,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                 key={tabId}
                 type="button"
                 onClick={() => setFilter(tabId)}
-                className={`min-h-[42px] whitespace-nowrap rounded-spirit px-4 py-2 text-xs font-bold transition-colors ${
+                className={`min-h-[40px] whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
                   filter === tabId
                     ? 'bg-graphite text-paper-white'
                     : 'bg-fog text-graphite hover:bg-[#ececec]'
@@ -544,8 +544,10 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
 
           {/* Live Orders Grid */}
           {filteredLiveItems.length === 0 ? (
-            <div className="rounded-spirit bg-fog px-6 py-12 text-center">
-              <p className="text-base font-bold text-graphite">Tidak ada pesanan pada filter ini</p>
+            <div className="rounded-2xl bg-fog px-6 py-12 text-center">
+              <p className="text-base font-semibold text-graphite">
+                Tidak ada pesanan pada filter ini
+              </p>
               <p className="mt-1 text-sm text-[#595959]">
                 Pesanan masuk dari anggota akan langsung tampil di sini secara real-time.
               </p>
@@ -569,17 +571,19 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
       ) : (
         <div className="space-y-6">
           {partition.archivedOrders.length === 0 ? (
-            <div className="rounded-spirit bg-fog px-6 py-12 text-center">
-              <p className="text-base font-bold text-graphite">Belum ada arsip transaksi bulanan</p>
+            <div className="rounded-2xl bg-fog px-6 py-12 text-center">
+              <p className="text-base font-semibold text-graphite">
+                Belum ada arsip transaksi bulanan
+              </p>
               <p className="mt-1 text-sm text-[#595959]">
-                Transaksi berstatus final dari bulan-bulan sebelumnya akan otomatis tersimpan di sini
-                saat berganti bulan WITA.
+                Transaksi berstatus final dari bulan-bulan sebelumnya akan otomatis tersimpan di
+                sini saat berganti bulan WITA.
               </p>
             </div>
           ) : (
             <>
               {/* Archive Filters & Export Bar */}
-              <div className="flex flex-col gap-3 rounded-spirit border border-hairline bg-paper-white p-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-col gap-3 rounded-xl border border-hairline bg-paper-white p-4 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex flex-1 flex-col gap-2 sm:flex-row">
                   <select
                     aria-label="Filter tahun arsip"
@@ -590,7 +594,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                       const firstMonth = periodOptions.monthsByYear[nextYear]?.[0] ?? 'ALL';
                       setArchiveMonth(firstMonth);
                     }}
-                    className="min-h-[44px] rounded-spirit bg-fog px-4 text-sm font-bold text-graphite tabular-nums"
+                    className="min-h-[40px] rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums"
                   >
                     {periodOptions.years.map((y) => (
                       <option key={y} value={y}>
@@ -603,7 +607,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                     aria-label="Filter bulan arsip"
                     value={effectiveMonth}
                     onChange={(e) => setArchiveMonth(e.target.value)}
-                    className="min-h-[44px] rounded-spirit bg-fog px-4 text-sm font-bold text-graphite"
+                    className="min-h-[40px] rounded-lg bg-fog px-4 text-sm font-semibold text-graphite"
                   >
                     {availableMonths.map((m) => (
                       <option key={m} value={m}>
@@ -621,7 +625,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                       value={archiveSearch}
                       onChange={(e) => setArchiveSearch(e.target.value)}
                       placeholder="Cari kode order, nama anggota, atau NIK..."
-                      className="min-h-[44px] w-full rounded-spirit bg-fog pl-10 pr-4 text-sm text-graphite focus:border-ember-orange"
+                      className="min-h-[40px] w-full rounded-lg bg-fog pl-10 pr-4 text-sm text-graphite focus:border-ember-orange"
                     />
                   </div>
                 </div>
@@ -630,7 +634,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                   type="button"
                   disabled={filteredArchivedOrders.length === 0 || exporting}
                   onClick={() => void handleExportArchive()}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-spirit bg-graphite px-5 py-2 text-xs font-bold text-paper-white hover:bg-charcoal disabled:opacity-50"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-graphite px-5 py-2 text-xs font-semibold text-paper-white transition-colors hover:bg-charcoal disabled:opacity-50"
                 >
                   <Download className="h-4 w-4" />
                   <span>{exporting ? 'Menyiapkan Excel...' : 'Ekspor Excel (.xlsx)'}</span>
@@ -639,30 +643,30 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
 
               {/* Period Summary KPIs */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-spirit bg-fog p-5">
-                  <p className="text-xs font-bold text-[#595959]">Pesanan Selesai</p>
-                  <p className="mt-2 text-3xl font-extrabold text-verdant-green tabular-nums">
+                <div className="rounded-xl bg-fog p-5">
+                  <p className="text-xs font-semibold text-[#595959]">Pesanan Selesai</p>
+                  <p className="mt-2 text-3xl font-semibold text-verdant-green tabular-nums">
                     {archiveSummary.completedCount}
                   </p>
-                  <p className="mt-1 text-[11px] font-semibold text-[#737373] tabular-nums">
+                  <p className="mt-1 text-[11px] font-medium text-[#737373] tabular-nums">
                     {archiveSummary.totalOrders} total transaksi · {selectedArchivePeriodLabel}
                   </p>
                 </div>
-                <div className="rounded-spirit bg-fog p-5">
-                  <p className="text-xs font-bold text-[#595959]">Total Omzet Selesai</p>
-                  <p className="mt-2 text-3xl font-extrabold text-graphite tabular-nums">
+                <div className="rounded-xl bg-fog p-5">
+                  <p className="text-xs font-semibold text-[#595959]">Total Omzet Selesai</p>
+                  <p className="mt-2 text-3xl font-semibold text-graphite tabular-nums">
                     {formatRupiah(archiveSummary.completedRevenue)}
                   </p>
-                  <p className="mt-1 text-[11px] font-semibold text-[#737373]">
+                  <p className="mt-1 text-[11px] font-medium text-[#737373]">
                     Hanya transaksi berstatus Selesai
                   </p>
                 </div>
-                <div className="rounded-spirit bg-fog p-5">
-                  <p className="text-xs font-bold text-[#595959]">Batal / Kadaluarsa</p>
-                  <p className="mt-2 text-3xl font-extrabold text-alert-red tabular-nums">
+                <div className="rounded-xl bg-fog p-5">
+                  <p className="text-xs font-semibold text-[#595959]">Batal / Kadaluarsa</p>
+                  <p className="mt-2 text-3xl font-semibold text-alert-red tabular-nums">
                     {archiveSummary.closedCount}
                   </p>
-                  <p className="mt-1 text-[11px] font-semibold text-[#737373]">
+                  <p className="mt-1 text-[11px] font-medium text-[#737373]">
                     Tidak dihitung dalam omzet
                   </p>
                 </div>
@@ -670,8 +674,8 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
 
               {/* Archive Orders List (Read-Only) */}
               {filteredArchivedOrders.length === 0 ? (
-                <div className="rounded-spirit bg-fog px-6 py-12 text-center">
-                  <p className="text-base font-bold text-graphite">
+                <div className="rounded-2xl bg-fog px-6 py-12 text-center">
+                  <p className="text-base font-semibold text-graphite">
                     Tidak ada transaksi arsip yang cocok
                   </p>
                   <p className="mt-1 text-sm text-[#595959]">

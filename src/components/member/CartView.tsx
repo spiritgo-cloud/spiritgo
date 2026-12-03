@@ -1,8 +1,12 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Minus, Plus, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowRight, Minus, Plus, Trash2 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { Order } from '../../types/spiritgo';
-import { formatRupiah, getUnsentWhatsAppOrders, validateCheckoutWindow } from '../../utils/formatters';
+import {
+  formatRupiah,
+  getUnsentWhatsAppOrders,
+  validateCheckoutWindow,
+} from '../../utils/formatters';
 import { getProductImageUrl } from '../../utils/productArt';
 import { TwoToneHeading } from '../common/BrandMark';
 import { OrderSuccessModal } from './OrderSuccessModal';
@@ -36,14 +40,8 @@ export function CartView({
   const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
   const checkoutWindow = validateCheckoutWindow(settings);
 
-  const productMap = useMemo(
-    () => new Map(products.map((p) => [p.kode_barang, p])),
-    [products],
-  );
-  const categoryMap = useMemo(
-    () => new Map(categories.map((c) => [c.id, c])),
-    [categories],
-  );
+  const productMap = useMemo(() => new Map(products.map((p) => [p.kode_barang, p])), [products]);
+  const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
   const detailedItems = useMemo(
     () =>
@@ -81,8 +79,8 @@ export function CartView({
 
   if (detailedItems.length === 0 && !createdOrder) {
     return (
-      <div className="rounded-spirit bg-fog px-6 py-12 text-center">
-        <div className="mx-auto inline-block overflow-hidden rounded-spirit border border-hairline bg-paper-white p-2">
+      <div className="rounded-2xl bg-fog px-6 py-12 text-center">
+        <div className="mx-auto inline-block overflow-hidden rounded-xl border border-hairline bg-paper-white p-2">
           <img
             src="/images/mascot/mascot-wave.jpg"
             alt="Maskot SpiritGo mengajak Anda memilih barang di katalog"
@@ -90,10 +88,10 @@ export function CartView({
             height={536}
             loading="lazy"
             decoding="async"
-            className="h-32 w-auto rounded-[20px] object-contain"
+            className="h-32 w-auto rounded-lg object-contain"
           />
         </div>
-        <h2 className="mt-4 text-[22px] font-bold text-graphite">Keranjang Belanja Kosong</h2>
+        <h2 className="mt-4 text-[22px] font-semibold text-graphite">Keranjang Belanja Kosong</h2>
         <p className="mx-auto mt-1 max-w-md text-sm text-[#595959]">
           Pilih barang kebutuhan dari katalog koperasi. Stok baru akan dipotong dan dikunci setelah
           Anda menekan tombol Checkout.
@@ -101,7 +99,7 @@ export function CartView({
         <button
           type="button"
           onClick={onBackToCatalog}
-          className="mt-6 inline-flex min-h-[48px] items-center gap-2 rounded-spirit bg-graphite px-6 py-3 text-sm font-semibold text-paper-white hover:bg-charcoal"
+          className="mt-6 inline-flex min-h-[48px] items-center gap-2 rounded-lg bg-graphite px-6 py-3 text-sm font-semibold text-paper-white transition-colors hover:bg-charcoal"
         >
           <span>Jelajahi Katalog</span>
           <ArrowRight className="h-4 w-4" />
@@ -113,12 +111,18 @@ export function CartView({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <TwoToneHeading accent="Keranjang" rest="Belanja Anda" accentTone="orange" as="h1" className="text-[26px]" />
+        <TwoToneHeading
+          accent="Keranjang"
+          rest="Belanja Anda"
+          accentTone="orange"
+          as="h1"
+          className="text-[26px]"
+        />
         {detailedItems.length > 0 && (
           <button
             type="button"
             onClick={clearCart}
-            className="min-h-[40px] rounded-spirit bg-fog px-4 py-1.5 text-xs font-semibold text-alert-red hover:bg-[#ffecef]"
+            className="min-h-[40px] rounded-lg bg-fog px-4 py-1.5 text-xs font-semibold text-alert-red transition-colors hover:bg-[#ffecef]"
           >
             Kosongkan Keranjang
           </button>
@@ -133,26 +137,26 @@ export function CartView({
             return (
               <div
                 key={kode_barang}
-                className="flex items-center gap-3 rounded-spirit border border-hairline bg-paper-white p-3.5 sm:gap-4"
+                className="flex items-center gap-3 rounded-xl border border-hairline bg-paper-white p-3.5 sm:gap-4"
               >
                 <img
                   src={getProductImageUrl(product, cat?.accent_color)}
                   alt={product.nama_barang}
-                  className={`h-20 w-20 shrink-0 rounded-[18px] bg-fog object-cover transition-all ${
+                  className={`h-20 w-20 shrink-0 rounded-xl bg-fog object-cover transition-[transform,opacity] ${
                     product.stok_tersedia <= 0 ? 'grayscale opacity-75' : ''
                   }`}
                 />
                 <div className="min-w-0 flex-1">
-                  <span className="text-[11px] font-bold text-[#737373]">
+                  <span className="text-[11px] font-semibold text-[#737373]">
                     {cat?.nama_kategori ?? 'Umum'}
                   </span>
-                  <h3 className="truncate text-sm font-bold text-graphite sm:text-base">
+                  <h3 className="truncate text-sm font-semibold text-graphite sm:text-base">
                     {product.nama_barang}
                   </h3>
-                  <p className="text-sm font-extrabold text-graphite tabular-nums">
+                  <p className="text-sm font-semibold text-graphite tabular-nums">
                     {formatRupiah(product.harga_satuan)}
                   </p>
-                  <p className="text-[11px] font-semibold text-[#737373] tabular-nums">
+                  <p className="text-[11px] font-medium text-[#737373] tabular-nums">
                     Sisa stok: {product.stok_tersedia}
                   </p>
                 </div>
@@ -162,7 +166,7 @@ export function CartView({
                     type="button"
                     aria-label={`Hapus ${product.nama_barang}`}
                     onClick={() => removeFromCart(kode_barang)}
-                    className="flex h-9 w-9 items-center justify-center rounded-full text-[#737373] hover:bg-[#ffecef] hover:text-alert-red"
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-[#737373] transition-colors hover:bg-[#ffecef] hover:text-alert-red"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -171,11 +175,11 @@ export function CartView({
                       type="button"
                       aria-label="Kurangi"
                       onClick={() => updateCartQty(kode_barang, qty - 1)}
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-paper-white text-graphite"
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-paper-white text-graphite transition-colors hover:bg-[#ececec]"
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
-                    <span className="min-w-[22px] text-center text-xs font-extrabold tabular-nums">
+                    <span className="min-w-[22px] text-center text-xs font-semibold tabular-nums">
                       {qty}
                     </span>
                     <button
@@ -183,7 +187,7 @@ export function CartView({
                       aria-label="Tambah"
                       disabled={qty >= product.stok_tersedia}
                       onClick={() => updateCartQty(kode_barang, qty + 1)}
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-graphite text-paper-white disabled:opacity-40"
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-graphite text-paper-white transition-colors disabled:opacity-40"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
@@ -195,11 +199,14 @@ export function CartView({
         </div>
 
         <aside className="lg:col-span-5">
-          <div className="rounded-spirit bg-fog p-6 space-y-5">
-            <h2 className="text-lg font-bold text-graphite">Ringkasan Pre-Order</h2>
+          <div className="space-y-5 rounded-2xl bg-fog p-6">
+            <h2 className="text-lg font-semibold text-graphite">Ringkasan Pre-Order</h2>
 
             <div>
-              <label htmlFor="cart-notes" className="mb-2 block text-xs font-bold text-graphite">
+              <label
+                htmlFor="cart-notes"
+                className="mb-2 block text-xs font-semibold text-graphite"
+              >
                 Catatan untuk Kasir (Opsional)
               </label>
               <textarea
@@ -208,30 +215,32 @@ export function CartView({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Misal: Tolong pisahkan plastik sabun & sembako"
-                className="w-full rounded-spirit border border-hairline bg-paper-white px-4 py-3 text-sm text-graphite placeholder:text-[#737373] focus:border-ember-orange"
+                className="w-full rounded-lg border border-hairline bg-paper-white px-4 py-3 text-sm text-graphite transition-colors placeholder:text-[#737373] focus:border-ember-orange"
               />
             </div>
 
             <div className="space-y-2 border-t border-hairline pt-4 text-sm">
               <div className="flex justify-between text-[#595959]">
                 <span>Jumlah Jenis Barang</span>
-                <span className="font-bold text-graphite tabular-nums">{detailedItems.length} item</span>
+                <span className="font-semibold text-graphite tabular-nums">
+                  {detailedItems.length} item
+                </span>
               </div>
-              <div className="flex justify-between text-base font-extrabold text-graphite">
+              <div className="flex justify-between text-base font-semibold text-graphite">
                 <span>Total Estimasi</span>
                 <span className="text-ember-orange tabular-nums">{formatRupiah(cartTotal)}</span>
               </div>
             </div>
 
-            <div className="space-y-1.5 rounded-[18px] bg-paper-white p-3.5 text-xs leading-relaxed text-[#595959]">
+            <div className="space-y-1.5 rounded-xl bg-paper-white p-3.5 text-xs leading-relaxed text-[#595959]">
               <p>
                 Pembayaran resmi tetap dicatat di POS Kasir saat Anda mengambil barang. Batas waktu
                 pengambilan{' '}
-                <strong className="text-graphite tabular-nums">
+                <strong className="font-semibold text-graphite tabular-nums">
                   {settings.pickup_expiry_minutes} menit
                 </strong>{' '}
                 setelah checkout (atau saat tutup{' '}
-                <strong className="text-graphite tabular-nums">
+                <strong className="font-semibold text-graphite tabular-nums">
                   {checkoutWindow.closingHhmm} WITA
                 </strong>
                 ).
@@ -248,9 +257,12 @@ export function CartView({
             {windowNotice && (
               <div
                 role="alert"
-                className="rounded-[18px] border border-[#f5c2c7] bg-[#ffecef] p-3.5 text-xs font-semibold leading-relaxed text-alert-red"
+                className="flex items-start gap-2.5 rounded-xl border border-[#f5c2c7] bg-paper-white p-3.5 text-xs leading-relaxed text-graphite"
               >
-                {windowNotice}
+                <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ffecef] text-alert-red">
+                  <AlertCircle className="h-3.5 w-3.5" />
+                </span>
+                <span className="font-medium text-graphite">{windowNotice}</span>
               </div>
             )}
 
@@ -258,7 +270,7 @@ export function CartView({
               type="button"
               disabled={submitting || !settings.is_preorder_open || detailedItems.length === 0}
               onClick={() => void handleCheckout()}
-              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-spirit bg-ember-orange px-6 py-3.5 text-base font-bold text-paper-white transition-colors hover:bg-signal-red-orange disabled:opacity-45"
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-lg bg-ember-orange px-6 py-3.5 text-base font-semibold text-paper-white transition-colors hover:bg-signal-red-orange disabled:opacity-45"
             >
               <span>
                 {!settings.is_preorder_open

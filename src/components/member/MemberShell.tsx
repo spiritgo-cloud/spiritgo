@@ -17,28 +17,20 @@ import { ProfileView } from './ProfileView';
 
 export type MemberTab = 'home' | 'cart' | 'orders' | 'profile';
 
-export function MemberShell({
-  onSwitchToAdmin,
-}: {
-  onSwitchToAdmin?: () => void;
-}) {
+export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void }) {
   const { user, settings, cartCount, orders } = useSpiritGo();
   const [activeTab, setActiveTab] = useState<MemberTab>('home');
 
   const activeOrderCount = useMemo(
     () =>
       orders.filter(
-        (o) =>
-          o.user_id === user?.id && (o.status === 'PENDING' || o.status === 'SIAP_DIAMBIL'),
+        (o) => o.user_id === user?.id && (o.status === 'PENDING' || o.status === 'SIAP_DIAMBIL'),
       ).length,
     [orders, user?.id],
   );
 
   const readyOrders = useMemo(
-    () =>
-      orders.filter(
-        (o) => o.user_id === user?.id && o.status === 'SIAP_DIAMBIL',
-      ),
+    () => orders.filter((o) => o.user_id === user?.id && o.status === 'SIAP_DIAMBIL'),
     [orders, user?.id],
   );
 
@@ -76,12 +68,11 @@ export function MemberShell({
       {/* Main Header */}
       <header className="sticky top-0 z-30 border-b border-hairline bg-paper-white">
         <div className="mx-auto flex max-w-spirit items-center justify-between gap-3 px-4 py-3 sm:px-5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('home')}
-            className="text-left"
-          >
-            <BrandMark compact subtitle={user ? `${user.nama_lengkap} · NIK ${user.nik}` : undefined} />
+          <button type="button" onClick={() => setActiveTab('home')} className="text-left">
+            <BrandMark
+              compact
+              subtitle={user ? `${user.nama_lengkap} · NIK ${user.nik}` : undefined}
+            />
           </button>
 
           {/* Desktop Navigation Pills */}
@@ -94,14 +85,14 @@ export function MemberShell({
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`relative inline-flex min-h-[44px] items-center gap-2 rounded-spirit px-4 py-2 text-sm font-semibold transition-colors ${
+                  className={`relative inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
                     active ? 'bg-fog text-ember-orange' : 'text-graphite hover:bg-fog'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
                   <span>{item.label}</span>
                   {Boolean(item.badge && item.badge > 0) && (
-                    <span className="rounded-full bg-ember-orange px-2 py-0.5 text-[11px] font-extrabold text-paper-white tabular-nums">
+                    <span className="rounded-full bg-ember-orange px-2 py-0.5 text-[11px] font-semibold text-paper-white tabular-nums">
                       {item.badge}
                     </span>
                   )}
@@ -116,9 +107,9 @@ export function MemberShell({
               <button
                 type="button"
                 onClick={onSwitchToAdmin}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-fog px-3.5 py-2 text-xs font-bold text-graphite hover:bg-[#ececec]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-fog px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec]"
               >
-                <LayoutDashboard className="h-4 w-4 text-verdant-green" />
+                <LayoutDashboard className="h-4 w-4 text-[#595959]" />
                 <span className="hidden sm:inline">Mode Kasir</span>
               </button>
             )}
@@ -132,17 +123,19 @@ export function MemberShell({
           <div
             role="status"
             aria-live="polite"
-            className="mb-5 flex flex-col justify-between gap-3 rounded-spirit border border-[#b7ebc8] bg-[#eaf9ef] px-4 py-3.5 sm:flex-row sm:items-center"
+            className="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-[#b7ebc8] bg-paper-white px-4 py-3.5 sm:flex-row sm:items-center"
           >
             <div className="flex items-start gap-3">
-              <PackageCheck className="mt-0.5 h-5 w-5 shrink-0 text-verdant-green" />
+              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eaf9ef] text-verdant-green">
+                <PackageCheck className="h-4 w-4" />
+              </span>
               <div className="text-xs sm:text-sm">
-                <p className="font-extrabold text-verdant-green">
+                <p className="font-semibold text-graphite">
                   {readyOrders.length === 1
                     ? `Pesanan ${readyOrders[0].order_code} sudah SIAP DIAMBIL di loket koperasi!`
                     : `${readyOrders.length} pesanan (${readyOrders.map((o) => o.order_code).join(', ')}) sudah SIAP DIAMBIL di loket koperasi!`}
                 </p>
-                <p className="mt-0.5 text-xs font-medium text-[#2f5e40]">
+                <p className="mt-0.5 text-xs font-normal text-[#595959]">
                   Silakan datang ke loket koperasi dengan menyebutkan kode pesanan Anda.
                 </p>
               </div>
@@ -151,7 +144,7 @@ export function MemberShell({
               <button
                 type="button"
                 onClick={() => setActiveTab('orders')}
-                className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-spirit bg-verdant-green px-4 py-2 text-xs font-bold text-paper-white hover:opacity-95"
+                className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-lg bg-verdant-green px-4 py-2 text-xs font-semibold text-paper-white transition-colors hover:opacity-95"
               >
                 Lihat Pesanan
               </button>
@@ -183,14 +176,14 @@ export function MemberShell({
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-[18px] px-2 py-1 text-[11px] font-bold transition-colors ${
+                className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-semibold transition-colors ${
                   active ? 'text-ember-orange' : 'text-[#737373]'
                 }`}
               >
                 <div className="relative">
                   <Icon className="h-5 w-5" />
                   {Boolean(item.badge && item.badge > 0) && (
-                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ember-orange px-1 text-[10px] font-extrabold text-paper-white tabular-nums">
+                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ember-orange px-1 text-[10px] font-semibold text-paper-white tabular-nums">
                       {item.badge}
                     </span>
                   )}

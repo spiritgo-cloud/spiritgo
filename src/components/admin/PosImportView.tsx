@@ -82,10 +82,7 @@ export function PosImportView() {
         return false;
       }
       if (!q) return true;
-      return (
-        row.kode_barang.toLowerCase().includes(q) ||
-        row.nama_barang.toLowerCase().includes(q)
-      );
+      return row.kode_barang.toLowerCase().includes(q) || row.nama_barang.toLowerCase().includes(q);
     });
   }, [previewFilter, previewQuery, previewRows]);
 
@@ -147,7 +144,10 @@ export function PosImportView() {
       setBulkCategory('');
       setPreviewFilter('all');
       setPreviewQuery('');
-      notify('info', `File "${file.name}" terbaca (${parsed.length} baris). Periksa pratinjau sebelum simpan.`);
+      notify(
+        'info',
+        `File "${file.name}" terbaca (${parsed.length} baris). Periksa pratinjau sebelum simpan.`,
+      );
     } catch (err) {
       notify('error', (err as Error).message || 'Gagal membaca file Excel/CSV.');
     } finally {
@@ -177,8 +177,8 @@ export function PosImportView() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+        <div className="max-w-xl">
           <TwoToneHeading
             accent="Import"
             rest="Stok Harian POS"
@@ -188,13 +188,13 @@ export function PosImportView() {
           />
           <p className="mt-1 text-sm text-[#595959]">
             Unggah langsung file export POS (<code className="font-mono">.xls</code>,{' '}
-            <code className="font-mono">.xlsx</code>, atau <code className="font-mono">.csv</code>) setiap
-            sore tanpa perlu edit kolom.
+            <code className="font-mono">.xlsx</code>, atau <code className="font-mono">.csv</code>)
+            setiap sore tanpa perlu edit kolom.
           </p>
         </div>
 
         <div
-          className="inline-flex self-start rounded-spirit bg-fog p-1 sm:self-auto"
+          className="inline-flex shrink-0 self-start rounded-xl bg-fog p-1 lg:self-auto"
           role="tablist"
           aria-label="Sub-menu Import Stok POS"
         >
@@ -203,8 +203,10 @@ export function PosImportView() {
             role="tab"
             aria-selected={subTab === 'import'}
             onClick={() => setSubTab('import')}
-            className={`min-h-[42px] rounded-spirit px-5 py-2 text-xs font-bold transition-colors ${
-              subTab === 'import' ? 'bg-graphite text-paper-white' : 'text-[#595959] hover:text-graphite'
+            className={`min-h-[40px] rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
+              subTab === 'import'
+                ? 'bg-graphite text-paper-white'
+                : 'text-[#595959] hover:text-graphite'
             }`}
           >
             Import Stok
@@ -214,14 +216,16 @@ export function PosImportView() {
             role="tab"
             aria-selected={subTab === 'history'}
             onClick={() => setSubTab('history')}
-            className={`inline-flex min-h-[42px] items-center gap-2 rounded-spirit px-5 py-2 text-xs font-bold transition-colors ${
-              subTab === 'history' ? 'bg-graphite text-paper-white' : 'text-[#595959] hover:text-graphite'
+            className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
+              subTab === 'history'
+                ? 'bg-graphite text-paper-white'
+                : 'text-[#595959] hover:text-graphite'
             }`}
           >
             <span>Riwayat Import</span>
             {stockImports.length > 0 && (
               <span
-                className={`rounded-spirit px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
                   subTab === 'history'
                     ? 'bg-[#454545] text-paper-white'
                     : 'bg-paper-white text-graphite'
@@ -239,12 +243,12 @@ export function PosImportView() {
           {/* Compact 2-Column Top Workspace */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Left Column: Upload Dropzone + Template Download */}
-            <section className="flex flex-col justify-between gap-4 rounded-spirit border border-hairline bg-paper-white p-5 lg:col-span-6">
-              <label className="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-spirit border-2 border-dashed border-border-strong bg-fog px-5 py-6 text-center transition-colors hover:border-ember-orange">
+            <section className="flex flex-col justify-between gap-4 rounded-2xl border border-hairline bg-paper-white p-5 lg:col-span-6">
+              <label className="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border-strong bg-fog px-5 py-6 text-center transition-colors hover:border-ember-orange">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-paper-white text-ember-orange">
                   <Upload className="h-5 w-5" />
                 </div>
-                <p className="mt-3 text-sm font-bold text-graphite">
+                <p className="mt-3 text-sm font-semibold text-graphite">
                   {parsing
                     ? 'Membaca file POS...'
                     : 'Pilih atau letakkan file .xls / .xlsx / .csv hasil export POS'}
@@ -273,7 +277,7 @@ export function PosImportView() {
                 <button
                   type="button"
                   onClick={() => void downloadSamplePosTemplate()}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-fog px-4 py-2 text-xs font-bold text-graphite hover:bg-[#ececec]"
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-fog px-4 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec]"
                 >
                   <Download className="h-4 w-4 text-ember-orange" />
                   <span>Unduh Template POS (.xlsx)</span>
@@ -282,10 +286,10 @@ export function PosImportView() {
             </section>
 
             {/* Right Column: HPP Pricing Policy & Sync Rules Summary */}
-            <section className="flex flex-col justify-between gap-4 rounded-spirit border border-hairline bg-paper-white p-5 lg:col-span-6">
+            <section className="flex flex-col justify-between gap-4 rounded-2xl border border-hairline bg-paper-white p-5 lg:col-span-6">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-bold text-graphite">
+                  <h2 className="text-sm font-semibold text-graphite">
                     Kebijakan Harga HPP &amp; Aturan Sinkronisasi
                   </h2>
                   <p className="mt-0.5 text-xs text-[#595959]">
@@ -294,7 +298,7 @@ export function PosImportView() {
                   </p>
                 </div>
                 <span
-                  className={`rounded-spirit px-3 py-1 text-[11px] font-bold ${
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
                     hasCostOnlySource
                       ? 'border border-[#f6d9a6] bg-[#fff6e5] text-amber'
                       : 'bg-fog text-[#595959]'
@@ -305,7 +309,7 @@ export function PosImportView() {
               </div>
 
               <div
-                className={`space-y-3 rounded-spirit border bg-fog p-4 text-xs text-graphite ${
+                className={`space-y-3 rounded-xl border bg-fog p-4 text-xs text-graphite ${
                   hasCostOnlySource ? 'border-[#f5dca8]' : 'border-hairline'
                 }`}
               >
@@ -317,7 +321,8 @@ export function PosImportView() {
                     className="mt-0.5 h-4 w-4 shrink-0 accent-ember-orange"
                   />
                   <span>
-                    Pertahankan harga jual SpiritGo untuk produk lama (hanya perbarui stok &amp; nama)
+                    Pertahankan harga jual SpiritGo untuk produk lama (hanya perbarui stok &amp;
+                    nama)
                   </span>
                 </label>
 
@@ -332,7 +337,7 @@ export function PosImportView() {
                     max={200}
                     value={costMarginPercent}
                     onChange={(e) => setCostMarginPercent(Math.max(0, Number(e.target.value) || 0))}
-                    className="min-h-[42px] w-full rounded-spirit border border-hairline bg-paper-white px-4 font-bold text-graphite tabular-nums focus:border-ember-orange focus:outline-none sm:w-36"
+                    className="min-h-[40px] w-full rounded-lg border border-hairline bg-paper-white px-4 font-semibold text-graphite tabular-nums focus:border-ember-orange focus:outline-none sm:w-36"
                   />
                 </div>
               </div>
@@ -353,17 +358,23 @@ export function PosImportView() {
 
           {/* Full-width Preview Table */}
           {previewRows.length > 0 && (
-            <section className="space-y-4 rounded-spirit border border-hairline bg-paper-white p-5">
+            <section className="space-y-4 rounded-2xl border border-hairline bg-paper-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <FileSpreadsheet className="h-5 w-5 text-ember-orange" />
                   <div>
-                    <h2 className="text-base font-bold text-graphite">Pratinjau: {fileName}</h2>
-                    <div className="mt-0.5 flex flex-wrap gap-3 text-xs font-bold">
-                      <span className="text-sky-blue tabular-nums">{summary.updates} Update Stok</span>
-                      <span className="text-verdant-green tabular-nums">{summary.inserts} Produk Baru</span>
+                    <h2 className="text-base font-semibold text-graphite">Pratinjau: {fileName}</h2>
+                    <div className="mt-0.5 flex flex-wrap gap-3 text-xs font-semibold">
+                      <span className="text-sky-blue tabular-nums">
+                        {summary.updates} Update Stok
+                      </span>
+                      <span className="text-verdant-green tabular-nums">
+                        {summary.inserts} Produk Baru
+                      </span>
                       {summary.invalids > 0 && (
-                        <span className="text-alert-red tabular-nums">{summary.invalids} Baris Error</span>
+                        <span className="text-alert-red tabular-nums">
+                          {summary.invalids} Baris Error
+                        </span>
                       )}
                     </div>
                   </div>
@@ -376,7 +387,7 @@ export function PosImportView() {
                       setRawPreviewRows([]);
                       setFileName('');
                     }}
-                    className="min-h-[44px] rounded-spirit bg-fog px-4 py-2 text-xs font-bold text-graphite"
+                    className="min-h-[40px] rounded-lg bg-fog px-4 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec]"
                   >
                     Batal
                   </button>
@@ -384,7 +395,7 @@ export function PosImportView() {
                     type="button"
                     disabled={committing || summary.updates + summary.inserts === 0}
                     onClick={() => void handleCommit()}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-verdant-green px-5 py-2 text-xs font-bold text-paper-white hover:opacity-95 disabled:opacity-50"
+                    className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-verdant-green px-5 py-2 text-xs font-semibold text-paper-white transition-opacity hover:opacity-95 disabled:opacity-50"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     <span>
@@ -397,242 +408,250 @@ export function PosImportView() {
               </div>
 
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  ['all', `Semua (${previewRows.length})`],
-                  ['update', `Update (${summary.updates})`],
-                  ['insert', `Baru (${summary.inserts})`],
-                  ['uncategorized', `Perlu Kategori (${summary.uncategorized})`],
-                  ['invalid', `Error (${summary.invalids})`],
-                ] as Array<[PreviewFilter, string]>
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setPreviewFilter(id)}
-                  className={`min-h-[36px] rounded-spirit px-3.5 py-1 text-xs font-bold ${
-                    previewFilter === id
-                      ? 'bg-graphite text-paper-white'
-                      : 'bg-fog text-graphite hover:bg-[#ececec]'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <input
-              type="search"
-              value={previewQuery}
-              onChange={(e) => setPreviewQuery(e.target.value)}
-              placeholder="Cari kode / nama di pratinjau..."
-              className="min-h-[38px] rounded-spirit bg-fog px-4 text-xs font-medium text-graphite placeholder:text-[#737373] sm:w-64"
-            />
-          </div>
-
-          {selectedRowIndices.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-spirit bg-[#fff1eb] px-4 py-3 text-xs">
-              <span className="font-bold text-ember-orange tabular-nums">
-                {selectedRowIndices.length} baris pratinjau dipilih
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label="Pilih kategori massal pratinjau"
-                  value={bulkCategory}
-                  onChange={(e) => setBulkCategory(e.target.value)}
-                  className="min-h-[38px] rounded-spirit bg-paper-white px-3 font-semibold text-graphite"
-                >
-                  <option value="">Pilih kategori tujuan...</option>
-                  {categoryNames.map((catName) => (
-                    <option key={catName} value={catName}>
-                      {catName}
-                    </option>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      ['all', `Semua (${previewRows.length})`],
+                      ['update', `Update (${summary.updates})`],
+                      ['insert', `Baru (${summary.inserts})`],
+                      ['uncategorized', `Perlu Kategori (${summary.uncategorized})`],
+                      ['invalid', `Error (${summary.invalids})`],
+                    ] as Array<[PreviewFilter, string]>
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setPreviewFilter(id)}
+                      className={`min-h-[40px] rounded-lg px-3.5 py-1 text-xs font-semibold transition-colors ${
+                        previewFilter === id
+                          ? 'bg-graphite text-paper-white'
+                          : 'bg-fog text-graphite hover:bg-[#ececec]'
+                      }`}
+                    >
+                      {label}
+                    </button>
                   ))}
-                </select>
-                <button
-                  type="button"
-                  disabled={!bulkCategory}
-                  onClick={applyBulkCategory}
-                  className="min-h-[38px] rounded-spirit bg-graphite px-4 font-bold text-paper-white disabled:opacity-40"
-                >
-                  Terapkan Kategori
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedRowIndices([])}
-                  className="min-h-[38px] rounded-spirit bg-paper-white px-3 font-semibold text-graphite"
-                >
-                  Batal
-                </button>
+                </div>
+                <input
+                  type="search"
+                  value={previewQuery}
+                  onChange={(e) => setPreviewQuery(e.target.value)}
+                  placeholder="Cari kode / nama di pratinjau..."
+                  className="min-h-[40px] rounded-lg bg-fog px-4 text-xs font-medium text-graphite placeholder:text-[#737373] sm:w-64"
+                />
               </div>
-            </div>
-          )}
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-hairline text-xs font-bold text-[#737373]">
-                  <th className="w-10 py-3 pr-2">
+              {selectedRowIndices.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-fog px-4 py-3 text-xs">
+                  <span className="font-semibold text-ember-orange tabular-nums">
+                    {selectedRowIndices.length} baris pratinjau dipilih
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label="Pilih kategori massal pratinjau"
+                      value={bulkCategory}
+                      onChange={(e) => setBulkCategory(e.target.value)}
+                      className="min-h-[40px] rounded-lg border border-hairline bg-paper-white px-3 font-semibold text-graphite"
+                    >
+                      <option value="">Pilih kategori tujuan...</option>
+                      {categoryNames.map((catName) => (
+                        <option key={catName} value={catName}>
+                          {catName}
+                        </option>
+                      ))}
+                    </select>
                     <button
                       type="button"
-                      onClick={toggleSelectAllVisible}
-                      aria-label={allVisibleSelected ? 'Batal pilih semua tampil' : 'Pilih semua tampil'}
-                      className="flex h-8 w-8 items-center justify-center rounded-full text-graphite hover:bg-fog"
+                      disabled={!bulkCategory}
+                      onClick={applyBulkCategory}
+                      className="min-h-[40px] rounded-lg bg-graphite px-4 font-semibold text-paper-white transition-colors hover:bg-charcoal disabled:opacity-40"
                     >
-                      {allVisibleSelected ? (
-                        <CheckSquare className="h-4 w-4 text-ember-orange" />
-                      ) : (
-                        <Square className="h-4 w-4 text-[#737373]" />
-                      )}
+                      Terapkan Kategori
                     </button>
-                  </th>
-                  <th className="py-3 pr-3">Status</th>
-                  <th className="py-3 pr-3">Kode POS</th>
-                  <th className="py-3 pr-3">Nama Barang</th>
-                  <th className="py-3 pr-3">Kategori (Bisa Diubah)</th>
-                  <th className="py-3 pr-3">Harga Jual SpiritGo</th>
-                  <th className="py-3">Stok Akhir</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline">
-                {visiblePreviewRows.map((row) => {
-                  const checked = selectedRowIndices.includes(row.rowIndex);
-                  const existingCatName = existingProductCatByCode.get(row.kode_barang.toUpperCase());
-                  return (
-                    <tr key={`${row.rowIndex}-${row.kode_barang}`} className="hover:bg-fog/60">
-                      <td className="py-3 pr-2">
-                        {row.action !== 'invalid' && (
-                          <button
-                            type="button"
-                            onClick={() => toggleRowSelection(row.rowIndex)}
-                            aria-label={`Pilih baris ${row.nama_barang}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-graphite hover:bg-fog"
-                          >
-                            {checked ? (
-                              <CheckSquare className="h-4 w-4 text-ember-orange" />
-                            ) : (
-                              <Square className="h-4 w-4 text-[#737373]" />
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRowIndices([])}
+                      className="min-h-[40px] rounded-lg border border-hairline bg-paper-white px-3 font-semibold text-graphite transition-colors hover:bg-fog"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-hairline text-xs font-bold text-[#737373]">
+                      <th className="w-10 py-3 pr-2">
+                        <button
+                          type="button"
+                          onClick={toggleSelectAllVisible}
+                          aria-label={
+                            allVisibleSelected ? 'Batal pilih semua tampil' : 'Pilih semua tampil'
+                          }
+                          className="flex h-8 w-8 items-center justify-center rounded-full text-graphite hover:bg-fog"
+                        >
+                          {allVisibleSelected ? (
+                            <CheckSquare className="h-4 w-4 text-ember-orange" />
+                          ) : (
+                            <Square className="h-4 w-4 text-[#737373]" />
+                          )}
+                        </button>
+                      </th>
+                      <th className="py-3 pr-3">Status</th>
+                      <th className="py-3 pr-3">Kode POS</th>
+                      <th className="py-3 pr-3">Nama Barang</th>
+                      <th className="py-3 pr-3">Kategori (Bisa Diubah)</th>
+                      <th className="py-3 pr-3">Harga Jual SpiritGo</th>
+                      <th className="py-3">Stok Akhir</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {visiblePreviewRows.map((row) => {
+                      const checked = selectedRowIndices.includes(row.rowIndex);
+                      const existingCatName = existingProductCatByCode.get(
+                        row.kode_barang.toUpperCase(),
+                      );
+                      return (
+                        <tr key={`${row.rowIndex}-${row.kode_barang}`} className="hover:bg-fog/60">
+                          <td className="py-3 pr-2">
+                            {row.action !== 'invalid' && (
+                              <button
+                                type="button"
+                                onClick={() => toggleRowSelection(row.rowIndex)}
+                                aria-label={`Pilih baris ${row.nama_barang}`}
+                                className="flex h-8 w-8 items-center justify-center rounded-full text-graphite hover:bg-fog"
+                              >
+                                {checked ? (
+                                  <CheckSquare className="h-4 w-4 text-ember-orange" />
+                                ) : (
+                                  <Square className="h-4 w-4 text-[#737373]" />
+                                )}
+                              </button>
                             )}
-                          </button>
-                        )}
-                      </td>
-                      <td className="py-3 pr-3">
-                        {row.action === 'update' && (
-                          <span className="rounded-spirit bg-[#e6f7fc] px-2.5 py-1 text-[11px] font-bold text-sky-blue">
-                            Update
-                          </span>
-                        )}
-                        {row.action === 'insert' && (
-                          <span className="rounded-spirit bg-[#eaf9ef] px-2.5 py-1 text-[11px] font-bold text-verdant-green">
-                            Baru
-                          </span>
-                        )}
-                        {row.action === 'invalid' && (
-                          <span
-                            title={row.error}
-                            className="inline-flex items-center gap-1 rounded-spirit bg-[#ffecef] px-2.5 py-1 text-[11px] font-bold text-alert-red"
-                          >
-                            <AlertTriangle className="h-3 w-3" /> Error
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 pr-3 font-mono text-xs font-bold text-graphite">
-                        {row.kode_barang}
-                      </td>
-                      <td className="py-3 pr-3 font-semibold text-graphite">
-                        {row.nama_barang}
-                        {row.error && (
-                          <p className="text-[11px] font-medium text-alert-red">{row.error}</p>
-                        )}
-                      </td>
-                      <td className="py-3 pr-3 text-xs">
-                        {row.action === 'invalid' ? (
-                          <span className="text-[#737373]">-</span>
-                        ) : (
-                          <select
-                            aria-label={`Kategori untuk ${row.nama_barang}`}
-                            value={row.kategori ?? ''}
-                            onChange={(e) =>
-                              setCategoryOverrides((prev) => ({
-                                ...prev,
-                                [row.rowIndex]: e.target.value,
-                              }))
-                            }
-                            className="min-h-[36px] rounded-spirit border border-hairline bg-paper-white px-2.5 py-1 text-xs font-semibold text-graphite"
-                          >
+                          </td>
+                          <td className="py-3 pr-3">
                             {row.action === 'update' && (
-                              <option value="">
-                                {existingCatName ? `Tetap (${existingCatName})` : 'Tetap'}
-                              </option>
+                              <span className="rounded-lg bg-[#e6f7fc] px-2.5 py-1 text-[11px] font-semibold text-sky-blue">
+                                Update
+                              </span>
                             )}
-                            {categoryNames.map((catName) => (
-                              <option key={catName} value={catName}>
-                                {catName}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      </td>
-                    <td className="py-3 pr-3 font-bold text-graphite tabular-nums">
-                      {row.prevHarga !== undefined && row.prevHarga !== row.harga_satuan ? (
-                        <span>
-                          <span className="mr-1.5 text-xs font-normal text-[#737373] line-through">
-                            {formatRupiah(row.prevHarga)}
-                          </span>
-                          <span className="text-ember-orange">{formatRupiah(row.harga_satuan)}</span>
-                        </span>
-                      ) : (
-                        <span>
-                          {formatRupiah(row.harga_satuan)}
-                          {row.priceSource === 'cost' && row.rawHargaFile !== undefined && (
-                            <span className="block text-[11px] font-medium text-[#737373]">
-                              Beli POS: {formatRupiah(row.rawHargaFile)}
-                            </span>
-                          )}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 font-extrabold text-graphite tabular-nums">
-                      {row.prevStok !== undefined ? (
-                        <span>
-                          <span className="text-xs font-semibold text-[#737373]">{row.prevStok} → </span>
-                          <span className="text-verdant-green">{row.stok_akhir}</span>
-                        </span>
-                      ) : (
-                        <span>
-                          {row.stok_akhir}
-                          {row.fractionalStockFrom !== undefined && (
-                            <span className="ml-1 text-[11px] font-medium text-[#737373]">
-                              (POS: {row.fractionalStockFrom})
-                            </span>
-                          )}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+                            {row.action === 'insert' && (
+                              <span className="rounded-lg bg-[#eaf9ef] px-2.5 py-1 text-[11px] font-semibold text-verdant-green">
+                                Baru
+                              </span>
+                            )}
+                            {row.action === 'invalid' && (
+                              <span
+                                title={row.error}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#ffecef] px-2.5 py-1 text-[11px] font-semibold text-alert-red"
+                              >
+                                <AlertTriangle className="h-3 w-3" /> Error
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 pr-3 font-mono text-xs font-semibold text-graphite">
+                            {row.kode_barang}
+                          </td>
+                          <td className="py-3 pr-3 font-semibold text-graphite">
+                            {row.nama_barang}
+                            {row.error && (
+                              <p className="text-[11px] font-medium text-alert-red">{row.error}</p>
+                            )}
+                          </td>
+                          <td className="py-3 pr-3 text-xs">
+                            {row.action === 'invalid' ? (
+                              <span className="text-[#737373]">-</span>
+                            ) : (
+                              <select
+                                aria-label={`Kategori untuk ${row.nama_barang}`}
+                                value={row.kategori ?? ''}
+                                onChange={(e) =>
+                                  setCategoryOverrides((prev) => ({
+                                    ...prev,
+                                    [row.rowIndex]: e.target.value,
+                                  }))
+                                }
+                                className="min-h-[36px] rounded-lg border border-hairline bg-paper-white px-2.5 py-1 text-xs font-semibold text-graphite"
+                              >
+                                {row.action === 'update' && (
+                                  <option value="">
+                                    {existingCatName ? `Tetap (${existingCatName})` : 'Tetap'}
+                                  </option>
+                                )}
+                                {categoryNames.map((catName) => (
+                                  <option key={catName} value={catName}>
+                                    {catName}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </td>
+                          <td className="py-3 pr-3 font-semibold text-graphite tabular-nums">
+                            {row.prevHarga !== undefined && row.prevHarga !== row.harga_satuan ? (
+                              <span>
+                                <span className="mr-1.5 text-xs font-normal text-[#737373] line-through">
+                                  {formatRupiah(row.prevHarga)}
+                                </span>
+                                <span className="text-ember-orange">
+                                  {formatRupiah(row.harga_satuan)}
+                                </span>
+                              </span>
+                            ) : (
+                              <span>
+                                {formatRupiah(row.harga_satuan)}
+                                {row.priceSource === 'cost' && row.rawHargaFile !== undefined && (
+                                  <span className="block text-[11px] font-medium text-[#737373]">
+                                    Beli POS: {formatRupiah(row.rawHargaFile)}
+                                  </span>
+                                )}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 font-semibold text-graphite tabular-nums">
+                            {row.prevStok !== undefined ? (
+                              <span>
+                                <span className="text-xs font-semibold text-[#737373]">
+                                  {row.prevStok} →{' '}
+                                </span>
+                                <span className="text-verdant-green">{row.stok_akhir}</span>
+                              </span>
+                            ) : (
+                              <span>
+                                {row.stok_akhir}
+                                {row.fractionalStockFrom !== undefined && (
+                                  <span className="ml-1 text-[11px] font-medium text-[#737373]">
+                                    (POS: {row.fractionalStockFrom})
+                                  </span>
+                                )}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
         </div>
       ) : (
         /* Riwayat Import */
-        <section className="space-y-4 rounded-spirit border border-hairline bg-paper-white p-5">
+        <section className="space-y-4 rounded-2xl border border-hairline bg-paper-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <History className="h-4 w-4 text-ember-orange" />
-              <h2 className="text-sm font-bold text-graphite">Riwayat Sinkronisasi Stok POS</h2>
+              <h2 className="text-sm font-semibold text-graphite">Riwayat Sinkronisasi Stok POS</h2>
             </div>
-            <span className="rounded-spirit bg-fog px-3 py-1 text-xs font-bold text-[#595959] tabular-nums">
+            <span className="rounded-lg bg-fog px-3 py-1 text-xs font-semibold text-[#595959] tabular-nums">
               {stockImports.length} catatan
             </span>
           </div>
 
           {stockImports.length === 0 ? (
-            <p className="rounded-spirit bg-fog px-4 py-4 text-xs text-[#595959]">
+            <p className="rounded-xl bg-fog px-4 py-4 text-xs text-[#595959]">
               Belum ada riwayat unggah POS.
             </p>
           ) : (
@@ -640,15 +659,15 @@ export function PosImportView() {
               {stockImports.map((imp) => (
                 <div
                   key={imp.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-spirit bg-fog px-4 py-3 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-fog px-4 py-3 text-xs"
                 >
                   <div>
-                    <span className="font-bold text-graphite">{imp.file_name}</span>
+                    <span className="font-semibold text-graphite">{imp.file_name}</span>
                     <span className="ml-2 text-[#737373] tabular-nums">
                       {formatDateTimeShort(imp.created_at)}
                     </span>
                   </div>
-                  <div className="flex gap-3 font-bold tabular-nums">
+                  <div className="flex gap-3 font-semibold tabular-nums">
                     <span className="text-sky-blue">{imp.updated_count} diperbarui</span>
                     <span className="text-verdant-green">{imp.inserted_count} baru</span>
                   </div>

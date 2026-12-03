@@ -14,7 +14,7 @@ export function OrderItemsSummary({
 
   if (items.length === 0) {
     return (
-      <div className="rounded-[18px] bg-fog px-4 py-3 text-xs font-medium text-[#737373]">
+      <div className="rounded-xl bg-fog px-4 py-3 text-xs font-medium text-[#737373]">
         Rincian barang tidak tersedia.
       </div>
     );
@@ -22,9 +22,9 @@ export function OrderItemsSummary({
 
   return (
     <div className="space-y-2">
-      <div className="rounded-[20px] bg-fog px-3.5 py-2">
-        <div className="flex items-center justify-between border-b border-hairline pb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#737373]">
-          <span>Rincian Pesanan</span>
+      <div className="rounded-xl bg-fog px-3.5 py-2.5">
+        <div className="flex items-center justify-between border-b border-hairline pb-1.5 text-xs font-medium text-[#737373]">
+          <span>Rincian pesanan</span>
           <span className="tabular-nums">
             {items.length} jenis · {totalPcs} pcs
           </span>
@@ -38,14 +38,14 @@ export function OrderItemsSummary({
               }`}
             >
               <div className="min-w-0 flex-1">
-                <p className="font-semibold leading-snug text-graphite">
+                <p className="font-medium leading-snug text-graphite">
                   {item.nama_barang_snapshot}
                 </p>
-                <p className="mt-0.5 text-[11px] font-medium text-[#737373] tabular-nums">
+                <p className="mt-0.5 text-[11px] text-[#737373] tabular-nums">
                   {item.kategori_snapshot} · {item.qty} × {formatRupiah(item.harga_saat_pesan)}
                 </p>
               </div>
-              <span className="shrink-0 font-bold text-graphite tabular-nums">
+              <span className="shrink-0 font-semibold text-graphite tabular-nums">
                 {formatRupiah(item.harga_saat_pesan * item.qty)}
               </span>
             </li>
@@ -54,8 +54,9 @@ export function OrderItemsSummary({
       </div>
 
       {notes?.trim() && (
-        <p className="rounded-[16px] bg-[#fff6e5] px-3.5 py-2 text-xs font-medium text-amber">
-          Catatan: <span className="font-semibold">{notes}</span>
+        <p className="rounded-lg border border-[#f5dca8] bg-paper-white px-3.5 py-2 text-xs text-[#595959]">
+          <span className="font-semibold text-amber">Catatan:</span>{' '}
+          <span className="font-medium text-graphite">{notes}</span>
         </p>
       )}
     </div>

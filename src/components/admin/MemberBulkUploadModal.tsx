@@ -110,10 +110,10 @@ export function MemberBulkUploadModal({
       aria-modal="true"
       aria-labelledby="bulk-member-title"
     >
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-spirit border border-hairline bg-paper-white p-6">
+      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl border border-hairline bg-paper-white p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 id="bulk-member-title" className="text-lg font-bold text-graphite">
+            <h2 id="bulk-member-title" className="text-lg font-semibold text-graphite">
               Upload Massal Data Anggota
             </h2>
             <p className="mt-1 text-xs font-medium text-[#595959]">
@@ -122,7 +122,8 @@ export function MemberBulkUploadModal({
               dengan kolom <code className="font-mono">nik</code>,{' '}
               <code className="font-mono">nama_lengkap</code>,{' '}
               <code className="font-mono">no_wa</code>, <code className="font-mono">role</code>, dan{' '}
-              <code className="font-mono">password</code>. NIK yang sudah terdaftar otomatis dilewati.
+              <code className="font-mono">password</code>. NIK yang sudah terdaftar otomatis
+              dilewati.
             </p>
           </div>
           <button
@@ -141,7 +142,7 @@ export function MemberBulkUploadModal({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <label
                 htmlFor="member-bulk-file"
-                className={`flex flex-1 cursor-pointer items-center gap-3 rounded-spirit border-2 border-dashed border-border-strong bg-fog px-5 py-4 transition-colors hover:border-ember-orange ${
+                className={`flex flex-1 cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-border-strong bg-fog px-5 py-4 transition-colors hover:border-ember-orange ${
                   importing ? 'pointer-events-none opacity-60' : ''
                 }`}
               >
@@ -149,7 +150,7 @@ export function MemberBulkUploadModal({
                   <Upload className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-graphite">
+                  <p className="truncate text-sm font-semibold text-graphite">
                     {parsing
                       ? 'Membaca file anggota...'
                       : fileName || 'Pilih file spreadsheet anggota (.xlsx, .xls, .csv)'}
@@ -178,7 +179,7 @@ export function MemberBulkUploadModal({
                 type="button"
                 disabled={importing}
                 onClick={() => void handleTemplateDownload()}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-spirit bg-fog px-4 py-2.5 text-xs font-bold text-graphite hover:bg-[#ececec] disabled:opacity-50"
+                className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-lg bg-fog px-4 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec] disabled:opacity-50"
               >
                 <Download className="h-4 w-4 text-ember-orange" />
                 <span>Template (.xlsx)</span>
@@ -187,16 +188,16 @@ export function MemberBulkUploadModal({
           )}
 
           {importing && (
-            <div className="space-y-2 rounded-spirit border border-hairline bg-fog p-4">
-              <div className="flex items-center justify-between text-xs font-bold text-graphite">
+            <div className="space-y-2 rounded-xl border border-hairline bg-fog p-4">
+              <div className="flex items-center justify-between text-xs font-semibold text-graphite">
                 <span>Menambahkan akun anggota baru secara bertahap...</span>
                 <span className="tabular-nums">
                   {progress.processed} / {progress.total} diproses
                 </span>
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-spirit bg-paper-white">
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-paper-white">
                 <div
-                  className="h-full rounded-spirit bg-ember-orange transition-all"
+                  className="h-full rounded-full bg-ember-orange transition-[width]"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
@@ -204,32 +205,34 @@ export function MemberBulkUploadModal({
           )}
 
           {importResult && (
-            <div className="space-y-3 rounded-spirit border border-hairline bg-fog p-4">
-              <div className="flex items-center gap-2 text-sm font-bold text-graphite">
+            <div className="space-y-3 rounded-xl border border-hairline bg-fog p-4">
+              <div className="flex items-center gap-2 text-sm font-semibold text-graphite">
                 <CheckCircle2 className="h-5 w-5 text-verdant-green" />
                 <span>Ringkasan Upload Massal Anggota</span>
               </div>
-              <div className="flex flex-wrap gap-2 text-xs font-bold">
-                <span className="rounded-spirit bg-[#eaf9ef] px-3 py-1.5 text-verdant-green tabular-nums">
+              <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                <span className="rounded-lg bg-[#eaf9ef] px-3 py-1.5 text-verdant-green tabular-nums">
                   {importResult.created} Berhasil Ditambahkan
                 </span>
-                <span className="rounded-spirit bg-[#fff6e5] px-3 py-1.5 text-amber tabular-nums">
+                <span className="rounded-lg bg-[#fff6e5] px-3 py-1.5 text-amber tabular-nums">
                   {importResult.skipped} Dilewati (NIK Terdaftar)
                 </span>
                 {importResult.failed.length > 0 && (
-                  <span className="rounded-spirit bg-[#ffecef] px-3 py-1.5 text-alert-red tabular-nums">
+                  <span className="rounded-lg bg-[#ffecef] px-3 py-1.5 text-alert-red tabular-nums">
                     {importResult.failed.length} Gagal Diproses
                   </span>
                 )}
               </div>
               {importResult.failed.length > 0 && (
-                <div className="space-y-2 rounded-spirit border border-[#f5c2c7] bg-paper-white p-4 text-xs text-graphite">
+                <div className="space-y-2 rounded-xl border border-[#f5c2c7] bg-paper-white p-4 text-xs text-graphite">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-spirit border border-[#f5c2c7] bg-[#ffecef] px-2.5 py-0.5 text-[11px] font-bold text-alert-red">
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-[#f5c2c7] bg-[#ffecef] px-2.5 py-0.5 text-[11px] font-semibold text-alert-red">
                       <AlertTriangle className="h-3 w-3" />
                       Gagal Simpan
                     </span>
-                    <p className="font-bold text-graphite">Detail baris gagal saat penyimpanan:</p>
+                    <p className="font-semibold text-graphite">
+                      Detail baris gagal saat penyimpanan:
+                    </p>
                   </div>
                   <ul className="list-disc space-y-1 pl-4 text-[#595959]">
                     {importResult.failed.map((item) => (
@@ -246,27 +249,27 @@ export function MemberBulkUploadModal({
           {previewRows.length > 0 && !importResult && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-graphite">
+                <div className="flex items-center gap-2 text-xs font-semibold text-graphite">
                   <FileSpreadsheet className="h-4 w-4 text-ember-orange" />
                   <span>Pratinjau Data ({previewRows.length} baris terbaca)</span>
                 </div>
-                <div className="flex flex-wrap gap-2 text-xs font-bold">
-                  <span className="rounded-spirit bg-[#eaf9ef] px-3 py-1 text-verdant-green tabular-nums">
+                <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                  <span className="rounded-lg bg-[#eaf9ef] px-3 py-1 text-verdant-green tabular-nums">
                     {summary.createCount} Baru
                   </span>
-                  <span className="rounded-spirit bg-[#fff6e5] px-3 py-1 text-amber tabular-nums">
+                  <span className="rounded-lg bg-[#fff6e5] px-3 py-1 text-amber tabular-nums">
                     {summary.skipCount} Dilewati (NIK Terdaftar)
                   </span>
-                  <span className="rounded-spirit bg-[#ffecef] px-3 py-1 text-alert-red tabular-nums">
+                  <span className="rounded-lg bg-[#ffecef] px-3 py-1 text-alert-red tabular-nums">
                     {summary.invalidCount} Error
                   </span>
                 </div>
               </div>
 
-              <div className="max-h-[300px] overflow-auto rounded-spirit border border-hairline">
+              <div className="max-h-[300px] overflow-auto rounded-xl border border-hairline">
                 <table className="w-full min-w-[680px] text-left text-xs">
                   <thead className="sticky top-0 bg-fog text-[#737373]">
-                    <tr className="border-b border-hairline font-bold">
+                    <tr className="border-b border-hairline font-semibold">
                       <th className="px-3 py-2.5">Baris</th>
                       <th className="px-3 py-2.5">Status</th>
                       <th className="px-3 py-2.5">NIK</th>
@@ -284,22 +287,22 @@ export function MemberBulkUploadModal({
                         </td>
                         <td className="px-3 py-2.5">
                           {row.action === 'create' && (
-                            <span className="inline-flex items-center gap-1 rounded-spirit bg-[#eaf9ef] px-2.5 py-1 text-[11px] font-bold text-verdant-green">
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#eaf9ef] px-2.5 py-1 text-[11px] font-semibold text-verdant-green">
                               <CheckCircle2 className="h-3 w-3" /> Baru
                             </span>
                           )}
                           {row.action === 'skip' && (
-                            <span className="inline-flex items-center gap-1 rounded-spirit bg-[#fff6e5] px-2.5 py-1 text-[11px] font-bold text-amber">
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#fff6e5] px-2.5 py-1 text-[11px] font-semibold text-amber">
                               <SkipForward className="h-3 w-3" /> Dilewati
                             </span>
                           )}
                           {row.action === 'invalid' && (
-                            <span className="inline-flex items-center gap-1 rounded-spirit bg-[#ffecef] px-2.5 py-1 text-[11px] font-bold text-alert-red">
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#ffecef] px-2.5 py-1 text-[11px] font-semibold text-alert-red">
                               <AlertTriangle className="h-3 w-3" /> Error
                             </span>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 font-mono font-bold text-graphite tabular-nums">
+                        <td className="px-3 py-2.5 font-mono font-semibold text-graphite tabular-nums">
                           {row.nik}
                         </td>
                         <td className="px-3 py-2.5 font-semibold text-graphite">
@@ -309,7 +312,7 @@ export function MemberBulkUploadModal({
                           {row.no_wa || '-'}
                         </td>
                         <td className="px-3 py-2.5">
-                          <span className="rounded-spirit bg-fog px-2.5 py-0.5 text-[11px] font-bold text-graphite">
+                          <span className="rounded-lg bg-fog px-2.5 py-0.5 text-[11px] font-semibold text-graphite">
                             {row.role === 'admin' ? 'Admin / Kasir' : 'Anggota'}
                           </span>
                         </td>
@@ -338,7 +341,7 @@ export function MemberBulkUploadModal({
             <button
               type="button"
               onClick={resetAndClose}
-              className="min-h-[44px] rounded-spirit bg-graphite px-5 py-2.5 text-xs font-bold text-paper-white hover:bg-charcoal"
+              className="min-h-[40px] rounded-lg bg-graphite px-5 py-2 text-xs font-semibold text-paper-white transition-colors hover:bg-charcoal"
             >
               Selesai &amp; Tutup
             </button>
@@ -348,7 +351,7 @@ export function MemberBulkUploadModal({
                 type="button"
                 disabled={importing}
                 onClick={resetAndClose}
-                className="min-h-[44px] rounded-spirit bg-fog px-5 py-2.5 text-xs font-bold text-graphite hover:bg-[#ececec] disabled:opacity-50"
+                className="min-h-[40px] rounded-lg bg-fog px-5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec] disabled:opacity-50"
               >
                 Batal
               </button>
@@ -356,7 +359,7 @@ export function MemberBulkUploadModal({
                 type="button"
                 disabled={importing || summary.createCount === 0}
                 onClick={() => void handleCommit()}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-ember-orange px-5 py-2.5 text-xs font-bold text-paper-white hover:bg-signal-red-orange disabled:opacity-50"
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-ember-orange px-5 py-2 text-xs font-semibold text-paper-white transition-colors hover:bg-signal-red-orange disabled:opacity-50"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 <span className="tabular-nums">

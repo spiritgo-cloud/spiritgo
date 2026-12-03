@@ -148,8 +148,8 @@ export function MembersView() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+        <div className="max-w-xl">
           <TwoToneHeading
             accent="Data"
             rest="Anggota Koperasi"
@@ -163,7 +163,7 @@ export function MembersView() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -171,25 +171,25 @@ export function MembersView() {
                 notify('error', err.message || 'Gagal mengunduh template Excel.'),
               );
             }}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-fog px-4 py-2.5 text-xs font-bold text-graphite hover:bg-[#ececec]"
+            className="inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
           >
-            <Download className="h-4 w-4 text-ember-orange" />
+            <Download className="h-4 w-4 text-[#595959]" />
             <span>Unduh Template (.xlsx)</span>
           </button>
 
           <button
             type="button"
             onClick={() => setBulkModalOpen(true)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-graphite px-4 py-2.5 text-xs font-bold text-paper-white hover:bg-charcoal"
+            className="inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
           >
-            <Upload className="h-4 w-4" />
+            <Upload className="h-4 w-4 text-[#595959]" />
             <span>Upload Massal</span>
           </button>
 
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-ember-orange px-5 py-2.5 text-xs font-bold text-paper-white hover:bg-signal-red-orange"
+            className="inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-lg bg-ember-orange px-4 py-2 text-xs font-semibold text-paper-white transition-colors hover:bg-signal-red-orange"
           >
             <UserPlus className="h-4 w-4" />
             <span>Tambah Anggota</span>
@@ -204,11 +204,11 @@ export function MembersView() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Cari nama, NIK, atau no. WA..."
-          className="min-h-[44px] w-full rounded-spirit bg-fog pl-10 pr-4 text-sm text-graphite"
+          className="min-h-[40px] w-full rounded-lg bg-fog pl-10 pr-4 text-sm text-graphite"
         />
       </div>
 
-      <div className="overflow-x-auto rounded-spirit border border-hairline bg-paper-white p-4 pb-24 sm:overflow-visible sm:pb-4">
+      <div className="overflow-x-auto rounded-xl border border-hairline bg-paper-white p-4 pb-24 sm:overflow-visible sm:pb-4">
         <table className="w-full min-w-[680px] text-left text-sm">
           <thead>
             <tr className="border-b border-hairline text-xs font-bold text-[#737373]">
@@ -235,7 +235,7 @@ export function MembersView() {
                   </td>
                   <td className="py-3 pr-3">
                     <span
-                      className={`rounded-spirit px-3 py-1 text-xs font-bold ${
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
                         m.role === 'admin'
                           ? 'bg-[#fff1eb] text-ember-orange'
                           : 'bg-fog text-graphite'
@@ -246,7 +246,7 @@ export function MembersView() {
                   </td>
                   <td className="py-3 pr-3">
                     <span
-                      className={`rounded-spirit px-3 py-1 text-xs font-bold ${
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
                         m.is_active
                           ? 'bg-[#eaf9ef] text-verdant-green'
                           : 'bg-[#ffecef] text-alert-red'
@@ -276,7 +276,7 @@ export function MembersView() {
                         <div
                           role="menu"
                           aria-label={`Menu aksi ${m.nama_lengkap}`}
-                          className={`absolute right-0 z-30 w-48 space-y-1 rounded-[20px] border border-hairline bg-paper-white p-1.5 text-left ${
+                          className={`absolute right-0 z-30 w-48 space-y-1 rounded-xl border border-hairline bg-paper-white p-1.5 text-left ${
                             openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
                           }`}
                         >
@@ -287,7 +287,7 @@ export function MembersView() {
                               setOpenMenuId(null);
                               openEditModal(m);
                             }}
-                            className="flex min-h-[40px] w-full items-center gap-2.5 rounded-[14px] px-3 py-2 text-xs font-bold text-graphite hover:bg-fog"
+                            className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
                           >
                             <Edit3 className="h-3.5 w-3.5 text-ember-orange" />
                             <span>Edit Data</span>
@@ -300,7 +300,7 @@ export function MembersView() {
                               setOpenMenuId(null);
                               openResetModal(m);
                             }}
-                            className="flex min-h-[40px] w-full items-center gap-2.5 rounded-[14px] px-3 py-2 text-xs font-bold text-graphite hover:bg-fog"
+                            className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
                           >
                             <KeyRound className="h-3.5 w-3.5 text-graphite" />
                             <span>Reset PIN</span>
@@ -311,7 +311,7 @@ export function MembersView() {
                               type="button"
                               role="menuitem"
                               disabled
-                              className="flex min-h-[40px] w-full items-center gap-2.5 rounded-[14px] px-3 py-2 text-xs font-semibold text-[#737373] opacity-70"
+                              className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#737373] opacity-70"
                             >
                               <UserCheck className="h-3.5 w-3.5" />
                               <span>Akun Anda (Aktif)</span>
@@ -325,7 +325,7 @@ export function MembersView() {
                                 setOpenMenuId(null);
                                 void handleToggleActive(m);
                               }}
-                              className={`flex min-h-[40px] w-full items-center gap-2.5 rounded-[14px] px-3 py-2 text-xs font-bold disabled:opacity-50 ${
+                              className={`flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
                                 m.is_active
                                   ? 'text-alert-red hover:bg-[#ffecef]'
                                   : 'text-verdant-green hover:bg-[#eaf9ef]'
@@ -363,9 +363,9 @@ export function MembersView() {
           aria-modal="true"
           aria-labelledby="member-form-title"
         >
-          <div className="w-full max-w-md rounded-spirit border border-hairline bg-paper-white p-6">
+          <div className="w-full max-w-md rounded-2xl border border-hairline bg-paper-white p-6">
             <div className="mb-4 flex items-center justify-between">
-              <h2 id="member-form-title" className="text-lg font-bold text-graphite">
+              <h2 id="member-form-title" className="text-lg font-semibold text-graphite">
                 {formMode === 'edit' ? 'Edit Data Anggota' : 'Tambah Anggota Baru'}
               </h2>
               <button
@@ -379,7 +379,10 @@ export function MembersView() {
             </div>
             <form onSubmit={handleFormSubmit} className="space-y-4">
               <div>
-                <label htmlFor="member-nik" className="mb-1 block text-xs font-bold text-graphite">
+                <label
+                  htmlFor="member-nik"
+                  className="mb-1 block text-xs font-semibold text-graphite"
+                >
                   NIK / No. Anggota
                 </label>
                 <input
@@ -389,11 +392,14 @@ export function MembersView() {
                   value={nik}
                   onChange={(e) => setNik(e.target.value)}
                   placeholder="Contoh: 10295"
-                  className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
+                  className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite"
                 />
               </div>
               <div>
-                <label htmlFor="member-name" className="mb-1 block text-xs font-bold text-graphite">
+                <label
+                  htmlFor="member-name"
+                  className="mb-1 block text-xs font-semibold text-graphite"
+                >
                   Nama Lengkap
                 </label>
                 <input
@@ -403,11 +409,14 @@ export function MembersView() {
                   value={nama}
                   onChange={(e) => setNama(e.target.value)}
                   placeholder="Nama karyawan"
-                  className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
+                  className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite"
                 />
               </div>
               <div>
-                <label htmlFor="member-wa" className="mb-1 block text-xs font-bold text-graphite">
+                <label
+                  htmlFor="member-wa"
+                  className="mb-1 block text-xs font-semibold text-graphite"
+                >
                   Nomor WhatsApp
                 </label>
                 <input
@@ -416,12 +425,15 @@ export function MembersView() {
                   value={noWa}
                   onChange={(e) => setNoWa(e.target.value)}
                   placeholder="62812..."
-                  className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
+                  className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite"
                 />
               </div>
               <div className={formMode === 'create' ? 'grid grid-cols-2 gap-3' : ''}>
                 <div>
-                  <label htmlFor="member-role" className="mb-1 block text-xs font-bold text-graphite">
+                  <label
+                    htmlFor="member-role"
+                    className="mb-1 block text-xs font-semibold text-graphite"
+                  >
                     Peran
                   </label>
                   <select
@@ -429,7 +441,7 @@ export function MembersView() {
                     value={role}
                     disabled={editingSelf}
                     onChange={(e) => setRole(e.target.value as UserRole)}
-                    className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite disabled:opacity-60"
+                    className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite disabled:opacity-60"
                   >
                     <option value="anggota">Anggota</option>
                     <option value="admin">Admin / Kasir</option>
@@ -444,7 +456,7 @@ export function MembersView() {
                   <div>
                     <label
                       htmlFor="member-pin-init"
-                      className="mb-1 block text-xs font-bold text-graphite"
+                      className="mb-1 block text-xs font-semibold text-graphite"
                     >
                       PIN / Password Awal
                     </label>
@@ -455,7 +467,7 @@ export function MembersView() {
                       minLength={6}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
+                      className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite"
                     />
                   </div>
                 )}
@@ -463,7 +475,7 @@ export function MembersView() {
               <button
                 type="submit"
                 disabled={saving}
-                className="min-h-[48px] w-full rounded-spirit bg-graphite px-5 py-3 text-sm font-bold text-paper-white disabled:opacity-50"
+                className="min-h-[42px] w-full rounded-lg bg-graphite px-5 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-charcoal disabled:opacity-50"
               >
                 {saving
                   ? 'Menyimpan...'
@@ -484,10 +496,10 @@ export function MembersView() {
           aria-modal="true"
           aria-labelledby="reset-pin-title"
         >
-          <div className="w-full max-w-sm rounded-spirit border border-hairline bg-paper-white p-6">
+          <div className="w-full max-w-sm rounded-2xl border border-hairline bg-paper-white p-6">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <h2 id="reset-pin-title" className="text-lg font-bold text-graphite">
+                <h2 id="reset-pin-title" className="text-lg font-semibold text-graphite">
                   Reset Password / PIN
                 </h2>
                 <p className="text-xs font-medium text-[#595959]">
@@ -507,7 +519,7 @@ export function MembersView() {
               <div>
                 <label
                   htmlFor="reset-pin-input"
-                  className="mb-1 block text-xs font-bold text-graphite"
+                  className="mb-1 block text-xs font-semibold text-graphite"
                 >
                   PIN / Password Baru
                 </label>
@@ -518,13 +530,13 @@ export function MembersView() {
                   minLength={6}
                   value={resetPin}
                   onChange={(e) => setResetPin(e.target.value)}
-                  className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
+                  className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite"
                 />
               </div>
               <button
                 type="submit"
                 disabled={resetting}
-                className="min-h-[48px] w-full rounded-spirit bg-ember-orange px-5 py-3 text-sm font-bold text-paper-white disabled:opacity-50"
+                className="min-h-[42px] w-full rounded-lg bg-ember-orange px-5 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-signal-red-orange disabled:opacity-50"
               >
                 {resetting ? 'Memperbarui...' : 'Perbarui PIN'}
               </button>

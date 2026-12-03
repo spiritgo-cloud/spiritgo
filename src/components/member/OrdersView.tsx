@@ -58,10 +58,7 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
 
   const list = tab === 'active' ? activeOrders : historyOrders;
 
-  const unsentActiveOrders = useMemo(
-    () => getUnsentWhatsAppOrders(activeOrders),
-    [activeOrders],
-  );
+  const unsentActiveOrders = useMemo(() => getUnsentWhatsAppOrders(activeOrders), [activeOrders]);
 
   const combinedWaMessage = useMemo(() => {
     if (!user || unsentActiveOrders.length <= 1) return '';
@@ -112,14 +109,22 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <TwoToneHeading accent="Pesanan" rest="Saya" accentTone="orange" as="h1" className="text-[26px]" />
+        <TwoToneHeading
+          accent="Pesanan"
+          rest="Saya"
+          accentTone="orange"
+          as="h1"
+          className="text-[26px]"
+        />
 
-        <div className="inline-flex rounded-spirit bg-fog p-1">
+        <div className="inline-flex rounded-xl bg-fog p-1">
           <button
             type="button"
             onClick={() => setTab('active')}
-            className={`min-h-[42px] rounded-spirit px-5 py-2 text-sm font-semibold transition-colors ${
-              tab === 'active' ? 'bg-graphite text-paper-white' : 'text-[#595959] hover:text-graphite'
+            className={`min-h-[42px] rounded-lg px-5 py-2 text-sm font-semibold transition-colors ${
+              tab === 'active'
+                ? 'bg-graphite text-paper-white'
+                : 'text-[#595959] hover:text-graphite'
             }`}
           >
             Aktif ({activeOrders.length})
@@ -127,8 +132,10 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
           <button
             type="button"
             onClick={() => setTab('history')}
-            className={`min-h-[42px] rounded-spirit px-5 py-2 text-sm font-semibold transition-colors ${
-              tab === 'history' ? 'bg-graphite text-paper-white' : 'text-[#595959] hover:text-graphite'
+            className={`min-h-[42px] rounded-lg px-5 py-2 text-sm font-semibold transition-colors ${
+              tab === 'history'
+                ? 'bg-graphite text-paper-white'
+                : 'text-[#595959] hover:text-graphite'
             }`}
           >
             Riwayat ({historyOrders.length})
@@ -139,22 +146,28 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
       {tab === 'active' && unsentActiveOrders.length > 1 && user && (
         <section
           aria-label="Kirim gabungan pesanan baru ke WhatsApp Kasir"
-          className="space-y-3 rounded-spirit border border-[#b7ebc9] bg-[#eaf9ef] p-5"
+          className="space-y-3 rounded-2xl border border-[#b7ebc8] bg-paper-white p-5"
         >
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="space-y-1">
-              <p className="text-sm font-extrabold text-verdant-green">
-                {unsentActiveOrders.length} Pesanan Belum Dikirim ke WA Kasir
-              </p>
-              <p className="text-xs font-medium text-[#2f5e40]">
-                Digabung otomatis menjadi 1 pesan rapi agar teks tidak bertumpuk di WhatsApp. Pesanan yang
-                sudah dikirim tidak akan dikirim ulang agar kasir tidak bingung.
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-lg bg-[#eaf9ef] px-2.5 py-0.5 text-[11px] font-semibold text-verdant-green">
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  <span>Siap kirim</span>
+                </span>
+                <p className="text-sm font-semibold text-graphite">
+                  {unsentActiveOrders.length} Pesanan Belum Dikirim ke WA Kasir
+                </p>
+              </div>
+              <p className="text-xs font-normal text-[#595959]">
+                Digabung otomatis menjadi 1 pesan rapi agar teks tidak bertumpuk di WhatsApp.
+                Pesanan yang sudah dikirim tidak akan dikirim ulang agar kasir tidak bingung.
               </p>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {unsentActiveOrders.map((o) => (
                   <span
                     key={o.id}
-                    className="rounded-spirit bg-paper-white px-2.5 py-0.5 text-[11px] font-bold text-graphite tabular-nums"
+                    className="rounded-lg bg-fog px-2.5 py-0.5 text-[11px] font-semibold text-graphite tabular-nums"
                   >
                     {o.order_code}
                   </span>
@@ -168,7 +181,7 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => void handleMarkWaSent(unsentActiveOrders.map((o) => o.id))}
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-spirit bg-verdant-green px-5 py-2.5 text-sm font-bold text-paper-white hover:opacity-95"
+                className="inline-flex min-h-[46px] items-center gap-2 rounded-lg bg-verdant-green px-5 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:opacity-95"
               >
                 <MessageCircle className="h-4 w-4" />
                 <span>Kirim {unsentActiveOrders.length} Pesanan ke WA Kasir</span>
@@ -177,11 +190,11 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#cbeed7] pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
             <button
               type="button"
               onClick={() => setShowCombinedPreview((v) => !v)}
-              className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-bold text-[#2f5e40] hover:text-graphite"
+              className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#595959] transition-colors hover:text-graphite"
             >
               <span>Pratinjau Teks Gabungan</span>
               {showCombinedPreview ? (
@@ -194,7 +207,7 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
             <button
               type="button"
               onClick={() => void handleCopyCombinedAndMark()}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-spirit bg-paper-white px-3.5 py-1.5 text-xs font-bold text-graphite hover:bg-fog"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-fog px-3.5 py-1.5 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec]"
             >
               <Copy className="h-3.5 w-3.5" />
               <span>Salin Teks &amp; Kunci Terkirim</span>
@@ -202,7 +215,7 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
           </div>
 
           {showCombinedPreview && (
-            <pre className="max-h-60 overflow-y-auto whitespace-pre-wrap rounded-[20px] border border-[#cbeed7] bg-paper-white p-4 font-sans text-xs leading-relaxed text-graphite">
+            <pre className="max-h-60 overflow-y-auto whitespace-pre-wrap rounded-xl border border-hairline bg-fog p-4 font-sans text-xs leading-relaxed text-graphite">
               {combinedWaMessage}
             </pre>
           )}
@@ -210,18 +223,18 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
       )}
 
       {tab === 'active' && activeOrders.length > 0 && unsentActiveOrders.length === 0 && (
-        <div className="flex items-center gap-2.5 rounded-spirit bg-fog px-4 py-3 text-xs font-semibold text-[#595959]">
+        <div className="flex items-center gap-2.5 rounded-xl bg-fog px-4 py-3 text-xs font-medium text-[#595959]">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-verdant-green" />
           <span>
-            Semua pesanan aktif sudah dilaporkan ke kasir atau sedang diproses — dikunci otomatis agar tidak
-            terjadi pengiriman WA ganda.
+            Semua pesanan aktif sudah dilaporkan ke kasir atau sedang diproses — dikunci otomatis
+            agar tidak terjadi pengiriman WA ganda.
           </span>
         </div>
       )}
 
       {list.length === 0 ? (
-        <div className="rounded-spirit bg-fog px-6 py-12 text-center">
-          <p className="text-base font-bold text-graphite">
+        <div className="rounded-2xl bg-fog px-6 py-12 text-center">
+          <p className="text-base font-semibold text-graphite">
             {tab === 'active' ? 'Belum ada pesanan aktif' : 'Belum ada riwayat pesanan'}
           </p>
           <p className="mt-1 text-sm text-[#595959]">
@@ -248,16 +261,16 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
             return (
               <article
                 key={order.id}
-                className="rounded-spirit border border-hairline bg-paper-white p-5 space-y-4"
+                className="space-y-4 rounded-xl border border-hairline bg-paper-white p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="text-xl font-extrabold text-graphite tabular-nums">
+                      <span className="text-xl font-semibold text-graphite tabular-nums">
                         {order.order_code}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-spirit px-3 py-1 text-xs font-bold ${meta.pillClass}`}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold ${meta.pillClass}`}
                       >
                         <span
                           className="h-2 w-2 rounded-full"
@@ -266,17 +279,15 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
                         {meta.label}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs font-medium text-[#737373]">
+                    <p className="mt-1 text-xs font-medium text-[#737373] tabular-nums">
                       Dibuat {formatDateTimeShort(order.created_at)}
                     </p>
                   </div>
 
                   {meta.isActive && (
                     <div
-                      className={`inline-flex items-center gap-1.5 rounded-spirit px-3.5 py-1.5 text-xs font-bold tabular-nums ${
-                        countdown.urgent
-                          ? 'bg-[#ffecef] text-alert-red'
-                          : 'bg-fog text-graphite'
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold tabular-nums ${
+                        countdown.urgent ? 'bg-[#ffecef] text-alert-red' : 'bg-fog text-graphite'
                       }`}
                     >
                       <Clock className="h-3.5 w-3.5" />
@@ -291,7 +302,7 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3">
                   <div>
                     <span className="text-xs font-medium text-[#737373]">Total Estimasi</span>
-                    <div className="text-lg font-extrabold text-ember-orange tabular-nums">
+                    <div className="text-lg font-semibold text-ember-orange tabular-nums">
                       {formatRupiah(order.total_harga)}
                     </div>
                   </div>
@@ -305,19 +316,19 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={() => void handleMarkWaSent([order.id])}
-                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-[#eaf9ef] px-4 py-2 text-xs font-bold text-verdant-green hover:bg-[#daf4e3]"
+                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#eaf9ef] px-4 py-2 text-xs font-semibold text-verdant-green transition-colors hover:bg-[#daf4e3]"
                           >
                             <MessageCircle className="h-4 w-4" />
                             <span>Chat WA Kasir</span>
                             <ExternalLink className="h-3.5 w-3.5" />
                           </a>
                         ) : waEligible ? (
-                          <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-[#fff6e5] px-4 py-2 text-xs font-bold text-amber">
+                          <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#fff6e5] px-4 py-2 text-xs font-semibold text-amber">
                             <Clock className="h-3.5 w-3.5" />
                             <span>Masuk antrean WA gabungan</span>
                           </span>
                         ) : (
-                          <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-fog px-4 py-2 text-xs font-semibold text-[#595959] tabular-nums">
+                          <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-fog px-4 py-2 text-xs font-semibold text-[#595959] tabular-nums">
                             <Lock className="h-3.5 w-3.5 shrink-0 text-verdant-green" />
                             <span>{getOrderWaLockLabel(order)}</span>
                           </span>
@@ -330,14 +341,14 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
                                 type="button"
                                 disabled={busyId === order.id}
                                 onClick={() => void handleCancel(order.id)}
-                                className="min-h-[44px] rounded-spirit bg-alert-red px-4 py-2 text-xs font-bold text-paper-white"
+                                className="min-h-[44px] rounded-lg bg-alert-red px-4 py-2 text-xs font-semibold text-paper-white transition-colors"
                               >
                                 Ya, Batalkan
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmCancelId(null)}
-                                className="min-h-[44px] rounded-spirit bg-fog px-3 py-2 text-xs font-semibold text-graphite"
+                                className="min-h-[44px] rounded-lg bg-fog px-3 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec]"
                               >
                                 Tidak
                               </button>
@@ -346,7 +357,7 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
                             <button
                               type="button"
                               onClick={() => setConfirmCancelId(order.id)}
-                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-fog px-4 py-2 text-xs font-bold text-alert-red hover:bg-[#ffecef]"
+                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-fog px-4 py-2 text-xs font-semibold text-alert-red transition-colors hover:bg-[#ffecef]"
                             >
                               <XCircle className="h-4 w-4" />
                               <span>Batalkan</span>
@@ -360,7 +371,7 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
                           repeatOrderToCart(order);
                           onRepeatDone();
                         }}
-                        className="inline-flex min-h-[44px] items-center gap-2 rounded-spirit bg-graphite px-5 py-2 text-xs font-bold text-paper-white hover:bg-charcoal"
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-graphite px-5 py-2 text-xs font-semibold text-paper-white transition-colors hover:bg-charcoal"
                       >
                         <RotateCcw className="h-4 w-4" />
                         <span>Pesan Ulang</span>

@@ -31,10 +31,7 @@ export function AdminShell({
   const [section, setSection] = useState<AdminSection>('orders');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const pendingCount = useMemo(
-    () => orders.filter((o) => o.status === 'PENDING').length,
-    [orders],
-  );
+  const pendingCount = useMemo(() => orders.filter((o) => o.status === 'PENDING').length, [orders]);
 
   const menuItems: Array<{
     id: AdminSection;
@@ -65,11 +62,11 @@ export function AdminShell({
             </button>
           </div>
 
-          <div className="rounded-[20px] bg-paper-white px-4 py-3 text-xs">
-            <div className="font-bold text-graphite">{user?.nama_lengkap}</div>
+          <div className="rounded-xl border border-hairline bg-paper-white px-4 py-3 text-xs">
+            <div className="font-semibold text-graphite">{user?.nama_lengkap}</div>
             <div className="mt-0.5 flex items-center justify-between text-[#737373]">
               <span className="tabular-nums">NIK {user?.nik}</span>
-              <span className="font-bold text-ember-orange">Admin Kasir</span>
+              <span className="font-medium text-[#595959]">Admin Kasir</span>
             </div>
           </div>
 
@@ -85,18 +82,24 @@ export function AdminShell({
                     setSection(item.id);
                     setMobileMenuOpen(false);
                   }}
-                  className={`flex min-h-[46px] w-full items-center justify-between rounded-spirit px-4 py-2.5 text-sm font-bold transition-colors ${
+                  className={`flex min-h-[42px] w-full items-center justify-between rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors ${
                     active
-                      ? 'bg-paper-white text-ember-orange'
-                      : 'text-graphite hover:bg-paper-white/60'
+                      ? 'border-hairline bg-paper-white text-graphite'
+                      : 'border-transparent text-[#595959] hover:bg-paper-white/60 hover:text-graphite'
                   }`}
                 >
                   <span className="flex items-center gap-3">
-                    <Icon className="h-4 w-4" />
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="h-4 w-1 shrink-0 rounded-full bg-ember-orange"
+                      />
+                    )}
+                    <Icon className="h-4 w-4 shrink-0 text-[#595959]" />
                     <span>{item.label}</span>
                   </span>
                   {Boolean(item.badge && item.badge > 0) && (
-                    <span className="rounded-full bg-ember-orange px-2 py-0.5 text-[11px] font-extrabold text-paper-white tabular-nums">
+                    <span className="rounded-full bg-ember-orange px-2 py-0.5 text-[11px] font-semibold text-paper-white tabular-nums">
                       {item.badge}
                     </span>
                   )}
@@ -110,17 +113,17 @@ export function AdminShell({
           <button
             type="button"
             onClick={onSwitchToMember}
-            className="flex min-h-[44px] w-full items-center gap-2.5 rounded-spirit bg-paper-white px-4 py-2 text-xs font-bold text-graphite hover:bg-[#ececec]"
+            className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec]"
           >
-            <ShoppingBag className="h-4 w-4 text-verdant-green" />
+            <ShoppingBag className="h-4 w-4 text-[#595959]" />
             <span>Lihat Katalog Anggota</span>
           </button>
           <button
             type="button"
             onClick={() => void logout()}
-            className="flex min-h-[44px] w-full items-center gap-2.5 rounded-spirit bg-paper-white px-4 py-2 text-xs font-bold text-alert-red hover:bg-[#ffecef]"
+            className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-[#ffecef] hover:text-alert-red"
           >
-            <LogOut className="h-4 w-4" />
+            <LogOut className="h-4 w-4 text-[#595959]" />
             <span>Keluar</span>
           </button>
         </div>

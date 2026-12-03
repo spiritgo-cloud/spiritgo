@@ -11,6 +11,9 @@ dist-ssr/
 # Supabase local CLI cache
 .supabase/
 
+# Local agent issue tracker
+.scratch/
+
 # Logs & OS files
 *.log
 npm-debug.log*

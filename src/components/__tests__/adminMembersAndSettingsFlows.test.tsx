@@ -1,0 +1,331 @@
+import * as XLSX from 'xlsx';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import App from '../../App';
+import { loadSimState } from '../../services/localSimulationAdapter';
+import { setupSpiritGoFlowClock } from './testHelpers';
+
+describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
+  setupSpiritGoFlowClock();
+
+  it('allows admin to use all 3 member management menus: Edit, Reset PIN, and Aktif/Nonaktif', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(adminNav).getByRole('button', { name: /Data Anggota/i }));
+
+    expect(await screen.findByText('Budi Santoso')).toBeInTheDocument();
+    expect(screen.getByText('Rina Wijaya')).toBeInTheDocument();
+
+    // 1. Edit Budi Santoso via three-dot kebab menu
+    await user.click(screen.getByRole('button', { name: /Aksi untuk Budi Santoso/i }));
+    const budiMenu = await screen.findByRole('menu', { name: /Menu aksi Budi Santoso/i });
+    await user.click(within(budiMenu).getByRole('menuitem', { name: /Edit Data/i }));
+
+    const editDialog = await screen.findByRole('dialog');
+    const nameInput = within(editDialog).getByLabelText(/Nama Lengkap/i);
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Budi Hartono');
+    const waInput = within(editDialog).getByLabelText(/Nomor WhatsApp/i);
+    await user.clear(waInput);
+    await user.type(waInput, '6281999888777');
+    await user.click(within(editDialog).getByRole('button', { name: /Simpan Perubahan/i }));
+
+    expect(await screen.findByText('Budi Hartono')).toBeInTheDocument();
+    expect(screen.getByText('6281999888777')).toBeInTheDocument();
+
+    // 2. Reset PIN Rina Wijaya via three-dot kebab menu
+    await user.click(screen.getByRole('button', { name: /Aksi untuk Rina Wijaya/i }));
+    const rinaMenu1 = await screen.findByRole('menu', { name: /Menu aksi Rina Wijaya/i });
+    await user.click(within(rinaMenu1).getByRole('menuitem', { name: /Reset PIN/i }));
+
+    const resetDialog = await screen.findByRole('dialog');
+    expect(within(resetDialog).getByText(/Rina Wijaya · NIK 10294/i)).toBeInTheDocument();
+    const pinInput = within(resetDialog).getByLabelText(/PIN \/ Password Baru/i);
+    await user.clear(pinInput);
+    await user.type(pinInput, '654321');
+    await user.click(within(resetDialog).getByRole('button', { name: /Perbarui PIN/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // 3. Nonaktifkan & Aktifkan kembali Rina Wijaya via three-dot kebab menu
+    await user.click(screen.getByRole('button', { name: /Aksi untuk Rina Wijaya/i }));
+    const rinaMenu2 = await screen.findByRole('menu', { name: /Menu aksi Rina Wijaya/i });
+    await user.click(within(rinaMenu2).getByRole('menuitem', { name: /Nonaktifkan/i }));
+    expect(await screen.findByText('Nonaktif')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Aksi untuk Rina Wijaya/i }));
+    const rinaMenu3 = await screen.findByRole('menu', { name: /Menu aksi Rina Wijaya/i });
+    await user.click(within(rinaMenu3).getByRole('menuitem', { name: /Aktifkan/i }));
+    await waitFor(() => {
+      expect(screen.queryByText('Nonaktif')).not.toBeInTheDocument();
+    });
+  });
+
+  it('allows admin to configure cashier notification volume and clear transactions only after password confirmation', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(adminNav).getByRole('button', { name: /Pengaturan Toko/i }));
+
+    expect(await screen.findByText(/Volume Suara Notifikasi Kasir/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Volume suara notifikasi/i)).toHaveValue('100');
+    expect(
+      screen.queryByRole('button', { name: /Hapus Transaksi Pesanan Saja/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /Pengaturan Database/i }));
+    await user.click(screen.getByRole('button', { name: /Hapus Transaksi Pesanan Saja/i }));
+    const passInput = await screen.findByLabelText(/Masukkan Password Admin untuk Konfirmasi/i);
+
+    await user.type(passInput, 'salah123');
+    await user.click(screen.getByRole('button', { name: /Ya, Hapus Transaksi Pesanan/i }));
+    expect(await screen.findByText(/Password admin salah\./i)).toBeInTheDocument();
+
+    await user.clear(passInput);
+    await user.type(passInput, 'admin123');
+    await user.click(screen.getByRole('button', { name: /Ya, Hapus Transaksi Pesanan/i }));
+    expect(await screen.findByText(/Transaksi pesanan dihapus/i)).toBeInTheDocument();
+
+    // Confirm catalog products are still intact while orders are empty
+    await user.click(
+      within(screen.getByRole('navigation', { name: /Menu Admin Kasir/i })).getByRole('button', {
+        name: /Master Katalog/i,
+      }),
+    );
+    expect(await screen.findByText('Minyak Goreng Bimoli 2L')).toBeInTheDocument();
+  });
+
+  it('allows admin to download template and bulk upload members via Excel with skip/error preview and sequential creation', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(adminNav).getByRole('button', { name: /Data Anggota/i }));
+
+    expect(await screen.findByText('Budi Santoso')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Unduh Template \(\.xlsx\)/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Upload Massal/i }));
+    const dialog = await screen.findByRole('dialog');
+
+    const ws = XLSX.utils.json_to_sheet([
+      {
+        nik: 10301,
+        nama_lengkap: 'Dewi Lestari',
+        no_wa: '081234567890',
+        role: '',
+        password: '',
+      },
+      {
+        nik: '10302',
+        nama_lengkap: 'Andi Kasir',
+        no_wa: '81398765432',
+        role: 'admin',
+        password: 'password88',
+      },
+      {
+        nik: '10293',
+        nama_lengkap: 'Budi Jangan Ditimpa',
+        no_wa: '081100001111',
+        role: 'admin',
+        password: 'password99',
+      },
+      {
+        nik: '10301',
+        nama_lengkap: 'Dewi Duplikat',
+        no_wa: '081200009999',
+        role: 'anggota',
+        password: '123456',
+      },
+      {
+        nik: '10303',
+        nama_lengkap: 'PIN Pendek',
+        no_wa: '',
+        role: 'anggota',
+        password: '123',
+      },
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Anggota');
+    const xlsxBytes = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+    const xlsxFile = new File([xlsxBytes], 'anggota_massal.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+
+    const fileInput = within(dialog).getByLabelText(/Pilih file spreadsheet anggota/i);
+    await user.upload(fileInput, xlsxFile);
+
+    // Preview table renders classifications
+    expect(await within(dialog).findByText('Dewi Lestari')).toBeInTheDocument();
+    expect(within(dialog).getByText('6281234567890')).toBeInTheDocument();
+    expect(within(dialog).getByText('Andi Kasir')).toBeInTheDocument();
+    expect(within(dialog).getByText('Budi Jangan Ditimpa')).toBeInTheDocument();
+    expect(within(dialog).getByText('Dewi Duplikat')).toBeInTheDocument();
+    expect(within(dialog).getByText('PIN Pendek')).toBeInTheDocument();
+
+    expect(within(dialog).getByText(/2 Baru/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/1 Dilewati/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/2 Error/i)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: /Simpan 2 Anggota Baru/i }));
+
+    // Final summary displayed in modal
+    expect(await within(dialog).findByText(/2 Berhasil Ditambahkan/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/1 Dilewati/i)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: /Selesai & Tutup/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // New members appear in table; existing member 10293 remains untouched
+    expect(await screen.findByText('Dewi Lestari')).toBeInTheDocument();
+    expect(screen.getByText('Andi Kasir')).toBeInTheDocument();
+    expect(screen.getByText('Budi Santoso')).toBeInTheDocument();
+    expect(screen.queryByText('Budi Jangan Ditimpa')).not.toBeInTheDocument();
+    expect(screen.queryByText('Dewi Duplikat')).not.toBeInTheDocument();
+    expect(screen.queryByText('PIN Pendek')).not.toBeInTheDocument();
+
+    // Verify persisted state in simulation storage
+    const sim = loadSimState();
+    const budi = sim.users.find((u) => u.nik === '10293');
+    expect(budi?.nama_lengkap).toBe('Budi Santoso');
+    expect(budi?.role).toBe('anggota');
+    const dewi = sim.users.find((u) => u.nik === '10301');
+    expect(dewi?.password).toBe('123456');
+    expect(dewi?.no_wa).toBe('6281234567890');
+  });
+
+  it('displays grouped store settings cards, validates 1h operational gap, and saves updated store settings', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(adminNav).getByRole('button', { name: /Pengaturan Toko/i }));
+
+    expect(
+      await screen.findByRole('heading', { name: /Identitas & Kontak WhatsApp/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /Jam Operasional WITA & Batas Pengambilan/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Status Layanan Pre-Order/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /Volume Suara Notifikasi Kasir/i }),
+    ).toBeInTheDocument();
+
+    // Validate minimum 1-hour operational gap
+    const closeHourSelect = screen.getByLabelText(
+      /Jam Tutup Operasional \(WITA, 24 Jam\) \(Jam 24h\)/i,
+    );
+    await user.selectOptions(closeHourSelect, '08');
+    await user.click(screen.getByRole('button', { name: /Simpan Pengaturan/i }));
+    expect(
+      await screen.findByText(/Jam tutup operasional minimal 1 jam setelah jam buka\./i),
+    ).toBeInTheDocument();
+
+    // Set valid updated settings and verify live WITA preview + save
+    const storeNameInput = screen.getByLabelText(/Nama Koperasi \/ Toko/i);
+    await user.clear(storeNameInput);
+    await user.type(storeNameInput, 'Koperasi Spirit Sejahtera');
+
+    const waInput = screen.getByLabelText(/Nomor WhatsApp Admin Kasir/i);
+    await user.clear(waInput);
+    await user.type(waInput, '6281122334455');
+
+    const openHourSelect = screen.getByLabelText(
+      /Jam Buka Operasional \(WITA, 24 Jam\) \(Jam 24h\)/i,
+    );
+    const openMinuteSelect = screen.getByLabelText(
+      /Jam Buka Operasional \(WITA, 24 Jam\) \(Menit\)/i,
+    );
+    await user.selectOptions(openHourSelect, '07');
+    await user.selectOptions(openMinuteSelect, '30');
+    await user.selectOptions(closeHourSelect, '18');
+    expect(screen.getByText(/06:30–17:30 WITA/i)).toBeInTheDocument();
+
+    const expiryInput = screen.getByLabelText(/Batas Waktu Pengambilan \(Menit\)/i);
+    await user.clear(expiryInput);
+    await user.type(expiryInput, '90');
+
+    const preorderCheckbox = screen.getByRole('checkbox', { name: /Status Layanan Pre-Order/i });
+    expect(preorderCheckbox).toBeChecked();
+    await user.click(preorderCheckbox);
+    expect(preorderCheckbox).not.toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: /Simpan Pengaturan/i }));
+    expect(await screen.findByText(/Pengaturan toko disimpan\./i)).toBeInTheDocument();
+
+    // Switch to Pengaturan Database and back to verify persisted values
+    await user.click(screen.getByRole('tab', { name: /Pengaturan Database/i }));
+    await user.click(screen.getByRole('tab', { name: /Pengaturan Toko/i }));
+    expect(screen.getByLabelText(/Nama Koperasi \/ Toko/i)).toHaveValue(
+      'Koperasi Spirit Sejahtera',
+    );
+    expect(screen.getByLabelText(/Nomor WhatsApp Admin Kasir/i)).toHaveValue('6281122334455');
+    expect(screen.getByLabelText(/Batas Waktu Pengambilan \(Menit\)/i)).toHaveValue(90);
+    expect(screen.getByRole('checkbox', { name: /Status Layanan Pre-Order/i })).not.toBeChecked();
+  });
+
+  it('shows active storage mode, live record counts, and updates counts on maintenance actions in Pengaturan Database', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(adminNav).getByRole('button', { name: /Pengaturan Toko/i }));
+
+    await user.click(screen.getByRole('tab', { name: /Pengaturan Database/i }));
+
+    expect(await screen.findByText(/Mode Penyimpanan Aktif/i)).toBeInTheDocument();
+    expect(screen.getByText(/Simulasi Lokal/i)).toBeInTheDocument();
+
+    const summaryRegion = screen.getByRole('region', { name: /Ringkasan Data Tersimpan/i });
+    expect(within(summaryRegion).getByText('Kategori').parentElement).toHaveTextContent('17');
+    expect(within(summaryRegion).getByText('Produk').parentElement).toHaveTextContent('14');
+    expect(within(summaryRegion).getByText('Anggota').parentElement).toHaveTextContent('3');
+    expect(within(summaryRegion).getByText('Pesanan').parentElement).toHaveTextContent('3');
+    expect(within(summaryRegion).getByText('Riwayat Import POS').parentElement).toHaveTextContent(
+      '1',
+    );
+
+    // Clear orders only -> Pesanan count drops to 0 while catalog & users stay intact
+    await user.click(screen.getByRole('button', { name: /Hapus Transaksi Pesanan Saja/i }));
+    await user.type(
+      await screen.findByLabelText(/Masukkan Password Admin untuk Konfirmasi/i),
+      'admin123',
+    );
+    await user.click(screen.getByRole('button', { name: /Ya, Hapus Transaksi Pesanan/i }));
+    expect(await screen.findByText(/Transaksi pesanan dihapus/i)).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(within(summaryRegion).getByText('Pesanan').parentElement).toHaveTextContent('0');
+    });
+    expect(within(summaryRegion).getByText('Kategori').parentElement).toHaveTextContent('17');
+    expect(within(summaryRegion).getByText('Produk').parentElement).toHaveTextContent('14');
+    expect(within(summaryRegion).getByText('Anggota').parentElement).toHaveTextContent('3');
+
+    // Load demo simulation data -> logs out to login screen with toast, and logging back in shows restored 3 orders
+    await user.click(screen.getByRole('button', { name: /Muat Contoh Data Simulasi \(Demo\)/i }));
+    expect(
+      await screen.findByText(/Contoh data barang & transaksi simulasi berhasil dimuat\./i),
+    ).toBeInTheDocument();
+
+    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    const nextAdminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(nextAdminNav).getByRole('button', { name: /Pengaturan Toko/i }));
+    await user.click(screen.getByRole('tab', { name: /Pengaturan Database/i }));
+    const restoredSummary = screen.getByRole('region', { name: /Ringkasan Data Tersimpan/i });
+    expect(within(restoredSummary).getByText('Pesanan').parentElement).toHaveTextContent('3');
+  });
+});

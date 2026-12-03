@@ -1,0 +1,175 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import App from '../../App';
+import { createDemoSimulationState, saveSimState } from '../../services/localSimulationAdapter';
+import { formatMonthlyOrderCode } from '../../utils/formatters';
+import { setupSpiritGoFlowClock, TEST_OPEN_WITA_MS } from './testHelpers';
+
+describe('SpiritGo admin orders UI flows (Seam D)', () => {
+  setupSpiritGoFlowClock();
+
+  it('allows admin cashier to process live orders from PENDING to SIAP_DIAMBIL to SELESAI', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(await screen.findByText(/Masuk Anggota & Kasir/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: /Antrean/i })).toBeInTheDocument();
+    const pendingCardText = formatMonthlyOrderCode(2);
+    const pendingCardEl = (await screen.findByText(pendingCardText)).closest('article');
+    expect(pendingCardEl).not.toBeNull();
+    const pendingCard = within(pendingCardEl!);
+
+    expect(screen.queryByText(/WA Terkirim/i)).not.toBeInTheDocument();
+    expect(pendingCard.queryByRole('link', { name: /WA Anggota/i })).not.toBeInTheDocument();
+    expect(pendingCard.getByRole('button', { name: /Langsung Selesai/i })).toBeInTheDocument();
+
+    const readyBtn = pendingCard.getByRole('button', { name: /Tandai Siap Diambil/i });
+    await user.click(readyBtn);
+
+    await waitFor(() => {
+      expect(
+        pendingCard.queryByRole('button', { name: /Tandai Siap Diambil/i }),
+      ).not.toBeInTheDocument();
+    });
+
+    const waLink = await pendingCard.findByRole('link', { name: /WA Anggota/i });
+    expect(waLink.getAttribute('href')).toContain('SIAP%20DIAMBIL');
+
+    const completeBtn = pendingCard.getByRole('button', {
+      name: /Selesaikan \(Sudah Input POS\)/i,
+    });
+    await user.click(completeBtn);
+
+    await waitFor(() => {
+      expect(pendingCard.queryByRole('link', { name: /WA Anggota/i })).not.toBeInTheDocument();
+      expect(pendingCard.getByText('Selesai')).toBeInTheDocument();
+    });
+  });
+
+  it('separates Antrean Live from read-only Arsip Bulanan, tracks Limpahan Bulan Lalu, and scopes monthly Selesai KPI', async () => {
+    const user = userEvent.setup();
+    const state = createDemoSimulationState(TEST_OPEN_WITA_MS);
+    // Add a previous-month PENDING order (Limpahan Bulan Lalu) and a 2-month-old DIBATALKAN order
+    state.orders.push(
+      {
+        id: 'ord-carryover-oct',
+        order_code: 'SPG-1000040',
+        user_id: 'user-budi',
+        member_name: 'Budi Santoso',
+        member_nik: '10293',
+        member_wa: '6281298765432',
+        total_harga: 30000,
+        status: 'PENDING',
+        notes: 'Limpahan akhir bulan',
+        expires_at: '2026-11-28T12:00:00+08:00',
+        created_at: '2026-10-31T23:45:00+08:00',
+        items: [
+          {
+            id: 'oi-carry-1',
+            order_id: 'ord-carryover-oct',
+            kode_barang: 'SMB-003',
+            nama_barang_snapshot: 'Gula Pasir Gulaku 1kg',
+            kategori_snapshot: 'Sembako & Bumbu',
+            qty: 2,
+            harga_saat_pesan: 15000,
+          },
+        ],
+      },
+      {
+        id: 'ord-sep-cancel',
+        order_code: 'SPG-0900012',
+        user_id: 'user-rina',
+        member_name: 'Rina Wijaya',
+        member_nik: '10294',
+        member_wa: '6281377788899',
+        total_harga: 22000,
+        status: 'DIBATALKAN',
+        notes: '',
+        expires_at: '2026-09-15T12:00:00+08:00',
+        created_at: '2026-09-15T10:00:00+08:00',
+        items: [
+          {
+            id: 'oi-sep-1',
+            order_id: 'ord-sep-cancel',
+            kode_barang: 'SBK-001',
+            nama_barang_snapshot: 'Sabun Lifebuoy Cair 450ml',
+            kategori_snapshot: 'Perawatan Tubuh & Rambut',
+            qty: 1,
+            harga_saat_pesan: 22000,
+          },
+        ],
+      },
+    );
+    saveSimState(state);
+
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+
+    // 1. Antrean Live excludes previous-month finalized orders (SPG-1000039 & SPG-0900012),
+    // keeps previous-month active order (SPG-1000040) with "Limpahan Bulan Lalu" badge,
+    // and counts Selesai KPI strictly for current WITA month (0 initially, not 1 from ord-init-prev).
+    expect(await screen.findByText('SPG-1000040')).toBeInTheDocument();
+    expect(screen.queryByText('SPG-1000039')).not.toBeInTheDocument();
+    expect(screen.queryByText('SPG-0900012')).not.toBeInTheDocument();
+
+    const carryoverArticle = screen.getByText('SPG-1000040').closest('article')!;
+    expect(within(carryoverArticle).getByText(/Limpahan Bulan Lalu/i)).toBeInTheDocument();
+
+    const selesaiKpiCard = screen.getByText('Selesai (Input POS)').closest('div')!;
+    expect(within(selesaiKpiCard).getByText('0')).toBeInTheDocument();
+
+    // 2. Finalizing Limpahan Bulan Lalu moves it to Arsip Bulanan in its original month (Oktober 2026)
+    // and keeps current-month Selesai KPI at 0.
+    await user.click(within(carryoverArticle).getByRole('button', { name: /Langsung Selesai/i }));
+    await waitFor(() => {
+      expect(screen.queryByText('SPG-1000040')).not.toBeInTheDocument();
+    });
+    expect(within(selesaiKpiCard).getByText('0')).toBeInTheDocument();
+
+    // Finalizing current-month order SPG-1100002 increments Selesai KPI to 1
+    const novArticle = screen.getByText(formatMonthlyOrderCode(2)).closest('article')!;
+    await user.click(within(novArticle).getByRole('button', { name: /Langsung Selesai/i }));
+    await waitFor(() => {
+      expect(within(selesaiKpiCard).getByText('1')).toBeInTheDocument();
+    });
+
+    // 3. Switch to Arsip Bulanan -> defaults to latest archived month with data (2026-10 / Oktober)
+    await user.click(screen.getByRole('button', { name: /Arsip Bulanan/i }));
+    expect(await screen.findByText('SPG-1000039')).toBeInTheDocument();
+    expect(screen.getByText('SPG-1000040')).toBeInTheDocument();
+    expect(screen.queryByText('SPG-0900012')).not.toBeInTheDocument();
+
+    // Read-only: no status-change action buttons in archive cards
+    const archivedCarryoverCard = screen.getByText('SPG-1000040').closest('article')!;
+    expect(
+      within(archivedCarryoverCard).queryByRole('button', {
+        name: /Tandai Siap Diambil|Langsung Selesai|Selesaikan|Batalkan/i,
+      }),
+    ).not.toBeInTheDocument();
+
+    // Period KPI summary for Oktober 2026: 2 completed, Rp 65.500 (35.500 + 30.000), 0 cancelled/expired
+    expect(screen.getByText('Rp 65.500')).toBeInTheDocument();
+
+    // 4. Filter by Semua Bulan in selected year -> September DIBATALKAN order appears
+    const monthSelect = screen.getByLabelText(/Filter bulan arsip/i);
+    await user.selectOptions(monthSelect, 'ALL');
+    expect(await screen.findByText('SPG-0900012')).toBeInTheDocument();
+
+    // 5. Search by order code / NIK and verify Export button state
+    const exportBtn = screen.getByRole('button', { name: /Ekspor Excel/i });
+    expect(exportBtn).toBeEnabled();
+
+    const searchInput = screen.getByLabelText(/Cari pesanan di arsip/i);
+    await user.type(searchInput, '10294');
+    expect(screen.getByText('SPG-0900012')).toBeInTheDocument();
+    expect(screen.queryByText('SPG-1000039')).not.toBeInTheDocument();
+
+    await user.clear(searchInput);
+    await user.type(searchInput, 'TIDAKADA999');
+    expect(screen.queryByText('SPG-0900012')).not.toBeInTheDocument();
+    expect(exportBtn).toBeDisabled();
+  });
+});

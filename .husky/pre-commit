@@ -1,0 +1,4 @@
+npx lint-staged
+npm run check:design
+npm run typecheck
+npm test

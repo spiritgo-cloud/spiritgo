@@ -7,8 +7,11 @@
     "dev": "vite --host --port 3000 --strictPort",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host --port 3000 --strictPort",
+    "check:design": "node scripts/check-design-tokens.mjs",
+    "check": "npm run check:design && npm run typecheck && npm test",
     "typecheck": "tsc -b --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepare": "husky"
   },
   "dependencies": {
     "@imgly/background-removal": "^1.7.0",
@@ -26,8 +29,11 @@
     "@types/react-dom": "^19.0.2",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "husky": "^9.1.7",
     "jsdom": "^25.0.1",
+    "lint-staged": "^17.6.3",
     "postcss": "^8.4.49",
+    "prettier": "^3.10.1",
     "tailwindcss": "^3.4.16",
     "typescript": "^5.7.2",
     "vite": "^6.0.5",

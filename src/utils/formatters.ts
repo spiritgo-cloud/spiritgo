@@ -569,14 +569,17 @@ export function filterAndSortCatalogProducts(
     stockFilter?: CatalogStockFilter;
     categoryMap?: Map<string, Category>;
     includeInactive?: boolean;
+    includeOutOfStock?: boolean;
   },
 ): Product[] {
   const q = options.searchQuery.trim().toLowerCase();
   const sortMode = options.sortMode ?? 'default';
   const stockFilter = options.stockFilter ?? 'all';
+  const includeOutOfStock = options.includeOutOfStock ?? true;
 
   const filtered = products.filter((p) => {
     if (!options.includeInactive && !p.is_active) return false;
+    if (!includeOutOfStock && p.stok_tersedia <= 0) return false;
     if (options.selectedCategoryId === 'OUT_OF_STOCK') {
       if (p.stok_tersedia > 0) return false;
     } else if (
@@ -606,17 +609,23 @@ export interface CatalogCategorySummary {
 }
 
 /** Hitung ringkasan jumlah produk aktif, stok habis, dan jumlah per kategori dalam satu pass O(N). */
-export function summarizeCatalogCategories(products: Product[]): CatalogCategorySummary {
+export function summarizeCatalogCategories(
+  products: Product[],
+  options?: { includeOutOfStock?: boolean },
+): CatalogCategorySummary {
+  const includeOutOfStock = options?.includeOutOfStock ?? true;
   let totalActive = 0;
   let outOfStockCount = 0;
   const countByCategoryId: Record<string, number> = {};
 
   for (const product of products) {
     if (!product.is_active) continue;
-    totalActive += 1;
-    if (product.stok_tersedia <= 0) {
+    const isOut = product.stok_tersedia <= 0;
+    if (isOut) {
       outOfStockCount += 1;
+      if (!includeOutOfStock) continue;
     }
+    totalActive += 1;
     countByCategoryId[product.category_id] = (countByCategoryId[product.category_id] ?? 0) + 1;
   }
 

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { KeyRound, LogOut, Phone, Shield, User } from 'lucide-react';
+import { KeyRound, LogOut, PackageX, Phone, Shield, User } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { TwoToneHeading } from '../common/BrandMark';
 import { NotificationVolumeControl } from '../common/NotificationVolumeControl';
 
 export function ProfileView() {
-  const { user, updateOwnPin, logout, notify } = useSpiritGo();
+  const { user, updateOwnPin, logout, notify, showOutOfStockProducts, setShowOutOfStockProducts } =
+    useSpiritGo();
   const [newPin, setNewPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [saving, setSaving] = useState(false);
@@ -144,6 +145,87 @@ export function ProfileView() {
             </button>
           </form>
         </section>
+
+        <div className="lg:col-span-12">
+          <section className="space-y-4 rounded-2xl border border-hairline bg-paper-white p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <PackageX className="mt-0.5 h-4 w-4 shrink-0 text-[#595959]" />
+                <div>
+                  <h2 className="text-base font-semibold text-graphite">
+                    Tampilan Barang Stok 0 di Katalog
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#595959]">
+                    Atur apakah barang dengan stok habis (0) ikut ditampilkan di katalog atau
+                    disembunyikan agar tampilan belanja lebih ringkas.
+                  </p>
+                </div>
+              </div>
+
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  showOutOfStockProducts
+                    ? 'bg-[#fff1eb] text-ember-orange'
+                    : 'border border-hairline bg-fog text-[#737373]'
+                }`}
+              >
+                {showOutOfStockProducts ? 'Tampil' : 'Disembunyikan'}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showOutOfStockProducts}
+              aria-label="Tampilkan barang stok 0 di katalog"
+              onClick={() => {
+                const next = !showOutOfStockProducts;
+                setShowOutOfStockProducts(next);
+                notify(
+                  'info',
+                  next
+                    ? 'Barang stok 0 sekarang ditampilkan di katalog.'
+                    : 'Barang stok 0 disembunyikan dari katalog.',
+                );
+              }}
+              className={`flex min-h-[52px] w-full items-center justify-between gap-4 rounded-xl border px-4 py-3 text-left transition-colors ${
+                showOutOfStockProducts
+                  ? 'border-ember-orange bg-paper-white'
+                  : 'border-hairline bg-fog'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-graphite">Munculkan Barang Stok 0</div>
+                <div className="text-xs text-[#595959]">
+                  {showOutOfStockProducts
+                    ? 'Aktif: barang stok 0 tampil di bagian bawah katalog dan filter Stok Habis tersedia.'
+                    : 'Nonaktif: hanya barang dengan stok tersedia yang ditampilkan di katalog.'}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2.5">
+                <span
+                  className={`text-xs font-semibold tabular-nums ${
+                    showOutOfStockProducts ? 'text-ember-orange' : 'text-[#737373]'
+                  }`}
+                >
+                  {showOutOfStockProducts ? 'ON' : 'OFF'}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    showOutOfStockProducts ? 'bg-ember-orange' : 'bg-[#cccccc]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-paper-white transition-transform ${
+                      showOutOfStockProducts ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </span>
+              </div>
+            </button>
+          </section>
+        </div>
 
         <div className="lg:col-span-12">
           <NotificationVolumeControl

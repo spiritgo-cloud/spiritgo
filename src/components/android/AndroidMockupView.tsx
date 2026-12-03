@@ -64,6 +64,8 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
     changeOrderStatus,
     markOrdersWaSent,
     notify,
+    showOutOfStockProducts,
+    setShowOutOfStockProducts,
   } = useSpiritGo();
 
   const [mode, setMode] = useState<MockupPresentationMode>('interactive');
@@ -139,9 +141,18 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
   }, [categories]);
 
   const hpCategorySummary = useMemo(
-    () => summarizeCatalogCategories(previewProducts),
-    [previewProducts],
+    () =>
+      summarizeCatalogCategories(previewProducts, {
+        includeOutOfStock: showOutOfStockProducts,
+      }),
+    [previewProducts, showOutOfStockProducts],
   );
+
+  useEffect(() => {
+    if (!showOutOfStockProducts && selectedCat === 'OUT_OF_STOCK') {
+      setSelectedCat('ALL');
+    }
+  }, [selectedCat, showOutOfStockProducts]);
 
   const filteredHpCategories = useMemo(() => {
     const q = catSearchHp.trim().toLowerCase();
@@ -174,8 +185,9 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
         searchQuery: search,
         sortMode: hpSortMode,
         categoryMap: catMap,
+        includeOutOfStock: showOutOfStockProducts,
       }),
-    [catMap, hpSortMode, previewProducts, search, selectedCat],
+    [catMap, hpSortMode, previewProducts, search, selectedCat, showOutOfStockProducts],
   );
 
   const myOrders = useMemo(
@@ -400,7 +412,9 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                             <span
                               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-spirit bg-fog px-2.5 py-1 text-[10px] font-bold tabular-nums ${storeStatus.textClass}`}
                             >
-                              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${storeStatus.dotClass}`} />
+                              <span
+                                className={`h-1.5 w-1.5 shrink-0 rounded-full ${storeStatus.dotClass}`}
+                              />
                               <span>{storeStatus.compactLabel}</span>
                             </span>
                             <button
@@ -434,7 +448,9 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                             type="button"
                             aria-label="Urutkan harga termurah"
                             onClick={() =>
-                              setHpSortMode((prev) => (prev === 'default' ? 'price-asc' : 'default'))
+                              setHpSortMode((prev) =>
+                                prev === 'default' ? 'price-asc' : 'default',
+                              )
                             }
                             className={`inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-spirit border px-2.5 py-1 text-[10px] font-bold transition-colors ${
                               hpSortMode === 'price-asc'
@@ -468,22 +484,24 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                             <CategoryIcon name="Layers" className="h-3 w-3 shrink-0" />
                             <span>Semua</span>
                           </button>
-                          <button
-                            type="button"
-                            aria-label="Habis"
-                            onClick={() => {
-                              setSelectedCat('OUT_OF_STOCK');
-                              setShowAllCatsHp(false);
-                            }}
-                            className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-spirit border px-2.5 py-1 text-[10px] font-bold transition-colors ${
-                              selectedCat === 'OUT_OF_STOCK'
-                                ? 'border-alert-red bg-[#ffecef] text-alert-red'
-                                : 'border-hairline bg-fog text-alert-red'
-                            }`}
-                          >
-                            <CategoryIcon name="PackageX" className="h-3 w-3 shrink-0" />
-                            <span>Habis</span>
-                          </button>
+                          {showOutOfStockProducts && (
+                            <button
+                              type="button"
+                              aria-label="Habis"
+                              onClick={() => {
+                                setSelectedCat('OUT_OF_STOCK');
+                                setShowAllCatsHp(false);
+                              }}
+                              className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-spirit border px-2.5 py-1 text-[10px] font-bold transition-colors ${
+                                selectedCat === 'OUT_OF_STOCK'
+                                  ? 'border-alert-red bg-[#ffecef] text-alert-red'
+                                  : 'border-hairline bg-fog text-alert-red'
+                              }`}
+                            >
+                              <CategoryIcon name="PackageX" className="h-3 w-3 shrink-0" />
+                              <span>Habis</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => {
@@ -533,7 +551,10 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                     className="text-left"
                                   >
                                     <img
-                                      src={getProductImageUrl(p, catMap.get(p.category_id)?.accent_color)}
+                                      src={getProductImageUrl(
+                                        p,
+                                        catMap.get(p.category_id)?.accent_color,
+                                      )}
                                       alt={p.nama_barang}
                                       loading="lazy"
                                       decoding="async"
@@ -548,7 +569,9 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                       <div className="text-xs font-extrabold text-graphite tabular-nums">
                                         {formatRupiah(p.harga_satuan)}
                                       </div>
-                                      <div className={`text-[10px] font-bold ${stockMeta.colorClass}`}>
+                                      <div
+                                        className={`text-[10px] font-bold ${stockMeta.colorClass}`}
+                                      >
                                         {stockMeta.label}
                                       </div>
                                     </div>
@@ -649,29 +672,31 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                 </span>
                               </button>
 
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedCat('OUT_OF_STOCK');
-                                  setShowAllCatsHp(false);
-                                }}
-                                className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[14px] px-2.5 py-2 text-left text-xs ${
-                                  selectedCat === 'OUT_OF_STOCK'
-                                    ? 'bg-[#ffecef] font-bold text-alert-red'
-                                    : 'font-semibold text-alert-red hover:bg-[#ffecef]'
-                                }`}
-                              >
-                                <span className="flex items-center gap-2">
-                                  <CategoryIcon
-                                    name="PackageX"
-                                    className="h-4 w-4 shrink-0 text-alert-red"
-                                  />
-                                  <span>Stok Habis</span>
-                                </span>
-                                <span className="text-[11px] font-bold text-alert-red tabular-nums">
-                                  {hpCategorySummary.outOfStockCount}
-                                </span>
-                              </button>
+                              {showOutOfStockProducts && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedCat('OUT_OF_STOCK');
+                                    setShowAllCatsHp(false);
+                                  }}
+                                  className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[14px] px-2.5 py-2 text-left text-xs ${
+                                    selectedCat === 'OUT_OF_STOCK'
+                                      ? 'bg-[#ffecef] font-bold text-alert-red'
+                                      : 'font-semibold text-alert-red hover:bg-[#ffecef]'
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <CategoryIcon
+                                      name="PackageX"
+                                      className="h-4 w-4 shrink-0 text-alert-red"
+                                    />
+                                    <span>Stok Habis</span>
+                                  </span>
+                                  <span className="text-[11px] font-bold text-alert-red tabular-nums">
+                                    {hpCategorySummary.outOfStockCount}
+                                  </span>
+                                </button>
+                              )}
 
                               {filteredHpCategories.map((c) => {
                                 const active = selectedCat === c.id;
@@ -748,7 +773,9 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                 <span className="text-xl font-extrabold text-ember-orange tabular-nums">
                                   {formatRupiah(detailProd.harga_satuan)}
                                 </span>
-                                <span className={`text-xs font-bold tabular-nums ${detailStockMeta.colorClass}`}>
+                                <span
+                                  className={`text-xs font-bold tabular-nums ${detailStockMeta.colorClass}`}
+                                >
                                   {detailStockMeta.detailLabel}
                                 </span>
                               </div>
@@ -763,7 +790,11 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                               <button
                                 type="button"
                                 aria-label="Kurangi jumlah HP"
-                                disabled={!detailStockMeta.available || !storeStatus.isOpen || detailQty <= 1}
+                                disabled={
+                                  !detailStockMeta.available ||
+                                  !storeStatus.isOpen ||
+                                  detailQty <= 1
+                                }
                                 onClick={() => setDetailQty((q) => Math.max(1, q - 1))}
                                 className="flex h-9 w-9 items-center justify-center rounded-full bg-paper-white disabled:opacity-40"
                               >
@@ -887,7 +918,8 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                 </span>
                               </div>
                               <p className="text-[11px] font-medium text-[#595959] tabular-nums">
-                                Checkout dibuka {hpCheckoutWindow.earliestHhmm}–{hpCheckoutWindow.latestHhmm} WITA
+                                Checkout dibuka {hpCheckoutWindow.earliestHhmm}–
+                                {hpCheckoutWindow.latestHhmm} WITA
                               </p>
                               {hpWindowNotice && (
                                 <div
@@ -960,10 +992,13 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                         )}
                         {user &&
                           unsentOrders.length === 0 &&
-                          (lastOrder?.wa_sent_at || myOrders.some((o) => Boolean(o.wa_sent_at))) && (
+                          (lastOrder?.wa_sent_at ||
+                            myOrders.some((o) => Boolean(o.wa_sent_at))) && (
                             <div className="flex items-center gap-2 rounded-spirit bg-fog px-3.5 py-2.5 text-[11px] font-bold text-verdant-green">
                               <Lock className="h-3.5 w-3.5 shrink-0" />
-                              <span>Notifikasi WA sudah terkirim &amp; terkunci (tidak dikirim ulang).</span>
+                              <span>
+                                Notifikasi WA sudah terkirim &amp; terkunci (tidak dikirim ulang).
+                              </span>
                             </div>
                           )}
                         {myOrders.length === 0 ? (
@@ -984,7 +1019,9 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                     <span className="text-base font-extrabold text-graphite tabular-nums">
                                       {o.order_code}
                                     </span>
-                                    <span className={`rounded-spirit px-2.5 py-0.5 text-[10px] font-bold ${meta.pillClass}`}>
+                                    <span
+                                      className={`rounded-spirit px-2.5 py-0.5 text-[10px] font-bold ${meta.pillClass}`}
+                                    >
                                       {meta.label}
                                     </span>
                                   </div>
@@ -1041,9 +1078,24 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                             </div>
                             <button
                               type="button"
-                              onClick={() =>
-                                void logout().then(() => setScreen('login'))
-                              }
+                              role="switch"
+                              aria-checked={showOutOfStockProducts}
+                              aria-label="Tampilkan barang stok 0 di katalog HP"
+                              onClick={() => setShowOutOfStockProducts(!showOutOfStockProducts)}
+                              className="flex min-h-[44px] w-full items-center justify-between rounded-spirit border border-hairline bg-paper-white px-3.5 py-2 text-left text-xs font-bold text-graphite"
+                            >
+                              <span>Tampilkan Barang Stok 0</span>
+                              <span
+                                className={
+                                  showOutOfStockProducts ? 'text-ember-orange' : 'text-[#737373]'
+                                }
+                              >
+                                {showOutOfStockProducts ? 'ON' : 'OFF'}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void logout().then(() => setScreen('login'))}
                               className="min-h-[44px] w-full rounded-spirit bg-[#ffecef] text-xs font-bold text-alert-red"
                             >
                               Keluar Akun
@@ -1093,8 +1145,8 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                   />
                   <p className="text-sm leading-relaxed text-[#595959]">
                     Mockup di sebelah kiri merupakan simulasi interaktif versi Android sebelum
-                    pengembangan native di folder <code className="font-mono">ANDROID/</code>. Setiap
-                    pesanan yang Anda checkout di frame Android langsung tercatat di{' '}
+                    pengembangan native di folder <code className="font-mono">ANDROID/</code>.
+                    Setiap pesanan yang Anda checkout di frame Android langsung tercatat di{' '}
                     <strong>Antrean Pesanan Kasir</strong>.
                   </p>
                 </div>

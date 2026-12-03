@@ -501,4 +501,45 @@ describe('SpiritGo member UI flows (Seam D)', () => {
       __resetSoundStateForTests();
     }
   });
+
+  it('allows member to toggle showing 0-stock catalog items from Profile and keeps filters/search synergistic', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+    expect(await screen.findByText('Biskuit Roma Kelapa 300g')).toBeInTheDocument();
+
+    const catNav = screen.getByRole('region', { name: /Filter kategori produk/i });
+    expect(within(catNav).getByRole('button', { name: /^Habis$/i })).toBeInTheDocument();
+
+    // Go to Profile and toggle OFF "Tampilkan barang stok 0 di katalog"
+    const desktopNav = screen.getByRole('navigation', { name: /Navigasi anggota/i });
+    await user.click(within(desktopNav).getByRole('button', { name: /Profil/i }));
+    const zeroStockSwitch = await screen.findByRole('switch', {
+      name: /Tampilkan barang stok 0 di katalog/i,
+    });
+    expect(zeroStockSwitch).toHaveAttribute('aria-checked', 'true');
+    await user.click(zeroStockSwitch);
+    expect(zeroStockSwitch).toHaveAttribute('aria-checked', 'false');
+
+    // Back to Catalog -> 0-stock item and Stok Habis filter are hidden
+    await user.click(within(desktopNav).getByRole('button', { name: /Beranda/i }));
+    expect(await screen.findByText('Minyak Goreng Bimoli 2L')).toBeInTheDocument();
+    expect(screen.queryByText('Biskuit Roma Kelapa 300g')).not.toBeInTheDocument();
+    const updatedCatNav = screen.getByRole('region', { name: /Filter kategori produk/i });
+    expect(
+      within(updatedCatNav).queryByRole('button', { name: /^Habis$/i }),
+    ).not.toBeInTheDocument();
+
+    // Searching hidden 0-stock item offers one-click restore shortcut
+    const searchInput = screen.getByLabelText(/Cari produk koperasi/i);
+    await user.type(searchInput, 'Biskuit Roma');
+    expect(
+      await screen.findByText(/barang cocok dengan stok 0 yang sedang disembunyikan/i),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Tampilkan Barang Stok 0/i }));
+
+    expect(await screen.findByText('Biskuit Roma Kelapa 300g')).toBeInTheDocument();
+    expect(within(updatedCatNav).getByRole('button', { name: /^Habis$/i })).toBeInTheDocument();
+  });
 });

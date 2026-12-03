@@ -324,6 +324,37 @@ describe('formatters', () => {
       outOfStockCount: 2,
       countByCategoryId: { 'cat-1': 4 },
     });
+
+    expect(
+      filterAndSortCatalogProducts(items, {
+        selectedCategoryId: 'ALL',
+        searchQuery: 'Item',
+        sortMode: 'default',
+        includeOutOfStock: false,
+      }).map((p) => p.kode_barang),
+    ).toEqual(['B', 'D']);
+
+    expect(
+      filterAndSortCatalogProducts(items, {
+        selectedCategoryId: 'OUT_OF_STOCK',
+        searchQuery: '',
+        includeOutOfStock: false,
+      }),
+    ).toEqual([]);
+
+    expect(
+      summarizeCatalogCategories(
+        [
+          ...items,
+          { ...mk('E', 'Item Nonaktif', 1000, 0), is_active: false, category_id: 'cat-2' },
+        ],
+        { includeOutOfStock: false },
+      ),
+    ).toEqual({
+      totalActive: 2,
+      outOfStockCount: 2,
+      countByCategoryId: { 'cat-1': 2 },
+    });
   });
 
   it('never claims a product is available in detail labels or fallback description when stock is 0', () => {

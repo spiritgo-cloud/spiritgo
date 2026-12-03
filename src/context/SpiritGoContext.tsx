@@ -66,6 +66,8 @@ interface SpiritGoContextValue {
   setSoundEnabled: (v: boolean) => void;
   soundVolume: number;
   setSoundVolume: (v: number) => void;
+  showOutOfStockProducts: boolean;
+  setShowOutOfStockProducts: (v: boolean) => void;
   toasts: ToastMessage[];
   notify: (type: ToastMessage['type'], text: string) => void;
   dismissToast: (id: number) => void;
@@ -161,6 +163,35 @@ function cartStorageKey(userId: string): string {
   return `spiritgo_cart_${userId}`;
 }
 
+const SHOW_OUT_OF_STOCK_STORAGE_PREFIX = 'spiritgo_show_out_of_stock_v1';
+
+function showOutOfStockStorageKey(userId?: string | null): string {
+  return userId
+    ? `${SHOW_OUT_OF_STOCK_STORAGE_PREFIX}_${userId}`
+    : SHOW_OUT_OF_STOCK_STORAGE_PREFIX;
+}
+
+function loadStoredShowOutOfStock(userId?: string | null): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const raw = window.localStorage.getItem(showOutOfStockStorageKey(userId));
+    if (raw === '0' || raw === 'false') return false;
+    if (raw === '1' || raw === 'true') return true;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+function saveStoredShowOutOfStock(value: boolean, userId?: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(showOutOfStockStorageKey(userId), value ? '1' : '0');
+  } catch {
+    // Abaikan bila storage penuh/terkunci
+  }
+}
+
 export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [initializing, setInitializing] = useState(true);
@@ -174,6 +205,9 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [soundVolume, setSoundVolumeState] = useState<number>(() => loadStoredSoundVolume());
   const [soundEnabled, setSoundEnabledState] = useState<boolean>(() => loadStoredSoundVolume() > 0);
+  const [showOutOfStockProducts, setShowOutOfStockProductsState] = useState<boolean>(() =>
+    loadStoredShowOutOfStock(null),
+  );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [memberClosedAlerts, setMemberClosedAlerts] = useState<MemberClosedOrderAlert[]>([]);
 
@@ -205,6 +239,14 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
       setSoundVolumeState(restored);
     }
   }, []);
+
+  const setShowOutOfStockProducts = useCallback(
+    (next: boolean) => {
+      setShowOutOfStockProductsState(next);
+      saveStoredShowOutOfStock(next, user?.id);
+    },
+    [user?.id],
+  );
 
   const dismissToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -344,6 +386,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
         if (!active) return;
         setUser(sessionUser);
         if (sessionUser) {
+          setShowOutOfStockProductsState(loadStoredShowOutOfStock(sessionUser.id));
           const rawCart = window.localStorage.getItem(cartStorageKey(sessionUser.id));
           if (rawCart) {
             try {
@@ -389,6 +432,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
       knownAdminOrderStatusesRef.current = null;
       knownMemberOrderStatusesRef.current = null;
       setMemberClosedAlerts([]);
+      setShowOutOfStockProductsState(loadStoredShowOutOfStock(logged.id));
       setUser(logged);
       const rawCart = window.localStorage.getItem(cartStorageKey(logged.id));
       setCart(rawCart ? (JSON.parse(rawCart) as CartItem[]) : []);
@@ -403,6 +447,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     knownAdminOrderStatusesRef.current = null;
     knownMemberOrderStatusesRef.current = null;
     setMemberClosedAlerts([]);
+    setShowOutOfStockProductsState(true);
     setUser(null);
     setCart([]);
     setOrders([]);
@@ -835,6 +880,8 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     setSoundEnabled,
     soundVolume,
     setSoundVolume,
+    showOutOfStockProducts,
+    setShowOutOfStockProducts,
     toasts,
     notify,
     dismissToast,

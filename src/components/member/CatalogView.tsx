@@ -23,8 +23,17 @@ export function CatalogView({
   onGoToCart?: () => void;
   forceMobileGrid?: boolean;
 }) {
-  const { categories, products, cart, settings, loadingData, addToCart, updateCartQty } =
-    useSpiritGo();
+  const {
+    categories,
+    products,
+    cart,
+    settings,
+    loadingData,
+    addToCart,
+    updateCartQty,
+    showOutOfStockProducts,
+    setShowOutOfStockProducts,
+  } = useSpiritGo();
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('ALL');
   const [showMobileCategories, setShowMobileCategories] = useState(false);
@@ -55,7 +64,10 @@ export function CatalogView({
     [orderedCategories],
   );
 
-  const categorySummary = useMemo(() => summarizeCatalogCategories(products), [products]);
+  const categorySummary = useMemo(
+    () => summarizeCatalogCategories(products, { includeOutOfStock: showOutOfStockProducts }),
+    [products, showOutOfStockProducts],
+  );
 
   const filteredMobileCategories = useMemo(() => {
     const q = categorySearch.trim().toLowerCase();
@@ -72,6 +84,12 @@ export function CatalogView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showMobileCategories]);
 
+  useEffect(() => {
+    if (!showOutOfStockProducts && selectedCategoryId === 'OUT_OF_STOCK') {
+      setSelectedCategoryId('ALL');
+    }
+  }, [selectedCategoryId, showOutOfStockProducts]);
+
   const cartQtyMap = useMemo(() => new Map(cart.map((c) => [c.kode_barang, c.qty])), [cart]);
 
   const filteredProducts = useMemo(
@@ -81,9 +99,20 @@ export function CatalogView({
         searchQuery,
         sortMode,
         categoryMap,
+        includeOutOfStock: showOutOfStockProducts,
       }),
-    [categoryMap, products, searchQuery, selectedCategoryId, sortMode],
+    [categoryMap, products, searchQuery, selectedCategoryId, showOutOfStockProducts, sortMode],
   );
+
+  const hiddenOutOfStockSearchCount = useMemo(() => {
+    if (showOutOfStockProducts || !searchQuery.trim() || filteredProducts.length > 0) return 0;
+    return filterAndSortCatalogProducts(products, {
+      selectedCategoryId: 'OUT_OF_STOCK',
+      searchQuery,
+      categoryMap,
+      includeOutOfStock: true,
+    }).length;
+  }, [categoryMap, filteredProducts.length, products, searchQuery, showOutOfStockProducts]);
 
   const storeStatus = getStoreOpenStatusMeta(settings);
 
@@ -224,24 +253,26 @@ export function CatalogView({
             <span className="shrink-0 text-[11px] text-[#595959]">▾</span>
           </button>
 
-          <button
-            type="button"
-            aria-label="Filter stok habis mobile"
-            onClick={() =>
-              selectCategory(selectedCategoryId === 'OUT_OF_STOCK' ? 'ALL' : 'OUT_OF_STOCK')
-            }
-            className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-              selectedCategoryId === 'OUT_OF_STOCK'
-                ? 'border-alert-red bg-[#ffecef] text-alert-red'
-                : 'border-hairline bg-fog text-alert-red'
-            }`}
-          >
-            <CategoryIcon name="PackageX" className="h-3.5 w-3.5 shrink-0" />
-            <span>Stok Habis</span>
-            <span aria-hidden="true" className="tabular-nums">
-              ({categorySummary.outOfStockCount})
-            </span>
-          </button>
+          {showOutOfStockProducts && (
+            <button
+              type="button"
+              aria-label="Filter stok habis mobile"
+              onClick={() =>
+                selectCategory(selectedCategoryId === 'OUT_OF_STOCK' ? 'ALL' : 'OUT_OF_STOCK')
+              }
+              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                selectedCategoryId === 'OUT_OF_STOCK'
+                  ? 'border-alert-red bg-[#ffecef] text-alert-red'
+                  : 'border-hairline bg-fog text-alert-red'
+              }`}
+            >
+              <CategoryIcon name="PackageX" className="h-3.5 w-3.5 shrink-0" />
+              <span>Stok Habis</span>
+              <span aria-hidden="true" className="tabular-nums">
+                ({categorySummary.outOfStockCount})
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -296,31 +327,33 @@ export function CatalogView({
                 </span>
               </button>
 
-              <button
-                type="button"
-                aria-label="Habis"
-                onClick={() => selectCategory('OUT_OF_STOCK')}
-                className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
-                  selectedCategoryId === 'OUT_OF_STOCK'
-                    ? 'bg-[#ffecef] font-semibold text-alert-red'
-                    : 'font-semibold text-alert-red hover:bg-[#ffecef]'
-                }`}
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <CategoryIcon name="PackageX" className="h-4 w-4 shrink-0 text-alert-red" />
-                  <span>Stok Habis</span>
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+              {showOutOfStockProducts && (
+                <button
+                  type="button"
+                  aria-label="Habis"
+                  onClick={() => selectCategory('OUT_OF_STOCK')}
+                  className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
                     selectedCategoryId === 'OUT_OF_STOCK'
-                      ? 'bg-alert-red text-paper-white'
-                      : 'bg-[#ffecef] text-alert-red'
+                      ? 'bg-[#ffecef] font-semibold text-alert-red'
+                      : 'font-semibold text-alert-red hover:bg-[#ffecef]'
                   }`}
                 >
-                  {categorySummary.outOfStockCount}
-                </span>
-              </button>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <CategoryIcon name="PackageX" className="h-4 w-4 shrink-0 text-alert-red" />
+                    <span>Stok Habis</span>
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                      selectedCategoryId === 'OUT_OF_STOCK'
+                        ? 'bg-alert-red text-paper-white'
+                        : 'bg-[#ffecef] text-alert-red'
+                    }`}
+                  >
+                    {categorySummary.outOfStockCount}
+                  </span>
+                </button>
+              )}
 
               <div className="my-1.5 border-t border-hairline" />
 
@@ -399,19 +432,32 @@ export function CatalogView({
             <div className="rounded-2xl bg-fog px-6 py-12 text-center">
               <p className="text-base font-semibold text-graphite">Barang tidak ditemukan</p>
               <p className="mt-1 text-sm text-[#595959]">
-                Coba kata kunci lain atau pilih kategori &ldquo;Semua&rdquo;.
+                {hiddenOutOfStockSearchCount > 0
+                  ? `Ada ${hiddenOutOfStockSearchCount} barang cocok dengan stok 0 yang sedang disembunyikan (atur di Profil).`
+                  : 'Coba kata kunci lain atau pilih kategori \u201cSemua\u201d.'}
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedCategoryId('ALL');
-                  setSortMode('default');
-                }}
-                className="mt-4 min-h-[44px] rounded-lg bg-graphite px-5 py-2 text-sm font-semibold text-paper-white transition-colors hover:bg-charcoal"
-              >
-                Reset Filter
-              </button>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                {hiddenOutOfStockSearchCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowOutOfStockProducts(true)}
+                    className="min-h-[44px] rounded-lg border border-hairline bg-paper-white px-5 py-2 text-sm font-semibold text-graphite transition-colors hover:bg-[#ececec]"
+                  >
+                    Tampilkan Barang Stok 0
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSelectedCategoryId('ALL');
+                    setSortMode('default');
+                  }}
+                  className="min-h-[44px] rounded-lg bg-graphite px-5 py-2 text-sm font-semibold text-paper-white transition-colors hover:bg-charcoal"
+                >
+                  Reset Filter
+                </button>
+              </div>
             </div>
           ) : (
             <div
@@ -593,23 +639,25 @@ export function CatalogView({
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => selectCategory('OUT_OF_STOCK')}
-                className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
-                  selectedCategoryId === 'OUT_OF_STOCK'
-                    ? 'bg-[#ffecef] font-semibold text-alert-red'
-                    : 'font-semibold text-alert-red hover:bg-[#ffecef]'
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <CategoryIcon name="PackageX" className="h-4 w-4 shrink-0 text-alert-red" />
-                  <span>Stok Habis</span>
-                </span>
-                <span className="text-xs font-semibold text-alert-red tabular-nums">
-                  {categorySummary.outOfStockCount}
-                </span>
-              </button>
+              {showOutOfStockProducts && (
+                <button
+                  type="button"
+                  onClick={() => selectCategory('OUT_OF_STOCK')}
+                  className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                    selectedCategoryId === 'OUT_OF_STOCK'
+                      ? 'bg-[#ffecef] font-semibold text-alert-red'
+                      : 'font-semibold text-alert-red hover:bg-[#ffecef]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <CategoryIcon name="PackageX" className="h-4 w-4 shrink-0 text-alert-red" />
+                    <span>Stok Habis</span>
+                  </span>
+                  <span className="text-xs font-semibold text-alert-red tabular-nums">
+                    {categorySummary.outOfStockCount}
+                  </span>
+                </button>
+              )}
 
               {filteredMobileCategories.map((cat) => {
                 const active = selectedCategoryId === cat.id;

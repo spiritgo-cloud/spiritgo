@@ -1,4 +1,6 @@
 import {
+  ActivityLog,
+  ActivityLogCategory,
   AppUser,
   CartItem,
   Category,
@@ -11,6 +13,7 @@ import {
   StoreSettings,
   UserRole,
 } from '../types/spiritgo';
+import { canActorManageTargetUser, isAdminOnlyRole, isStaffRole } from '../utils/permissions';
 import { nikToInternalEmail } from '../utils/formatters';
 import {
   blobToDataUrl,
@@ -30,6 +33,7 @@ import {
   loadSimState,
   resetSimState,
   saveSimState,
+  simAppendActivityLog,
   simCheckoutOrder,
   simClearCatalogAndTransactions,
   simClearTransactionsOnly,
@@ -48,6 +52,7 @@ export interface BootstrapPayload {
   users: AppUser[];
   settings: StoreSettings;
   stockImports: StockImportLog[];
+  activityLogs: ActivityLog[];
 }
 
 export function getBackendMode(): DataBackendMode {
@@ -153,18 +158,17 @@ export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayloa
   const sb = getSupabaseClient();
   if (!sb) {
     const { state } = simExpireOverdueOrders(loadSimState());
-    const orders =
-      user.role === 'admin'
-        ? state.orders
-        : state.orders.filter((o) => o.user_id === user.id);
+    const isStaff = isStaffRole(user.role);
+    const orders = isStaff ? state.orders : state.orders.filter((o) => o.user_id === user.id);
 
     return {
       categories: [...state.categories].sort((a, b) => a.urutan - b.urutan),
       products: [...state.products],
       orders: [...orders],
-      users: user.role === 'admin' ? state.users.map(stripPassword) : [user],
+      users: isStaff ? state.users.map(stripPassword) : [user],
       settings: state.settings,
-      stockImports: user.role === 'admin' ? state.stockImports : [],
+      stockImports: isStaff ? state.stockImports : [],
+      activityLogs: isStaff ? [...(state.activityLogs ?? [])] : [],
     };
   }
 
@@ -188,15 +192,18 @@ export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayloa
 
   let users: AppUser[] = [user];
   let stockImports: StockImportLog[] = [];
-  if (user.role === 'admin') {
-    const [uRes, impRes] = await Promise.all([
+  let activityLogs: ActivityLog[] = [];
+  if (isStaffRole(user.role)) {
+    const [uRes, impRes, logRes] = await Promise.all([
       sb.from('users').select('*').order('created_at', { ascending: false }),
       sb.from('stock_imports').select('*').order('created_at', { ascending: false }).limit(20),
+      sb.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(200),
     ]);
     if (uRes.error) throw new Error(uRes.error.message);
     if (impRes.error) throw new Error(impRes.error.message);
     if (uRes.data) users = uRes.data as AppUser[];
     if (impRes.data) stockImports = impRes.data as StockImportLog[];
+    if (!logRes.error && logRes.data) activityLogs = logRes.data as ActivityLog[];
   }
 
   const orders: Order[] = (orderRes.data ?? []).map((row: Record<string, unknown>) => {
@@ -217,7 +224,7 @@ export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayloa
       completed_at: (row.completed_at as string | null) ?? null,
       cancelled_by: (row.cancelled_by as string | null) ?? null,
       created_at: row.created_at as string,
-      items: ((row.order_items as Order['items']) ?? []),
+      items: (row.order_items as Order['items']) ?? [],
     };
   });
 
@@ -240,6 +247,7 @@ export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayloa
     users,
     settings: normalizedSettings,
     stockImports,
+    activityLogs,
   };
 }
 
@@ -340,9 +348,7 @@ export async function saveCategory(input: {
   if (!sb) {
     const state = loadSimState();
     if (input.id) {
-      state.categories = state.categories.map((c) =>
-        c.id === input.id ? { ...c, ...input } : c,
-      );
+      state.categories = state.categories.map((c) => (c.id === input.id ? { ...c, ...input } : c));
     } else {
       const uid =
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -427,7 +433,10 @@ async function persistCategoryOrder(
     return;
   }
 
-  const { data, error } = await sb.from('categories').select('*').order('urutan', { ascending: true });
+  const { data, error } = await sb
+    .from('categories')
+    .select('*')
+    .order('urutan', { ascending: true });
   if (error) throw new Error(error.message);
   const next = buildReorderedCategories((data ?? []) as Category[], categoryId, resolveTargetIdx);
   if (!next) return;
@@ -443,7 +452,10 @@ export async function reorderCategory(categoryId: string, direction: 'up' | 'dow
   await persistCategoryOrder(categoryId, (idx) => (direction === 'up' ? idx - 1 : idx + 1));
 }
 
-export async function moveCategoryPosition(categoryId: string, targetPosition: number): Promise<void> {
+export async function moveCategoryPosition(
+  categoryId: string,
+  targetPosition: number,
+): Promise<void> {
   if (!Number.isFinite(targetPosition)) return;
   await persistCategoryOrder(categoryId, (_idx, total) =>
     Math.max(0, Math.min(total - 1, Math.floor(targetPosition) - 1)),
@@ -492,7 +504,10 @@ export async function saveProduct(
     const candidatePaths = (['webp', 'jpg', 'png'] as const).map((ext) =>
       buildFixedProductImagePath(input.kode_barang, ext),
     );
-    await sb.storage.from('product-images').remove(candidatePaths).catch(() => undefined);
+    await sb.storage
+      .from('product-images')
+      .remove(candidatePaths)
+      .catch(() => undefined);
   }
 
   if (!sb) {
@@ -617,7 +632,9 @@ export async function bulkAssignCategory(
     const state = loadSimState();
     const set = new Set(productCodes);
     state.products = state.products.map((p) =>
-      set.has(p.kode_barang) ? { ...p, category_id: categoryId, updated_at: new Date().toISOString() } : p,
+      set.has(p.kode_barang)
+        ? { ...p, category_id: categoryId, updated_at: new Date().toISOString() }
+        : p,
     );
     saveSimState(state);
     return;
@@ -672,19 +689,25 @@ async function invokeAdminMemberFunction(
   throw new Error(error?.message || fallbackMessage);
 }
 
-export async function createMember(input: {
-  nik: string;
-  nama_lengkap: string;
-  no_wa: string;
-  role: UserRole;
-  password: string;
-}): Promise<void> {
+export async function createMember(
+  input: {
+    nik: string;
+    nama_lengkap: string;
+    no_wa: string;
+    role: UserRole;
+    password: string;
+  },
+  actor?: AppUser,
+): Promise<void> {
   const cleanNik = input.nik.trim();
   const cleanName = input.nama_lengkap.trim();
   const cleanPass = input.password.trim();
   if (!cleanNik) throw new Error('NIK anggota wajib diisi.');
   if (!cleanName) throw new Error('Nama lengkap anggota wajib diisi.');
   if (cleanPass.length < 6) throw new Error('Password / PIN minimal 6 karakter.');
+  if (actor && !canActorManageTargetUser(actor.role, input.role, input.role)) {
+    throw new Error('Kasir tidak diizinkan membuat akun dengan peran Admin.');
+  }
 
   const sb = getSupabaseClient();
   if (!sb) {
@@ -712,7 +735,13 @@ export async function createMember(input: {
 
   await invokeAdminMemberFunction(
     sb,
-    { action: 'create_member', ...input, nik: cleanNik, nama_lengkap: cleanName, password: cleanPass },
+    {
+      action: 'create_member',
+      ...input,
+      nik: cleanNik,
+      nama_lengkap: cleanName,
+      password: cleanPass,
+    },
     'Gagal menambah anggota.',
   );
 }
@@ -725,15 +754,15 @@ export async function updateMember(
     no_wa: string;
     role: UserRole;
   },
-  actorUserId?: string,
+  actor?: AppUser,
 ): Promise<void> {
   const cleanNik = input.nik.trim();
   const cleanName = input.nama_lengkap.trim();
   const cleanWa = input.no_wa.trim();
   if (!cleanNik) throw new Error('NIK anggota wajib diisi.');
   if (!cleanName) throw new Error('Nama lengkap anggota wajib diisi.');
-  if (actorUserId && input.userId === actorUserId && input.role !== 'admin') {
-    throw new Error('Tidak dapat mengubah peran akun sendiri menjadi Anggota.');
+  if (actor && input.userId === actor.id && input.role !== actor.role) {
+    throw new Error('Tidak dapat mengubah peran akun sendiri.');
   }
 
   const sb = getSupabaseClient();
@@ -741,6 +770,9 @@ export async function updateMember(
     const state = loadSimState();
     const target = state.users.find((u) => u.id === input.userId);
     if (!target) throw new Error('Data anggota tidak ditemukan.');
+    if (actor && !canActorManageTargetUser(actor.role, target.role, input.role)) {
+      throw new Error('Kasir tidak diizinkan mengubah akun Admin atau menaikkan peran ke Admin.');
+    }
     if (
       state.users.some(
         (u) => u.id !== input.userId && u.nik.toLowerCase() === cleanNik.toLowerCase(),
@@ -777,7 +809,11 @@ export async function updateMember(
   );
 }
 
-export async function resetMemberPassword(userId: string, newPassword: string): Promise<void> {
+export async function resetMemberPassword(
+  userId: string,
+  newPassword: string,
+  actor?: AppUser,
+): Promise<void> {
   const cleanPass = newPassword.trim();
   if (cleanPass.length < 6) {
     throw new Error('Password / PIN baru minimal 6 karakter.');
@@ -785,12 +821,14 @@ export async function resetMemberPassword(userId: string, newPassword: string): 
   const sb = getSupabaseClient();
   if (!sb) {
     const state = loadSimState();
-    if (!state.users.some((u) => u.id === userId)) {
+    const target = state.users.find((u) => u.id === userId);
+    if (!target) {
       throw new Error('Data anggota tidak ditemukan.');
     }
-    state.users = state.users.map((u) =>
-      u.id === userId ? { ...u, password: cleanPass } : u,
-    );
+    if (actor && !canActorManageTargetUser(actor.role, target.role)) {
+      throw new Error('Kasir tidak diizinkan mereset PIN akun Admin.');
+    }
+    state.users = state.users.map((u) => (u.id === userId ? { ...u, password: cleanPass } : u));
     saveSimState(state);
     return;
   }
@@ -804,16 +842,20 @@ export async function resetMemberPassword(userId: string, newPassword: string): 
 export async function toggleMemberActive(
   userId: string,
   isActive: boolean,
-  actorUserId?: string,
+  actor?: AppUser,
 ): Promise<void> {
-  if (actorUserId && userId === actorUserId && !isActive) {
+  if (actor && userId === actor.id && !isActive) {
     throw new Error('Tidak dapat menonaktifkan akun sendiri yang sedang login.');
   }
   const sb = getSupabaseClient();
   if (!sb) {
     const state = loadSimState();
-    if (!state.users.some((u) => u.id === userId)) {
+    const target = state.users.find((u) => u.id === userId);
+    if (!target) {
       throw new Error('Data anggota tidak ditemukan.');
+    }
+    if (actor && !canActorManageTargetUser(actor.role, target.role)) {
+      throw new Error('Kasir tidak diizinkan mengubah status akun Admin.');
     }
     state.users = state.users.map((u) => (u.id === userId ? { ...u, is_active: isActive } : u));
     saveSimState(state);
@@ -850,8 +892,8 @@ export function resetDemoDatabase(includeDemoData = false): void {
 }
 
 export async function clearCatalogAndTransactions(actor: AppUser): Promise<void> {
-  if (actor.role !== 'admin') {
-    throw new Error('Hanya Admin/Kasir yang dapat mengosongkan transaksi dan data barang.');
+  if (!isAdminOnlyRole(actor.role)) {
+    throw new Error('Hanya Admin yang dapat mengakses Pengaturan Database.');
   }
   const sb = getSupabaseClient();
   if (!sb) {
@@ -862,17 +904,19 @@ export async function clearCatalogAndTransactions(actor: AppUser): Promise<void>
   if (error) throw new Error(error.message);
 }
 
-export async function verifyCurrentUserPassword(
-  actor: AppUser,
-  password: string,
-): Promise<void> {
+export async function verifyCurrentUserPassword(actor: AppUser, password: string): Promise<void> {
+  const wrongMsg = actor.role === 'admin' ? 'Password admin salah.' : 'Password kasir salah.';
   if (!password) {
-    throw new Error('Masukkan password admin untuk konfirmasi.');
+    throw new Error(
+      actor.role === 'admin'
+        ? 'Masukkan password admin untuk konfirmasi.'
+        : 'Masukkan password kasir untuk konfirmasi.',
+    );
   }
   const verifySb = createEphemeralSupabaseClient();
   if (!verifySb) {
     const ok = simVerifyUserPassword(loadSimState(), actor.id, password);
-    if (!ok) throw new Error('Password admin salah.');
+    if (!ok) throw new Error(wrongMsg);
     return;
   }
 
@@ -882,16 +926,13 @@ export async function verifyCurrentUserPassword(
     password,
   });
   if (error || !data.user || data.user.id !== actor.id) {
-    throw new Error('Password admin salah.');
+    throw new Error(wrongMsg);
   }
 }
 
-export async function clearTransactionsOnly(
-  actor: AppUser,
-  adminPassword: string,
-): Promise<void> {
-  if (actor.role !== 'admin') {
-    throw new Error('Hanya Admin/Kasir yang dapat menghapus transaksi pesanan.');
+export async function clearTransactionsOnly(actor: AppUser, adminPassword: string): Promise<void> {
+  if (!isAdminOnlyRole(actor.role)) {
+    throw new Error('Hanya Admin yang dapat menghapus transaksi pesanan.');
   }
   await verifyCurrentUserPassword(actor, adminPassword);
 
@@ -902,6 +943,41 @@ export async function clearTransactionsOnly(
   }
   const { error } = await sb.rpc('admin_clear_transactions_only');
   if (error) throw new Error(error.message);
+}
+
+export async function recordActivityLog(
+  actor: AppUser,
+  input: {
+    category: ActivityLogCategory;
+    action: string;
+    targetId?: string;
+    summary: string;
+  },
+): Promise<void> {
+  if (actor.role !== 'admin' && actor.role !== 'kasir') return;
+
+  const entry = {
+    actor_id: actor.id,
+    actor_nik: actor.nik,
+    actor_name: actor.nama_lengkap,
+    actor_role: actor.role,
+    category: input.category,
+    action: input.action,
+    target_id: input.targetId ?? '',
+    summary: input.summary,
+  };
+
+  const sb = getSupabaseClient();
+  if (!sb) {
+    simAppendActivityLog(loadSimState(), entry);
+    return;
+  }
+
+  try {
+    await sb.from('activity_logs').insert(entry);
+  } catch {
+    // Abaikan error bila tabel activity_logs belum dimigrasi agar mutasi utama tetap aman
+  }
 }
 
 export function subscribeRealtime(onChange: () => void): () => void {

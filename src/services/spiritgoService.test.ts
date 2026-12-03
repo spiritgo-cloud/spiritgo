@@ -11,6 +11,7 @@ import {
   loginWithNik,
   logoutUser,
   moveCategoryPosition,
+  recordActivityLog,
   reorderCategory,
   resetMemberPassword,
   saveCategory,
@@ -106,7 +107,7 @@ describe('spiritgoService auth, member & category boundaries', () => {
           no_wa: '0811223344',
           role: 'anggota',
         },
-        kasir.id,
+        kasir,
       ),
     ).rejects.toThrow(/sudah dipakai/i);
 
@@ -119,11 +120,11 @@ describe('spiritgoService auth, member & category boundaries', () => {
           no_wa: kasir.no_wa,
           role: 'anggota',
         },
-        kasir.id,
+        kasir,
       ),
     ).rejects.toThrow(/akun sendiri/i);
 
-    await expect(toggleMemberActive(kasir.id, false, kasir.id)).rejects.toThrow(/akun sendiri/i);
+    await expect(toggleMemberActive(kasir.id, false, kasir)).rejects.toThrow(/akun sendiri/i);
 
     await updateMember(
       {
@@ -133,7 +134,7 @@ describe('spiritgoService auth, member & category boundaries', () => {
         no_wa: '6281122334455',
         role: 'admin',
       },
-      kasir.id,
+      kasir,
     );
     await expect(loginWithNik('10998', 'baru1234')).resolves.toMatchObject({
       nama_lengkap: 'Andi Wijaya',
@@ -231,5 +232,38 @@ describe('spiritgoService auth, member & category boundaries', () => {
     expect(bootAfterBottom.categories.map((c) => c.urutan)).toEqual(
       Array.from({ length: total }, (_, i) => i + 1),
     );
+  });
+
+  it('restricts database reset and Admin account changes from Kasir and records staff activity logs', async () => {
+    const budi = await loginWithNik('10293', '123456');
+    const kasir = await loginWithNik('90002', 'kasir123');
+
+    await expect(clearCatalogAndTransactions(kasir)).rejects.toThrow(/Hanya Admin/i);
+    await expect(
+      createMember(
+        {
+          nik: '90099',
+          nama_lengkap: 'Admin Illegal',
+          no_wa: '08120000',
+          role: 'admin',
+          password: 'password1',
+        },
+        kasir,
+      ),
+    ).rejects.toThrow(/Admin/i);
+
+    await recordActivityLog(budi, {
+      category: 'SETTINGS',
+      action: 'SHOULD_NOT_LOG',
+      summary: 'Aksi anggota tidak boleh masuk log',
+    });
+    await recordActivityLog(kasir, {
+      category: 'SETTINGS',
+      action: 'UPDATE_STORE_SETTINGS',
+      summary: 'Kasir ubah jam tutup',
+    });
+    const kasirBoot = await fetchBootstrapData(kasir);
+    expect(kasirBoot.activityLogs).toHaveLength(1);
+    expect(kasirBoot.activityLogs[0].summary).toBe('Kasir ubah jam tutup');
   });
 });

@@ -8,11 +8,18 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { AppUser, MemberBulkImportResult, MemberImportPreviewRow } from '../../types/spiritgo';
+import {
+  AppUser,
+  MemberBulkImportResult,
+  MemberImportPreviewRow,
+  UserRole,
+} from '../../types/spiritgo';
 import { downloadMemberTemplate, parseMemberSpreadsheetFile } from '../../utils/memberParser';
+import { canActorManageTargetUser, getRoleLabel } from '../../utils/permissions';
 
 interface MemberBulkUploadModalProps {
   open: boolean;
+  actorRole?: UserRole;
   existingUsers: AppUser[];
   onClose: () => void;
   onImport: (
@@ -26,6 +33,7 @@ interface MemberBulkUploadModalProps {
 
 export function MemberBulkUploadModal({
   open,
+  actorRole = 'admin',
   existingUsers,
   onClose,
   onImport,
@@ -67,8 +75,18 @@ export function MemberBulkUploadModal({
     setImportResult(null);
     try {
       const parsed = await parseMemberSpreadsheetFile(file, existingUsers);
+      const guarded = parsed.map((row) => {
+        if (row.action === 'create' && !canActorManageTargetUser(actorRole, row.role, row.role)) {
+          return {
+            ...row,
+            action: 'invalid' as const,
+            error: 'Kasir tidak diizinkan membuat akun dengan peran Admin.',
+          };
+        }
+        return row;
+      });
       setFileName(file.name);
-      setPreviewRows(parsed);
+      setPreviewRows(guarded);
     } catch (err) {
       onNotifyError((err as Error).message || 'Gagal membaca file spreadsheet anggota.');
     } finally {
@@ -313,7 +331,7 @@ export function MemberBulkUploadModal({
                         </td>
                         <td className="px-3 py-2.5">
                           <span className="rounded-lg bg-fog px-2.5 py-0.5 text-[11px] font-semibold text-graphite">
-                            {row.role === 'admin' ? 'Admin / Kasir' : 'Anggota'}
+                            {getRoleLabel(row.role)}
                           </span>
                         </td>
                         <td className="px-3 py-2.5">

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { Category, Product } from '../../types/spiritgo';
+import { requiresCatalogPassword } from '../../utils/permissions';
 import {
   CatalogStockFilter,
   filterAndSortCatalogProducts,
@@ -99,6 +100,7 @@ function RemoveBgSwitch({
 
 export function MasterCatalogView() {
   const {
+    user,
     categories,
     products,
     saveProductItem,
@@ -108,6 +110,7 @@ export function MasterCatalogView() {
     removeCategoryItem,
     moveCategoryOrder,
     moveCategoryPosition,
+    verifyOwnPassword,
     notify,
   } = useSpiritGo();
 
@@ -122,6 +125,12 @@ export function MasterCatalogView() {
   const [editingProd, setEditingProd] = useState<Partial<Product> | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [removeBgSingle, setRemoveBgSingle] = useState(false);
+  const [catalogPassPrompt, setCatalogPassPrompt] = useState<
+    null | { mode: 'delete-photo' } | { mode: 'delete-category'; category: Category }
+  >(null);
+  const [catalogPassInput, setCatalogPassInput] = useState('');
+  const [catalogPassError, setCatalogPassError] = useState('');
+  const [verifyingCatalogPass, setVerifyingCatalogPass] = useState(false);
   const [originalPreviewUrl, setOriginalPreviewUrl] = useState<string | null>(null);
   const [processedPreview, setProcessedPreview] = useState<{
     url: string;
@@ -186,6 +195,71 @@ export function MasterCatalogView() {
   );
 
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+
+  const isEditingExistingProduct = useMemo(
+    () =>
+      Boolean(
+        editingProd?.kode_barang && products.some((p) => p.kode_barang === editingProd.kode_barang),
+      ),
+    [editingProd?.kode_barang, products],
+  );
+
+  function applyDeleteProductPhoto() {
+    setImageFile(null);
+    if (singlePhotoInputRef.current) singlePhotoInputRef.current.value = '';
+    if (editingProd) {
+      setEditingProd({ ...editingProd, image_url: '' });
+    }
+  }
+
+  function requestDeleteProductPhoto() {
+    if (requiresCatalogPassword(user?.role) && isEditingExistingProduct) {
+      setCatalogPassInput('');
+      setCatalogPassError('');
+      setCatalogPassPrompt({ mode: 'delete-photo' });
+      return;
+    }
+    applyDeleteProductPhoto();
+  }
+
+  function requestDeleteCategory(cat: Category) {
+    if (products.some((p) => p.category_id === cat.id)) {
+      notify('error', 'Kategori masih dipakai produk. Pindahkan produk terlebih dahulu.');
+      return;
+    }
+    if (requiresCatalogPassword(user?.role)) {
+      setCatalogPassInput('');
+      setCatalogPassError('');
+      setCatalogPassPrompt({ mode: 'delete-category', category: cat });
+      return;
+    }
+    void removeCategoryItem(cat.id).catch((e: Error) => notify('error', e.message));
+  }
+
+  async function handleConfirmCatalogPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (!catalogPassPrompt) return;
+    if (!catalogPassInput) {
+      setCatalogPassError('Masukkan password akun Anda terlebih dahulu.');
+      return;
+    }
+    setCatalogPassError('');
+    setVerifyingCatalogPass(true);
+    try {
+      if (catalogPassPrompt.mode === 'delete-photo') {
+        await verifyOwnPassword(catalogPassInput);
+        applyDeleteProductPhoto();
+      } else {
+        await removeCategoryItem(catalogPassPrompt.category.id, catalogPassInput);
+      }
+      setCatalogPassPrompt(null);
+      setCatalogPassInput('');
+    } catch (err) {
+      setCatalogPassError((err as Error).message || 'Password konfirmasi tidak valid.');
+    } finally {
+      setVerifyingCatalogPass(false);
+    }
+  }
 
   const filteredProducts = useMemo(
     () =>
@@ -734,11 +808,7 @@ export function MasterCatalogView() {
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
-                              void removeCategoryItem(cat.id).catch((e: Error) =>
-                                notify('error', e.message),
-                              )
-                            }
+                            onClick={() => requestDeleteCategory(cat)}
                             aria-label={`Hapus kategori ${cat.nama_kategori}`}
                             className="flex h-9 w-9 items-center justify-center rounded-full bg-fog text-alert-red hover:bg-[#ececec]"
                           >
@@ -890,11 +960,7 @@ export function MasterCatalogView() {
                     {Boolean(editingProd.image_url?.trim()) && (
                       <button
                         type="button"
-                        onClick={() => {
-                          setImageFile(null);
-                          if (singlePhotoInputRef.current) singlePhotoInputRef.current.value = '';
-                          setEditingProd({ ...editingProd, image_url: '' });
-                        }}
+                        onClick={requestDeleteProductPhoto}
                         className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-[#f5c2c7] bg-paper-white px-3 py-1.5 text-[11px] font-semibold text-alert-red transition-colors hover:bg-[#ffecef]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -914,11 +980,7 @@ export function MasterCatalogView() {
                   {imageFile && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setImageFile(null);
-                        if (singlePhotoInputRef.current) singlePhotoInputRef.current.value = '';
-                        setEditingProd({ ...editingProd, image_url: '' });
-                      }}
+                      onClick={requestDeleteProductPhoto}
                       className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-[#f5c2c7] bg-paper-white px-3 py-1.5 text-[11px] font-semibold text-alert-red transition-colors hover:bg-[#ffecef]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -1201,6 +1263,82 @@ export function MasterCatalogView() {
                   : `Upload ${bulkPhotoPreview.matched.length} Foto Sekarang`}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Password Kasir (Hapus Foto / Hapus Kategori) */}
+      {catalogPassPrompt && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-charcoal/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi Password Kasir"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-hairline bg-paper-white p-6">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-graphite">
+                {catalogPassPrompt.mode === 'delete-photo'
+                  ? 'Konfirmasi Hapus Foto Produk'
+                  : 'Konfirmasi Hapus Kategori'}
+              </h2>
+              <button
+                type="button"
+                aria-label="Tutup konfirmasi password"
+                onClick={() => setCatalogPassPrompt(null)}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-fog text-graphite"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mb-4 text-xs leading-relaxed text-[#595959]">
+              {catalogPassPrompt.mode === 'delete-photo'
+                ? 'Sebagai Kasir, masukkan password akun Anda sendiri sebelum menghapus foto produk.'
+                : `Sebagai Kasir, masukkan password akun Anda sendiri untuk menghapus kategori "${catalogPassPrompt.category.nama_kategori}".`}
+            </p>
+            {catalogPassError && (
+              <div
+                role="alert"
+                className="mb-3 rounded-xl border border-[#f5c2c7] bg-paper-white px-3.5 py-2.5 text-xs font-medium text-alert-red"
+              >
+                {catalogPassError}
+              </div>
+            )}
+            <form onSubmit={handleConfirmCatalogPassword} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="catalog-confirm-password"
+                  className="mb-1.5 block text-xs font-semibold text-graphite"
+                >
+                  Password Kasir
+                </label>
+                <input
+                  id="catalog-confirm-password"
+                  type="password"
+                  required
+                  value={catalogPassInput}
+                  onChange={(e) => setCatalogPassInput(e.target.value)}
+                  placeholder="Masukkan password akun Anda"
+                  className="min-h-[42px] w-full rounded-lg border border-hairline bg-fog px-4 text-sm text-graphite focus:border-ember-orange focus:bg-paper-white focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCatalogPassPrompt(null)}
+                  className="min-h-[40px] rounded-lg border border-hairline bg-paper-white px-4 py-2 text-xs font-semibold text-graphite hover:bg-fog"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={verifyingCatalogPass}
+                  className="min-h-[40px] rounded-lg bg-alert-red px-4 py-2 text-xs font-semibold text-paper-white transition-colors hover:opacity-90 disabled:opacity-50"
+                >
+                  {verifyingCatalogPass ? 'Memverifikasi...' : 'Konfirmasi & Lanjutkan'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

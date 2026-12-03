@@ -1,4 +1,5 @@
 import {
+  ActivityLog,
   AppUser,
   CartItem,
   Category,
@@ -10,6 +11,7 @@ import {
   StockImportLog,
   StoreSettings,
 } from '../types/spiritgo';
+import { isStaffRole } from '../utils/permissions';
 import { createProductIllustration } from '../utils/productArt';
 import {
   createOfficialCategories,
@@ -37,6 +39,7 @@ export interface SimulationState {
   orders: Order[];
   settings: StoreSettings;
   stockImports: StockImportLog[];
+  activityLogs: ActivityLog[];
   currentUserId: string | null;
   orderPeriodYm: string;
   orderSeq: number;
@@ -74,20 +77,111 @@ export function createDemoSimulationState(nowMs: number = Date.now()): Simulatio
   });
 
   const products: Product[] = [
-    mkProd('SMB-001', 'cat-sembako', 'Minyak Goreng Bimoli 2L', 'Minyak goreng sawit kemasan pouch 2 liter untuk kebutuhan rumah tangga.', 35000, 18),
-    mkProd('SMB-002', 'cat-sembako', 'Beras Ramos Premium 5kg', 'Beras pulen berkualitas pilihan koperasi dalam karung 5kg.', 74000, 12),
-    mkProd('SMB-003', 'cat-sembako', 'Gula Pasir Gulaku 1kg', 'Gula tebu murni kemasan hijau 1kg.', 17500, 24),
-    mkProd('SMB-004', 'cat-sembako', 'Indomie Goreng (Paket 5 pcs)', 'Paket hemat 5 bungkus mie instan favorit karyawan.', 15500, 4),
-    mkProd('SMB-005', 'cat-sembako', 'Telur Ayam Negeri 1kg', 'Telur ayam segar pilihan koperasi isi ±16 butir.', 29000, 9),
-    mkProd('SBK-001', 'cat-kebersihan', 'Sabun Lifebuoy Cair 450ml', 'Refill sabun mandi cair Total 10 perlindungan kuman.', 22000, 15),
-    mkProd('SBK-002', 'cat-kebersihan', 'Detergen Rinso Anti Noda 770g', 'Detergen bubuk wangi segar untuk pakaian kerja.', 24500, 10),
-    mkProd('SBK-003', 'cat-kebersihan', 'Pasta Gigi Pepsodent 190g', 'Pasta gigi pencegah berlubang ukuran keluarga.', 14000, 20),
-    mkProd('RKK-001', 'cat-rokok', 'Rokok Gudang Garam Surya 12', 'Kemasan isi 12 batang.', 26000, 22),
+    mkProd(
+      'SMB-001',
+      'cat-sembako',
+      'Minyak Goreng Bimoli 2L',
+      'Minyak goreng sawit kemasan pouch 2 liter untuk kebutuhan rumah tangga.',
+      35000,
+      18,
+    ),
+    mkProd(
+      'SMB-002',
+      'cat-sembako',
+      'Beras Ramos Premium 5kg',
+      'Beras pulen berkualitas pilihan koperasi dalam karung 5kg.',
+      74000,
+      12,
+    ),
+    mkProd(
+      'SMB-003',
+      'cat-sembako',
+      'Gula Pasir Gulaku 1kg',
+      'Gula tebu murni kemasan hijau 1kg.',
+      17500,
+      24,
+    ),
+    mkProd(
+      'SMB-004',
+      'cat-sembako',
+      'Indomie Goreng (Paket 5 pcs)',
+      'Paket hemat 5 bungkus mie instan favorit karyawan.',
+      15500,
+      4,
+    ),
+    mkProd(
+      'SMB-005',
+      'cat-sembako',
+      'Telur Ayam Negeri 1kg',
+      'Telur ayam segar pilihan koperasi isi ±16 butir.',
+      29000,
+      9,
+    ),
+    mkProd(
+      'SBK-001',
+      'cat-kebersihan',
+      'Sabun Lifebuoy Cair 450ml',
+      'Refill sabun mandi cair Total 10 perlindungan kuman.',
+      22000,
+      15,
+    ),
+    mkProd(
+      'SBK-002',
+      'cat-kebersihan',
+      'Detergen Rinso Anti Noda 770g',
+      'Detergen bubuk wangi segar untuk pakaian kerja.',
+      24500,
+      10,
+    ),
+    mkProd(
+      'SBK-003',
+      'cat-kebersihan',
+      'Pasta Gigi Pepsodent 190g',
+      'Pasta gigi pencegah berlubang ukuran keluarga.',
+      14000,
+      20,
+    ),
+    mkProd(
+      'RKK-001',
+      'cat-rokok',
+      'Rokok Gudang Garam Surya 12',
+      'Kemasan isi 12 batang.',
+      26000,
+      22,
+    ),
     mkProd('RKK-002', 'cat-rokok', 'Sampoerna A Mild 16', 'Kemasan isi 16 batang.', 33000, 16),
-    mkProd('MNM-001', 'cat-minuman', 'Kopi Kapal Api Special 165g', 'Kopi bubuk hitam murni kemasan 165 gram.', 16000, 25),
-    mkProd('MNM-002', 'cat-minuman', 'Teh Pucuk Harum 350ml', 'Minuman teh melati dingin botol 350ml.', 4000, 48),
-    mkProd('MNM-003', 'cat-minuman', 'Biskuit Roma Kelapa 300g', 'Biskuit kelapa renyah teman minum kopi/teh.', 11500, 0),
-    mkProd('ATK-001', 'cat-atk', 'Pulpen Standard AE7 Hitam', 'Pulpen tinta hitam lancar untuk catatan kantor.', 3500, 40),
+    mkProd(
+      'MNM-001',
+      'cat-minuman',
+      'Kopi Kapal Api Special 165g',
+      'Kopi bubuk hitam murni kemasan 165 gram.',
+      16000,
+      25,
+    ),
+    mkProd(
+      'MNM-002',
+      'cat-minuman',
+      'Teh Pucuk Harum 350ml',
+      'Minuman teh melati dingin botol 350ml.',
+      4000,
+      48,
+    ),
+    mkProd(
+      'MNM-003',
+      'cat-minuman',
+      'Biskuit Roma Kelapa 300g',
+      'Biskuit kelapa renyah teman minum kopi/teh.',
+      11500,
+      0,
+    ),
+    mkProd(
+      'ATK-001',
+      'cat-atk',
+      'Pulpen Standard AE7 Hitam',
+      'Pulpen tinta hitam lancar untuk catatan kantor.',
+      3500,
+      40,
+    ),
   ];
 
   const users: SimUserRecord[] = [
@@ -114,12 +208,22 @@ export function createDemoSimulationState(nowMs: number = Date.now()): Simulatio
     {
       id: 'user-kasir',
       nik: '90001',
-      nama_lengkap: 'Siti Rahma (Kasir)',
+      nama_lengkap: 'Siti Rahma (Admin)',
       no_wa: '6287771998277',
       role: 'admin',
       is_active: true,
       password: 'admin123',
       created_at: addMinutesIso(now, -2880),
+    },
+    {
+      id: 'user-kasir-op',
+      nik: '90002',
+      nama_lengkap: 'Andi Pratama (Kasir)',
+      no_wa: '6281398765432',
+      role: 'kasir',
+      is_active: true,
+      password: 'kasir123',
+      created_at: addMinutesIso(now, -2400),
     },
   ];
 
@@ -279,6 +383,7 @@ export function createDemoSimulationState(nowMs: number = Date.now()): Simulatio
     orders,
     settings,
     stockImports,
+    activityLogs: [],
     currentUserId: null,
     orderPeriodYm: periodYm,
     orderSeq: 3,
@@ -296,6 +401,7 @@ export function createInitialSimulationState(nowMs: number = Date.now()): Simula
     products: [],
     orders: [],
     stockImports: [],
+    activityLogs: [],
     orderPeriodYm: getWitaDateParts(nowMs).periodYm,
     orderSeq: 1,
   };
@@ -399,6 +505,10 @@ export function loadSimState(): SimulationState {
         mutated = true;
       }
     }
+    if (!Array.isArray(parsed.activityLogs)) {
+      parsed.activityLogs = [];
+      mutated = true;
+    }
     if (mutated) saveSimState(parsed);
     return parsed;
   } catch {
@@ -486,7 +596,10 @@ export function stripPassword(u: SimUserRecord): AppUser {
   return rest;
 }
 
-export function simExpireOverdueOrders(state: SimulationState, nowMs = Date.now()): {
+export function simExpireOverdueOrders(
+  state: SimulationState,
+  nowMs = Date.now(),
+): {
   state: SimulationState;
   expiredCount: number;
 } {
@@ -495,7 +608,10 @@ export function simExpireOverdueOrders(state: SimulationState, nowMs = Date.now(
   const prodMap = new Map(products.map((p) => [p.kode_barang, p]));
 
   const orders = state.orders.map((order) => {
-    if ((order.status === 'PENDING' || order.status === 'SIAP_DIAMBIL') && new Date(order.expires_at).getTime() <= nowMs) {
+    if (
+      (order.status === 'PENDING' || order.status === 'SIAP_DIAMBIL') &&
+      new Date(order.expires_at).getTime() <= nowMs
+    ) {
       expiredCount += 1;
       for (const item of order.items) {
         const prod = prodMap.get(item.kode_barang);
@@ -554,7 +670,9 @@ export function simCheckoutOrder(
       throw new Error(`Produk ${req.kode_barang} tidak tersedia.`);
     }
     if (prod.stok_tersedia < req.qty) {
-      throw new Error(`Maaf, stok "${prod.nama_barang}" baru saja habis/tersisa ${prod.stok_tersedia} pcs.`);
+      throw new Error(
+        `Maaf, stok "${prod.nama_barang}" baru saja habis/tersisa ${prod.stok_tersedia} pcs.`,
+      );
     }
     prod.stok_tersedia -= req.qty;
     prod.updated_at = new Date(nowMs).toISOString();
@@ -613,7 +731,7 @@ export function simUpdateOrderStatus(
   const existing = state.orders.find((o) => o.id === orderId);
   if (!existing) throw new Error('Pesanan tidak ditemukan.');
 
-  if (actor.role !== 'admin') {
+  if (!isStaffRole(actor.role)) {
     if (existing.user_id !== actor.id) throw new Error('Akses ditolak.');
     if (newStatus !== 'DIBATALKAN' || existing.status !== 'PENDING') {
       throw new Error('Anggota hanya bisa membatalkan pesanan yang masih Menunggu Disiapkan.');
@@ -641,7 +759,7 @@ export function simUpdateOrderStatus(
   const updatedOrder: Order = {
     ...existing,
     status: newStatus,
-    ready_at: newStatus === 'SIAP_DIAMBIL' ? existing.ready_at ?? nowIso : existing.ready_at,
+    ready_at: newStatus === 'SIAP_DIAMBIL' ? (existing.ready_at ?? nowIso) : existing.ready_at,
     completed_at: newStatus === 'SELESAI' ? nowIso : existing.completed_at,
     cancelled_by: newStatus === 'DIBATALKAN' ? actor.role : existing.cancelled_by,
   };
@@ -670,7 +788,7 @@ export function simMarkOrdersWaSent(
 
   const orders = state.orders.map((order) => {
     if (!targetIds.has(order.id)) return order;
-    if (actor.role !== 'admin' && order.user_id !== actor.id) return order;
+    if (!isStaffRole(actor.role) && order.user_id !== actor.id) return order;
     if (order.status !== 'PENDING' || order.wa_sent_at) return order;
     markedCount += 1;
     return { ...order, wa_sent_at: sentIso };
@@ -780,4 +898,22 @@ export function simUpsertPosStock(
   };
   saveSimState(next);
   return { state: next, updated, inserted };
+}
+
+export function simAppendActivityLog(
+  state: SimulationState,
+  entry: Omit<ActivityLog, 'id' | 'created_at'>,
+  nowMs = Date.now(),
+): SimulationState {
+  const newLog: ActivityLog = {
+    ...entry,
+    id: `log-${nowMs}-${Math.random().toString(36).slice(2, 7)}`,
+    created_at: new Date(nowMs).toISOString(),
+  };
+  const next: SimulationState = {
+    ...state,
+    activityLogs: [newLog, ...(state.activityLogs ?? [])].slice(0, 500),
+  };
+  saveSimState(next);
+  return next;
 }

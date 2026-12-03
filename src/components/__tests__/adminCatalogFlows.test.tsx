@@ -12,7 +12,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Master Katalog/i }));
 
@@ -81,7 +81,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Master Katalog/i }));
 
@@ -146,7 +146,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Import Stok POS/i }));
 
@@ -184,7 +184,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Import Stok POS/i }));
 
@@ -282,5 +282,60 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
       }),
     );
     expect(await screen.findByText('Susu Oat 1L')).toBeInTheDocument();
+  });
+
+  it('requires Kasir own password to delete product photo on edit or delete empty category, and logs both actions', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Kasir · NIK 90002/i }));
+    const staffNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(staffNav).getByRole('button', { name: /Master Katalog/i }));
+
+    // 1. Edit product -> click Hapus Foto -> requires Kasir password
+    const editButtons = await screen.findAllByRole('button', { name: /^Edit$/i });
+    await user.click(editButtons[0]);
+    await user.click(await screen.findByRole('button', { name: /Hapus Foto/i }));
+
+    const photoPassDialog = await screen.findByRole('dialog', {
+      name: /Konfirmasi Password Kasir/i,
+    });
+    await user.type(within(photoPassDialog).getByLabelText(/Password Kasir/i), 'salah99');
+    await user.click(
+      within(photoPassDialog).getByRole('button', { name: /Konfirmasi & Lanjutkan/i }),
+    );
+    expect(await within(photoPassDialog).findByText(/Password kasir salah/i)).toBeInTheDocument();
+
+    const passInput = within(photoPassDialog).getByLabelText(/Password Kasir/i);
+    await user.clear(passInput);
+    await user.type(passInput, 'kasir123');
+    await user.click(
+      within(photoPassDialog).getByRole('button', { name: /Konfirmasi & Lanjutkan/i }),
+    );
+
+    expect(await screen.findByText(/Gambar Default Aktif/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Simpan Produk/i }));
+
+    // 2. Delete empty category ("Mainan & Hobby") -> requires Kasir password
+    await user.click(screen.getByRole('button', { name: /^Kategori \(/i }));
+    await user.click(await screen.findByRole('button', { name: /Hapus kategori Mainan & Hobby/i }));
+    const catPassDialog = await screen.findByRole('dialog', { name: /Konfirmasi Password Kasir/i });
+    await user.type(within(catPassDialog).getByLabelText(/Password Kasir/i), 'kasir123');
+    await user.click(
+      within(catPassDialog).getByRole('button', { name: /Konfirmasi & Lanjutkan/i }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText('Mainan & Hobby')).not.toBeInTheDocument();
+    });
+
+    // 3. Verify both edits appear in Log Aktivitas under Kasir
+    await user.click(
+      within(screen.getByRole('navigation', { name: /Menu Admin Kasir/i })).getByRole('button', {
+        name: /Log Aktivitas/i,
+      }),
+    );
+    expect(await screen.findByText(/Menghapus foto produk/i)).toBeInTheDocument();
+    expect(screen.getByText(/Menghapus kategori "Mainan & Hobby"/i)).toBeInTheDocument();
   });
 });

@@ -194,7 +194,7 @@ export function LoginPage() {
                 <p className="text-xs font-semibold text-[#595959]">
                   Akses cepat simulasi lokal (1-klik)
                 </p>
-                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <button
                     type="button"
                     onClick={() => void handleQuickDemo('10293', '123456')}
@@ -207,13 +207,21 @@ export function LoginPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void handleQuickDemo('90001', 'admin123')}
+                    onClick={() => void handleQuickDemo('90002', 'kasir123')}
                     className="min-h-[44px] rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-left transition-colors hover:border-verdant-green"
                   >
                     <div className="text-xs font-semibold text-verdant-green">
-                      Admin / Kasir · NIK 90001
+                      Kasir · NIK 90002
                     </div>
-                    <div className="text-sm font-medium text-graphite">Siti Rahma (POS)</div>
+                    <div className="text-sm font-medium text-graphite">Andi Pratama (POS)</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleQuickDemo('90001', 'admin123')}
+                    className="min-h-[44px] rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-left transition-colors hover:border-graphite"
+                  >
+                    <div className="text-xs font-semibold text-graphite">Admin · NIK 90001</div>
+                    <div className="text-sm font-medium text-graphite">Siti Rahma (Admin)</div>
                   </button>
                 </div>
               </div>

@@ -275,7 +275,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
       }),
     );
     await user.click(await screen.findByRole('button', { name: /Keluar/i }));
-    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
 
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Pengaturan/i }));

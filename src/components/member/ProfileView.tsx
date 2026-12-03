@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { KeyRound, LogOut, PackageX, Phone, Shield, User } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
+import { getRoleLabel } from '../../utils/permissions';
 import { TwoToneHeading } from '../common/BrandMark';
 import { NotificationVolumeControl } from '../common/NotificationVolumeControl';
 
@@ -60,7 +61,7 @@ export function ProfileView() {
               <h2 className="text-xl font-semibold text-graphite">{user.nama_lengkap}</h2>
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-paper-white px-3 py-1 text-xs font-semibold text-verdant-green">
                 <Shield className="h-3.5 w-3.5" />
-                {user.role === 'admin' ? 'Admin / Kasir Koperasi' : 'Anggota Aktif'}
+                {user.role === 'anggota' ? 'Anggota Aktif' : `${getRoleLabel(user.role)} Koperasi`}
               </span>
             </div>
           </div>

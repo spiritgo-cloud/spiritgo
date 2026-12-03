@@ -7,11 +7,15 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-api-version',
+  'Access-Control-Allow-Headers':
+    'authorization, x-client-info, apikey, content-type, x-supabase-api-version',
 };
 
 function nikToInternalEmail(nik: string): string {
-  const clean = nik.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+  const clean = nik
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, '');
   return `${clean}@spiritgo.internal`;
 }
 
@@ -49,23 +53,44 @@ Deno.serve(async (req) => {
       .eq('id', callerAuth.user.id)
       .single();
 
-    if (!callerProfile || callerProfile.role !== 'admin' || !callerProfile.is_active) {
-      return new Response(JSON.stringify({ error: 'Forbidden: hanya Admin aktif.' }), {
+    if (
+      !callerProfile ||
+      !['admin', 'kasir'].includes(callerProfile.role) ||
+      !callerProfile.is_active
+    ) {
+      return new Response(JSON.stringify({ error: 'Forbidden: hanya Admin atau Kasir aktif.' }), {
         status: 403,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
+    const allowedRoles = new Set(['anggota', 'kasir', 'admin']);
+    const callerIsAdmin = callerProfile.role === 'admin';
     const body = await req.json();
     const { action } = body;
 
     if (action === 'create_member') {
       const { nik, nama_lengkap, no_wa, role = 'anggota', password } = body;
-      if (!nik || !nama_lengkap || !password) {
-        return new Response(JSON.stringify({ error: 'NIK, nama_lengkap, dan password wajib diisi.' }), {
+      if (!allowedRoles.has(String(role))) {
+        return new Response(JSON.stringify({ error: 'Peran tidak valid.' }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
+      }
+      if (!callerIsAdmin && role === 'admin') {
+        return new Response(
+          JSON.stringify({ error: 'Kasir tidak diizinkan membuat akun dengan peran Admin.' }),
+          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+        );
+      }
+      if (!nik || !nama_lengkap || !password) {
+        return new Response(
+          JSON.stringify({ error: 'NIK, nama_lengkap, dan password wajib diisi.' }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          },
+        );
       }
 
       const email = nikToInternalEmail(nik);
@@ -77,10 +102,13 @@ Deno.serve(async (req) => {
       });
 
       if (createErr || !authUser.user) {
-        return new Response(JSON.stringify({ error: createErr?.message || 'Gagal membuat akun auth.' }), {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
+        return new Response(
+          JSON.stringify({ error: createErr?.message || 'Gagal membuat akun auth.' }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          },
+        );
       }
 
       const { data: profile, error: profErr } = await adminClient
@@ -115,17 +143,35 @@ Deno.serve(async (req) => {
       const cleanName = String(nama_lengkap || '').trim();
       const cleanWa = String(no_wa || '').trim();
 
-      if (!user_id || !cleanNik || !cleanName) {
-        return new Response(JSON.stringify({ error: 'user_id, NIK, dan nama_lengkap wajib diisi.' }), {
+      if (!user_id || !cleanNik || !cleanName || !allowedRoles.has(String(role))) {
+        return new Response(
+          JSON.stringify({ error: 'user_id, NIK, nama_lengkap, dan peran wajib valid.' }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          },
+        );
+      }
+      if (user_id === callerAuth.user.id && role !== callerProfile.role) {
+        return new Response(JSON.stringify({ error: 'Tidak dapat mengubah peran akun sendiri.' }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
-      if (user_id === callerAuth.user.id && role !== 'admin') {
-        return new Response(
-          JSON.stringify({ error: 'Tidak dapat mengubah peran akun sendiri menjadi Anggota.' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-        );
+      if (!callerIsAdmin) {
+        const { data: targetProfile } = await adminClient
+          .from('users')
+          .select('role')
+          .eq('id', user_id)
+          .maybeSingle();
+        if (targetProfile?.role === 'admin' || role === 'admin') {
+          return new Response(
+            JSON.stringify({
+              error: 'Kasir tidak diizinkan mengubah akun Admin atau menaikkan peran ke Admin.',
+            }),
+            { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+          );
+        }
       }
 
       const { data: dupNik } = await adminClient
@@ -135,10 +181,13 @@ Deno.serve(async (req) => {
         .neq('id', user_id)
         .maybeSingle();
       if (dupNik) {
-        return new Response(JSON.stringify({ error: `NIK ${cleanNik} sudah dipakai anggota lain.` }), {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
+        return new Response(
+          JSON.stringify({ error: `NIK ${cleanNik} sudah dipakai anggota lain.` }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          },
+        );
       }
 
       const { error: authUpErr } = await adminClient.auth.admin.updateUserById(user_id, {
@@ -178,6 +227,19 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
+      if (!callerIsAdmin) {
+        const { data: targetProfile } = await adminClient
+          .from('users')
+          .select('role')
+          .eq('id', user_id)
+          .maybeSingle();
+        if (targetProfile?.role === 'admin') {
+          return new Response(
+            JSON.stringify({ error: 'Kasir tidak diizinkan mereset PIN akun Admin.' }),
+            { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+          );
+        }
+      }
 
       const { error } = await adminClient.auth.admin.updateUserById(user_id, {
         password: new_password,
@@ -202,6 +264,19 @@ Deno.serve(async (req) => {
           JSON.stringify({ error: 'Tidak dapat menonaktifkan akun sendiri yang sedang login.' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
         );
+      }
+      if (!callerIsAdmin) {
+        const { data: targetProfile } = await adminClient
+          .from('users')
+          .select('role')
+          .eq('id', user_id)
+          .maybeSingle();
+        if (targetProfile?.role === 'admin') {
+          return new Response(
+            JSON.stringify({ error: 'Kasir tidak diizinkan mengubah status akun Admin.' }),
+            { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+          );
+        }
       }
       const { data, error } = await adminClient
         .from('users')

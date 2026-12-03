@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { normalizeTime24, validateCheckoutWindow } from '../../utils/formatters';
+import { isAdminOnlyRole } from '../../utils/permissions';
 import { TwoToneHeading } from '../common/BrandMark';
 import { NotificationVolumeControl } from '../common/NotificationVolumeControl';
 
@@ -74,6 +75,7 @@ function Time24Picker({
 
 export function SettingsView() {
   const {
+    user,
     settings,
     backendMode,
     categories,
@@ -87,6 +89,7 @@ export function SettingsView() {
     resetDemo,
     notify,
   } = useSpiritGo();
+  const canAccessDatabase = isAdminOnlyRole(user?.role);
   const [subTab, setSubTab] = useState<'store' | 'database'>('store');
   const [confirmClearTx, setConfirmClearTx] = useState(false);
   const [txPassword, setTxPassword] = useState('');
@@ -111,6 +114,12 @@ export function SettingsView() {
     setClosingTime(normalizeTime24(settings.closing_time, '17:00'));
     setIsOpen(settings.is_preorder_open);
   }, [settings]);
+
+  useEffect(() => {
+    if (!canAccessDatabase && subTab === 'database') {
+      setSubTab('store');
+    }
+  }, [canAccessDatabase, subTab]);
 
   const previewWindow = validateCheckoutWindow({
     is_preorder_open: isOpen,
@@ -186,47 +195,49 @@ export function SettingsView() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <TwoToneHeading
           accent="Pengaturan"
-          rest="Toko & Database"
+          rest={canAccessDatabase ? 'Toko & Database' : 'Toko'}
           accentTone="orange"
           as="h1"
           className="text-[28px]"
         />
 
-        <div
-          role="tablist"
-          aria-label="Sub-tab Pengaturan"
-          className="inline-flex rounded-xl bg-fog p-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'store'}
-            onClick={() => setSubTab('store')}
-            className={`min-h-[40px] rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
-              subTab === 'store'
-                ? 'bg-graphite text-paper-white'
-                : 'text-[#595959] hover:text-graphite'
-            }`}
+        {canAccessDatabase && (
+          <div
+            role="tablist"
+            aria-label="Sub-tab Pengaturan"
+            className="inline-flex rounded-xl bg-fog p-1"
           >
-            Pengaturan Toko
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'database'}
-            onClick={() => setSubTab('database')}
-            className={`min-h-[40px] rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
-              subTab === 'database'
-                ? 'bg-graphite text-paper-white'
-                : 'text-[#595959] hover:text-graphite'
-            }`}
-          >
-            Pengaturan Database
-          </button>
-        </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subTab === 'store'}
+              onClick={() => setSubTab('store')}
+              className={`min-h-[40px] rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
+                subTab === 'store'
+                  ? 'bg-graphite text-paper-white'
+                  : 'text-[#595959] hover:text-graphite'
+              }`}
+            >
+              Pengaturan Toko
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subTab === 'database'}
+              onClick={() => setSubTab('database')}
+              className={`min-h-[40px] rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
+                subTab === 'database'
+                  ? 'bg-graphite text-paper-white'
+                  : 'text-[#595959] hover:text-graphite'
+              }`}
+            >
+              Pengaturan Database
+            </button>
+          </div>
+        )}
       </div>
 
-      {subTab === 'store' ? (
+      {subTab === 'store' || !canAccessDatabase ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <form onSubmit={handleSave} className="space-y-4 lg:col-span-7">
             <section className="space-y-4 rounded-2xl border border-hairline bg-paper-white p-5">

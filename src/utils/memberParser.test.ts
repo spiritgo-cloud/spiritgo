@@ -44,7 +44,7 @@ describe('memberParser', () => {
           nik: '10296',
           nama_lengkap: 'Andi Kasir',
           no_wa: 81398765432,
-          role: 'ADMIN',
+          role: 'KASIR',
           password: '  rahasia12  ',
         },
         {
@@ -73,7 +73,7 @@ describe('memberParser', () => {
         {
           nik: '10298',
           nama_lengkap: 'Role Salah',
-          role: 'kasir',
+          role: 'supervisor',
           password: '123456',
         },
         {
@@ -103,7 +103,7 @@ describe('memberParser', () => {
       nik: '10296',
       nama_lengkap: 'Andi Kasir',
       no_wa: '6281398765432',
-      role: 'admin',
+      role: 'kasir',
       password: 'rahasia12',
       action: 'create',
     });
@@ -142,7 +142,7 @@ describe('memberParser', () => {
         nik: '10296',
         nama_lengkap: 'Andi Kasir',
         no_wa: '6281398765432',
-        role: 'admin',
+        role: 'kasir',
         password: 'rahasia12',
       },
     ]);

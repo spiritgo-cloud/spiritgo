@@ -3,12 +3,25 @@ import { normalizeIndoPhone } from './formatters';
 
 const NIK_KEYS = ['nik', 'no_anggota', 'nomor_anggota', 'id_anggota', 'employee_id'];
 const NAME_KEYS = ['nama_lengkap', 'nama', 'nama_anggota', 'nama_karyawan', 'full_name', 'name'];
-const WA_KEYS = ['no_wa', 'no_whatsapp', 'whatsapp', 'wa', 'no_hp', 'hp', 'telepon', 'no_telepon', 'phone'];
+const WA_KEYS = [
+  'no_wa',
+  'no_whatsapp',
+  'whatsapp',
+  'wa',
+  'no_hp',
+  'hp',
+  'telepon',
+  'no_telepon',
+  'phone',
+];
 const ROLE_KEYS = ['role', 'peran', 'jabatan', 'hak_akses'];
 const PASSWORD_KEYS = ['password', 'pin', 'kata_sandi', 'sandi'];
 
 function normalizeHeaderKey(key: string): string {
-  return key.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return key
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
 }
 
 function pickField(row: Record<string, unknown>, candidates: string[]): unknown {
@@ -57,7 +70,8 @@ export function buildMemberPreviewRows(
     const rowIndex = idx + 1;
     const no_wa = rawWa === '-' ? '' : normalizeIndoPhone(rawWa);
     const roleLower = rawRole.toLowerCase();
-    const role: UserRole = roleLower === 'admin' ? 'admin' : 'anggota';
+    const role: UserRole =
+      roleLower === 'admin' ? 'admin' : roleLower === 'kasir' ? 'kasir' : 'anggota';
     const password = rawPassword || '123456';
 
     const buildRow = (
@@ -112,11 +126,16 @@ export function buildMemberPreviewRows(
       return;
     }
 
-    if (rawRole !== '' && roleLower !== 'anggota' && roleLower !== 'admin') {
+    if (
+      rawRole !== '' &&
+      roleLower !== 'anggota' &&
+      roleLower !== 'kasir' &&
+      roleLower !== 'admin'
+    ) {
       result.push(
         buildRow('invalid', {
           role: 'anggota',
-          error: `Role "${rawRole}" tidak valid (isi anggota atau admin).`,
+          error: `Role "${rawRole}" tidak valid (isi anggota, kasir, atau admin).`,
         }),
       );
       return;
@@ -202,7 +221,7 @@ function buildMemberTemplateWorkbook(XLSX: typeof import('xlsx')) {
       nik: '90002',
       nama_lengkap: 'Andi Kasir',
       no_wa: '6281398765432',
-      role: 'admin',
+      role: 'kasir',
       password: '',
     },
   ];

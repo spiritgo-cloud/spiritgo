@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { AppUser, UserRole } from '../../types/spiritgo';
+import { canActorManageTargetUser, getRoleLabel, isAdminOnlyRole } from '../../utils/permissions';
 import { downloadMemberTemplate } from '../../utils/memberParser';
 import { TwoToneHeading } from '../common/BrandMark';
 import { MemberBulkUploadModal } from './MemberBulkUploadModal';
@@ -238,10 +239,12 @@ export function MembersView() {
                       className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
                         m.role === 'admin'
                           ? 'bg-[#fff1eb] text-ember-orange'
-                          : 'bg-fog text-graphite'
+                          : m.role === 'kasir'
+                            ? 'bg-[#eaf9ef] text-verdant-green'
+                            : 'bg-fog text-graphite'
                       }`}
                     >
-                      {m.role === 'admin' ? 'Admin / Kasir' : 'Anggota'}
+                      {getRoleLabel(m.role)}
                     </span>
                   </td>
                   <td className="py-3 pr-3">
@@ -256,97 +259,101 @@ export function MembersView() {
                     </span>
                   </td>
                   <td className="py-3 text-right">
-                    <div className="relative inline-block text-left" data-member-menu>
-                      <button
-                        type="button"
-                        aria-label={`Aksi untuk ${m.nama_lengkap}`}
-                        aria-haspopup="menu"
-                        aria-expanded={menuOpen}
-                        onClick={() => setOpenMenuId((cur) => (cur === m.id ? null : m.id))}
-                        className={`inline-flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
-                          menuOpen
-                            ? 'bg-graphite text-paper-white'
-                            : 'bg-fog text-graphite hover:bg-[#ececec]'
-                        }`}
-                      >
-                        <MoreVertical className="h-4 w-4" />
-                      </button>
-
-                      {menuOpen && (
-                        <div
-                          role="menu"
-                          aria-label={`Menu aksi ${m.nama_lengkap}`}
-                          className={`absolute right-0 z-30 w-48 space-y-1 rounded-xl border border-hairline bg-paper-white p-1.5 text-left ${
-                            openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+                    {!canActorManageTargetUser(currentUser?.role ?? 'anggota', m.role) ? (
+                      <span className="text-[11px] font-medium text-[#737373]">Khusus Admin</span>
+                    ) : (
+                      <div className="relative inline-block text-left" data-member-menu>
+                        <button
+                          type="button"
+                          aria-label={`Aksi untuk ${m.nama_lengkap}`}
+                          aria-haspopup="menu"
+                          aria-expanded={menuOpen}
+                          onClick={() => setOpenMenuId((cur) => (cur === m.id ? null : m.id))}
+                          className={`inline-flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
+                            menuOpen
+                              ? 'bg-graphite text-paper-white'
+                              : 'bg-fog text-graphite hover:bg-[#ececec]'
                           }`}
                         >
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              openEditModal(m);
-                            }}
-                            className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
-                          >
-                            <Edit3 className="h-3.5 w-3.5 text-ember-orange" />
-                            <span>Edit Data</span>
-                          </button>
+                          <MoreVertical className="h-4 w-4" />
+                        </button>
 
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              openResetModal(m);
-                            }}
-                            className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
+                        {menuOpen && (
+                          <div
+                            role="menu"
+                            aria-label={`Menu aksi ${m.nama_lengkap}`}
+                            className={`absolute right-0 z-30 w-48 space-y-1 rounded-xl border border-hairline bg-paper-white p-1.5 text-left ${
+                              openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+                            }`}
                           >
-                            <KeyRound className="h-3.5 w-3.5 text-graphite" />
-                            <span>Reset PIN</span>
-                          </button>
-
-                          {m.id === currentUser?.id ? (
                             <button
                               type="button"
                               role="menuitem"
-                              disabled
-                              className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#737373] opacity-70"
-                            >
-                              <UserCheck className="h-3.5 w-3.5" />
-                              <span>Akun Anda (Aktif)</span>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              role="menuitem"
-                              disabled={togglingId === m.id}
                               onClick={() => {
                                 setOpenMenuId(null);
-                                void handleToggleActive(m);
+                                openEditModal(m);
                               }}
-                              className={`flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
-                                m.is_active
-                                  ? 'text-alert-red hover:bg-[#ffecef]'
-                                  : 'text-verdant-green hover:bg-[#eaf9ef]'
-                              }`}
+                              className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
                             >
-                              {m.is_active ? (
-                                <>
-                                  <UserX className="h-3.5 w-3.5" />
-                                  <span>Nonaktifkan</span>
-                                </>
-                              ) : (
-                                <>
-                                  <UserCheck className="h-3.5 w-3.5" />
-                                  <span>Aktifkan</span>
-                                </>
-                              )}
+                              <Edit3 className="h-3.5 w-3.5 text-ember-orange" />
+                              <span>Edit Data</span>
                             </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
+
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                openResetModal(m);
+                              }}
+                              className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
+                            >
+                              <KeyRound className="h-3.5 w-3.5 text-graphite" />
+                              <span>Reset PIN</span>
+                            </button>
+
+                            {m.id === currentUser?.id ? (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                disabled
+                                className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#737373] opacity-70"
+                              >
+                                <UserCheck className="h-3.5 w-3.5" />
+                                <span>Akun Anda (Aktif)</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                disabled={togglingId === m.id}
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  void handleToggleActive(m);
+                                }}
+                                className={`flex min-h-[40px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                                  m.is_active
+                                    ? 'text-alert-red hover:bg-[#ffecef]'
+                                    : 'text-verdant-green hover:bg-[#eaf9ef]'
+                                }`}
+                              >
+                                {m.is_active ? (
+                                  <>
+                                    <UserX className="h-3.5 w-3.5" />
+                                    <span>Nonaktifkan</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <UserCheck className="h-3.5 w-3.5" />
+                                    <span>Aktifkan</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </td>
                 </tr>
               );
@@ -444,7 +451,10 @@ export function MembersView() {
                     className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite disabled:opacity-60"
                   >
                     <option value="anggota">Anggota</option>
-                    <option value="admin">Admin / Kasir</option>
+                    <option value="kasir">Kasir</option>
+                    {(isAdminOnlyRole(currentUser?.role) || role === 'admin') && (
+                      <option value="admin">Admin</option>
+                    )}
                   </select>
                   {editingSelf && (
                     <p className="mt-1 text-[11px] font-medium text-[#737373]">
@@ -546,6 +556,7 @@ export function MembersView() {
       )}
       <MemberBulkUploadModal
         open={bulkModalOpen}
+        actorRole={currentUser?.role}
         existingUsers={users}
         onClose={() => setBulkModalOpen(false)}
         onImport={bulkImportMembers}

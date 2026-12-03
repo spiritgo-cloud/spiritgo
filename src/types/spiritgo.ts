@@ -1,11 +1,21 @@
-export type UserRole = 'anggota' | 'admin';
+export type UserRole = 'anggota' | 'kasir' | 'admin';
 
-export type OrderStatus =
-  | 'PENDING'
-  | 'SIAP_DIAMBIL'
-  | 'SELESAI'
-  | 'DIBATALKAN'
-  | 'KADALUARSA';
+export type ActivityLogCategory = 'SETTINGS' | 'PRODUCT' | 'CATEGORY' | 'MEMBER';
+
+export interface ActivityLog {
+  id: string;
+  actor_id: string | null;
+  actor_nik: string;
+  actor_name: string;
+  actor_role: 'admin' | 'kasir';
+  category: ActivityLogCategory;
+  action: string;
+  target_id: string;
+  summary: string;
+  created_at: string;
+}
+
+export type OrderStatus = 'PENDING' | 'SIAP_DIAMBIL' | 'SELESAI' | 'DIBATALKAN' | 'KADALUARSA';
 
 export type DataBackendMode = 'supabase' | 'simulation';
 

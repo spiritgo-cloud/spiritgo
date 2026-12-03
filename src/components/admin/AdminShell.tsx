@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   ClipboardList,
   FileSpreadsheet,
+  History,
   LogOut,
   Menu,
   Package,
@@ -11,14 +12,16 @@ import {
   X,
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
+import { getRoleLabel, isAdminOnlyRole } from '../../utils/permissions';
 import { BrandMark } from '../common/BrandMark';
+import { ActivityLogsView } from './ActivityLogsView';
 import { LiveOrdersView } from './LiveOrdersView';
 import { PosImportView } from './PosImportView';
 import { MasterCatalogView } from './MasterCatalogView';
 import { MembersView } from './MembersView';
 import { SettingsView } from './SettingsView';
 
-export type AdminSection = 'orders' | 'import' | 'catalog' | 'members' | 'settings';
+export type AdminSection = 'orders' | 'import' | 'catalog' | 'members' | 'logs' | 'settings';
 
 export function AdminShell({
   initialOrderCode,
@@ -33,6 +36,7 @@ export function AdminShell({
 
   const pendingCount = useMemo(() => orders.filter((o) => o.status === 'PENDING').length, [orders]);
 
+  const roleTitle = user ? getRoleLabel(user.role) : 'Kasir';
   const menuItems: Array<{
     id: AdminSection;
     label: string;
@@ -43,6 +47,7 @@ export function AdminShell({
     { id: 'import', label: 'Import Stok POS', icon: FileSpreadsheet },
     { id: 'catalog', label: 'Master Katalog', icon: Package },
     { id: 'members', label: 'Data Anggota', icon: Users },
+    { id: 'logs', label: 'Log Aktivitas', icon: History },
     { id: 'settings', label: 'Pengaturan Toko', icon: Settings },
   ];
 
@@ -51,7 +56,10 @@ export function AdminShell({
       <div className="flex h-full flex-col justify-between p-5">
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <BrandMark compact subtitle="Kasir &amp; Admin Panel" />
+            <BrandMark
+              compact
+              subtitle={isAdminOnlyRole(user?.role) ? 'Admin Panel' : 'Kasir Panel'}
+            />
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
@@ -66,7 +74,7 @@ export function AdminShell({
             <div className="font-semibold text-graphite">{user?.nama_lengkap}</div>
             <div className="mt-0.5 flex items-center justify-between text-[#737373]">
               <span className="tabular-nums">NIK {user?.nik}</span>
-              <span className="font-medium text-[#595959]">Admin Kasir</span>
+              <span className="font-medium text-[#595959]">{roleTitle}</span>
             </div>
           </div>
 
@@ -176,6 +184,7 @@ export function AdminShell({
           {section === 'import' && <PosImportView />}
           {section === 'catalog' && <MasterCatalogView />}
           {section === 'members' && <MembersView />}
+          {section === 'logs' && <ActivityLogsView />}
           {section === 'settings' && <SettingsView />}
         </div>
       </main>

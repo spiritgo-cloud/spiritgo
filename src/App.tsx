@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SpiritGoProvider, useSpiritGo } from './context/SpiritGoContext';
+import { isStaffRole } from './utils/permissions';
 import { ToastContainer } from './components/common/BrandMark';
 import { LoginPage } from './components/auth/LoginPage';
 import { MemberShell } from './components/member/MemberShell';
@@ -44,9 +45,7 @@ function SpiritGoRouter() {
   if (initializing) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-paper-white text-graphite">
-        <div className="rounded-spirit bg-fog px-6 py-4 text-sm font-bold">
-          Memuat SpiritGo...
-        </div>
+        <div className="rounded-spirit bg-fog px-6 py-4 text-sm font-bold">Memuat SpiritGo...</div>
       </div>
     );
   }
@@ -57,7 +56,7 @@ function SpiritGoRouter() {
         <AndroidMockupView onBackToWebapp={backToMain} />
       ) : !user ? (
         <LoginPage />
-      ) : user.role === 'admin' && route.view !== 'member' ? (
+      ) : isStaffRole(user.role) && route.view !== 'member' ? (
         <AdminShell
           initialOrderCode={route.orderCode}
           onSwitchToMember={() => setRoute({ view: 'member', orderCode: null })}
@@ -65,9 +64,7 @@ function SpiritGoRouter() {
       ) : (
         <MemberShell
           onSwitchToAdmin={
-            user.role === 'admin'
-              ? () => setRoute({ view: 'admin', orderCode: null })
-              : undefined
+            isStaffRole(user.role) ? () => setRoute({ view: 'admin', orderCode: null }) : undefined
           }
         />
       )}

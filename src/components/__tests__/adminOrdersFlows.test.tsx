@@ -21,7 +21,7 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
     render(<App />);
 
     expect(await screen.findByText(/Masuk Anggota & Kasir/i)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    await user.click(screen.getByRole('button', { name: /Admin · NIK 90001/i }));
 
     expect(await screen.findByRole('heading', { level: 1, name: /Antrean/i })).toBeInTheDocument();
     const pendingCardText = formatMonthlyOrderCode(2);
@@ -113,7 +113,7 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
     saveSimState(state);
 
     render(<App />);
-    await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
 
     // 1. Antrean Live excludes previous-month finalized orders (SPG-1000039 & SPG-0900012),
     // keeps previous-month active order (SPG-1000040) with "Limpahan Bulan Lalu" badge,
@@ -208,7 +208,7 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
 
     try {
       render(<App />);
-      await user.click(await screen.findByRole('button', { name: /Admin \/ Kasir · NIK 90001/i }));
+      await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
       expect(
         await screen.findByRole('heading', { level: 1, name: /Antrean/i }),
       ).toBeInTheDocument();

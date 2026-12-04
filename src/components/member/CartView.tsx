@@ -5,7 +5,6 @@ import { Order } from '../../types/spiritgo';
 import {
   formatPickupDurationLabel,
   formatRupiah,
-  getUnsentWhatsAppOrders,
   validateCheckoutWindow,
 } from '../../utils/formatters';
 import { getProductImageUrl } from '../../utils/productArt';
@@ -31,7 +30,6 @@ export function CartView({
     removeFromCart,
     clearCart,
     checkout,
-    markOrdersWaSent,
     notify,
   } = useSpiritGo();
 
@@ -289,12 +287,6 @@ export function CartView({
       {createdOrder && user && (
         <OrderSuccessModal
           order={orders.find((o) => o.id === createdOrder.id) ?? createdOrder}
-          member={user}
-          settings={settings}
-          otherUnsentCount={
-            getUnsentWhatsAppOrders(orders).filter((o) => o.id !== createdOrder.id).length
-          }
-          onMarkWaSent={markOrdersWaSent}
           onClose={() => {
             setCreatedOrder(null);
             onOrderCreated();

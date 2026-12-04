@@ -6,7 +6,8 @@ import {
   simClearCatalogAndTransactions,
   simClearTransactionsOnly,
   simExpireOverdueOrders,
-  simMarkOrdersWaSent,
+  simRequestWaBridgeLogout,
+  simRetryWaOutboxItem,
   simUpdateOrderStatus,
   simUpsertPosStock,
   simVerifyUserPassword,
@@ -131,7 +132,11 @@ describe('localSimulationAdapter transactional integrity', () => {
   it('upserts existing and inserts new products from POS import', () => {
     const state0 = createDemoSimulationState();
     const admin = stripPassword(state0.users.find((u) => u.role === 'admin')!);
-    const { state: state1, updated, inserted } = simUpsertPosStock(
+    const {
+      state: state1,
+      updated,
+      inserted,
+    } = simUpsertPosStock(
       state0,
       [
         {
@@ -166,7 +171,13 @@ describe('localSimulationAdapter transactional integrity', () => {
     const member = stripPassword(state0.users[0]);
 
     expect(() =>
-      simCheckoutOrder(state0, member, [{ kode_barang: 'SMB-001', qty: Number.NaN }], '', openMorningMs),
+      simCheckoutOrder(
+        state0,
+        member,
+        [{ kode_barang: 'SMB-001', qty: Number.NaN }],
+        '',
+        openMorningMs,
+      ),
     ).toThrow(/jumlah item/i);
 
     expect(() =>
@@ -178,7 +189,13 @@ describe('localSimulationAdapter transactional integrity', () => {
       settings: { ...state0.settings, is_preorder_open: false },
     };
     expect(() =>
-      simCheckoutOrder(closedState, member, [{ kode_barang: 'SMB-001', qty: 1 }], '', openMorningMs),
+      simCheckoutOrder(
+        closedState,
+        member,
+        [{ kode_barang: 'SMB-001', qty: 1 }],
+        '',
+        openMorningMs,
+      ),
     ).toThrow(/ditutup/i);
 
     // Before 07:00 WITA (1h before 08:00 open) & after 16:30 WITA (30m before 17:00 close)
@@ -194,7 +211,13 @@ describe('localSimulationAdapter transactional integrity', () => {
 
     const inactiveMember = { ...member, is_active: false };
     expect(() =>
-      simCheckoutOrder(state0, inactiveMember, [{ kode_barang: 'SMB-001', qty: 1 }], '', openMorningMs),
+      simCheckoutOrder(
+        state0,
+        inactiveMember,
+        [{ kode_barang: 'SMB-001', qty: 1 }],
+        '',
+        openMorningMs,
+      ),
     ).toThrow(/dinonaktifkan/i);
   });
 
@@ -205,57 +228,99 @@ describe('localSimulationAdapter transactional integrity', () => {
     const admin = stripPassword(state0.users.find((u) => u.role === 'admin')!);
 
     const budiPending = state0.orders.find((o) => o.user_id === budi.id && o.status === 'PENDING')!;
-    const rinaReady = state0.orders.find((o) => o.user_id === rina.id && o.status === 'SIAP_DIAMBIL')!;
+    const rinaReady = state0.orders.find(
+      (o) => o.user_id === rina.id && o.status === 'SIAP_DIAMBIL',
+    )!;
 
     // Budi cannot cancel Rina's order or advance status to SIAP_DIAMBIL/SELESAI
-    expect(() => simUpdateOrderStatus(state0, rinaReady.id, 'DIBATALKAN', budi)).toThrow(/ditolak/i);
+    expect(() => simUpdateOrderStatus(state0, rinaReady.id, 'DIBATALKAN', budi)).toThrow(
+      /ditolak/i,
+    );
     expect(() => simUpdateOrderStatus(state0, budiPending.id, 'SIAP_DIAMBIL', budi)).toThrow();
     expect(() => simUpdateOrderStatus(state0, budiPending.id, 'SELESAI', budi)).toThrow();
 
     // Even owner cannot cancel once Kasir marked order SIAP_DIAMBIL
-    expect(() => simUpdateOrderStatus(state0, rinaReady.id, 'DIBATALKAN', rina)).toThrow(/Menunggu/i);
+    expect(() => simUpdateOrderStatus(state0, rinaReady.id, 'DIBATALKAN', rina)).toThrow(
+      /Menunggu/i,
+    );
 
     // Admin cancels Budi's pending order once -> restores stock; second cancel must fail without restoring again
     const stockBefore = state0.products.find((p) => p.kode_barang === 'SMB-001')!.stok_tersedia;
-    const { state: afterCancel } = simUpdateOrderStatus(state0, budiPending.id, 'DIBATALKAN', admin);
-    const stockAfterFirstCancel = afterCancel.products.find((p) => p.kode_barang === 'SMB-001')!.stok_tersedia;
+    const { state: afterCancel } = simUpdateOrderStatus(
+      state0,
+      budiPending.id,
+      'DIBATALKAN',
+      admin,
+    );
+    const stockAfterFirstCancel = afterCancel.products.find(
+      (p) => p.kode_barang === 'SMB-001',
+    )!.stok_tersedia;
     expect(stockAfterFirstCancel).toBe(stockBefore + 2);
 
-    expect(() => simUpdateOrderStatus(afterCancel, budiPending.id, 'DIBATALKAN', admin)).toThrow(/final/i);
+    expect(() => simUpdateOrderStatus(afterCancel, budiPending.id, 'DIBATALKAN', admin)).toThrow(
+      /final/i,
+    );
   });
 
-  it('marks PENDING orders WA-sent idempotently and never re-stamps or touches already-sent orders', () => {
-    const t0 = Date.parse('2026-11-28T09:00:00+07:00');
+  it('enqueues idempotent WA outbox items on checkout/ready, skips on final status, and retries failed items cleanly', () => {
+    const t0 = Date.parse('2026-11-28T09:00:00+08:00');
     const state0 = createDemoSimulationState(t0);
     const budi = stripPassword(state0.users[0]);
-    const budiPending = state0.orders.find((o) => o.user_id === budi.id && o.status === 'PENDING')!;
-    const rinaReady = state0.orders.find((o) => o.user_id !== budi.id && o.status === 'SIAP_DIAMBIL')!;
-    const originalRinaWaAt = rinaReady.wa_sent_at;
+    const kasir = stripPassword(state0.users.find((u) => u.role === 'kasir')!);
 
-    // First send stamps Budi's PENDING order, but ignores Rina's order (not owned & not PENDING)
-    const tSend1 = t0 + 120_000;
-    const { state: state1, markedCount: count1 } = simMarkOrdersWaSent(
+    // Checkout creates CHECKOUT_NOTIFY_ADMIN PENDING item
+    const { state: state1, order } = simCheckoutOrder(
       state0,
-      [budiPending.id, rinaReady.id],
       budi,
-      tSend1,
+      [{ kode_barang: 'SMB-001', qty: 1 }],
+      'Tolong siapkan',
+      t0 + 60_000,
     );
-    expect(count1).toBe(1);
-    const stampedBudi = state1.orders.find((o) => o.id === budiPending.id)!;
-    expect(stampedBudi.wa_sent_at).toBe(new Date(tSend1).toISOString());
-    expect(state1.orders.find((o) => o.id === rinaReady.id)?.wa_sent_at).toBe(originalRinaWaAt);
+    const checkoutOutbox = state1.waOutbox.find(
+      (q) => q.order_id === order.id && q.event_type === 'CHECKOUT_NOTIFY_ADMIN',
+    );
+    expect(checkoutOutbox).toBeDefined();
+    expect(checkoutOutbox?.status).toBe('PENDING');
+    expect(checkoutOutbox?.target_phone).toBe(state1.settings.admin_wa_number);
 
-    // Calling mark again later is a strict no-op (never overwrites original wa_sent_at)
-    const { state: state2, markedCount: count2 } = simMarkOrdersWaSent(
+    // Ready creates READY_NOTIFY_MEMBER item
+    const { state: state2 } = simUpdateOrderStatus(
       state1,
-      [budiPending.id],
-      budi,
-      tSend1 + 600_000,
+      order.id,
+      'SIAP_DIAMBIL',
+      kasir,
+      t0 + 120_000,
     );
-    expect(count2).toBe(0);
-    expect(state2.orders.find((o) => o.id === budiPending.id)?.wa_sent_at).toBe(
-      new Date(tSend1).toISOString(),
+    const readyOutbox = state2.waOutbox.find(
+      (q) => q.order_id === order.id && q.event_type === 'READY_NOTIFY_MEMBER',
+    )!;
+    expect(readyOutbox.status).toBe('PENDING');
+    expect(readyOutbox.target_phone).toBe(budi.no_wa);
+
+    // Simulate failed item & retry resets attempts=0 and refreshes phone
+    readyOutbox.status = 'FAILED';
+    readyOutbox.attempts = 3;
+    readyOutbox.last_error = 'Timeout jaringan';
+    const retried = simRetryWaOutboxItem(state2, readyOutbox.id, kasir, t0 + 180_000);
+    const updatedRetry = retried.state.waOutbox.find((q) => q.id === readyOutbox.id)!;
+    expect(updatedRetry.status).toBe('PENDING');
+    expect(updatedRetry.attempts).toBe(0);
+    expect(updatedRetry.last_error).toBeNull();
+
+    // Finalizing order skips remaining PENDING outbox items
+    const { state: stateDone } = simUpdateOrderStatus(
+      retried.state,
+      order.id,
+      'SELESAI',
+      kasir,
+      t0 + 240_000,
     );
+    expect(stateDone.waOutbox.find((q) => q.id === readyOutbox.id)?.status).toBe('SKIPPED');
+    expect(stateDone.waOutbox.find((q) => q.id === checkoutOutbox?.id)?.status).toBe('SKIPPED');
+
+    // Request logout marks command='LOGOUT'
+    const loggedOut = simRequestWaBridgeLogout(stateDone, kasir, t0 + 300_000);
+    expect(loggedOut.bridgeStatus.command).toBe('LOGOUT');
   });
 
   it('orders the 6 core household/food categories first and upgrades legacy alphabetical lists', () => {

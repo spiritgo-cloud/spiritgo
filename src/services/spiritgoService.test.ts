@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createDemoSimulationState, saveSimState } from './localSimulationAdapter';
+import { createDemoSimulationState, loadSimState, saveSimState } from './localSimulationAdapter';
 import {
   bulkAssignCategory,
   changeOwnPassword,
@@ -13,7 +13,9 @@ import {
   moveCategoryPosition,
   recordActivityLog,
   reorderCategory,
+  requestWaBridgeLogout,
   resetMemberPassword,
+  retryWaOutboxItem,
   saveCategory,
   toggleMemberActive,
   updateMember,
@@ -293,5 +295,48 @@ describe('spiritgoService auth, member & category boundaries', () => {
     expect(kasirBoot.users.some((u) => u.nik === '90003')).toBe(false);
     expect(kasirBoot.users.some((u) => u.id === kasir.id)).toBe(true);
     expect(kasirBoot.users.some((u) => u.id === budi.id)).toBe(true);
+  });
+
+  it('scopes WA outbox/bridge bootstrap to staff and enforces staff permissions on retryWaOutboxItem and requestWaBridgeLogout', async () => {
+    const budi = await loginWithNik('10293', '123456');
+    const kasir = await loginWithNik('90002', 'kasir123');
+
+    const sim = loadSimState();
+    const pendingOrder = sim.orders.find((o) => o.status === 'PENDING')!;
+    sim.waOutbox.unshift({
+      id: 'outbox-svc-fail',
+      order_id: pendingOrder.id,
+      event_type: 'CHECKOUT_NOTIFY_ADMIN',
+      target_user_id: null,
+      target_phone: '6287771998277',
+      payload: { order_code: pendingOrder.order_code },
+      message_body: null,
+      status: 'FAILED',
+      attempts: 3,
+      max_attempts: 3,
+      last_error: 'Timeout sementara',
+      scheduled_at: new Date().toISOString(),
+      sent_at: null,
+      created_at: new Date().toISOString(),
+    });
+    saveSimState(sim);
+
+    const memberBoot = await fetchBootstrapData(budi);
+    expect(memberBoot.waOutbox).toEqual([]);
+    expect(memberBoot.waBridgeStatus).toBeNull();
+
+    const kasirBoot = await fetchBootstrapData(kasir);
+    expect(kasirBoot.waOutbox.length).toBeGreaterThanOrEqual(1);
+    expect(kasirBoot.waBridgeStatus?.id).toBe(1);
+
+    await expect(retryWaOutboxItem('outbox-svc-fail', budi)).rejects.toThrow(/Admin atau Kasir/i);
+    await expect(requestWaBridgeLogout(budi)).rejects.toThrow(/Admin atau Kasir/i);
+
+    const retried = await retryWaOutboxItem('outbox-svc-fail', kasir);
+    expect(retried.status).toBe('PENDING');
+    expect(retried.attempts).toBe(0);
+
+    const nextStatus = await requestWaBridgeLogout(kasir);
+    expect(nextStatus.command).toBe('LOGOUT');
   });
 });

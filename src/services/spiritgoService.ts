@@ -12,6 +12,8 @@ import {
   StockImportLog,
   StoreSettings,
   UserRole,
+  WaBridgeStatus,
+  WaOutboxItem,
 } from '../types/spiritgo';
 import {
   canActorCreateRole,
@@ -44,7 +46,8 @@ import {
   simClearCatalogAndTransactions,
   simClearTransactionsOnly,
   simExpireOverdueOrders,
-  simMarkOrdersWaSent,
+  simRequestWaBridgeLogout,
+  simRetryWaOutboxItem,
   simUpdateOrderStatus,
   simUpsertPosStock,
   simVerifyUserPassword,
@@ -59,6 +62,8 @@ export interface BootstrapPayload {
   settings: StoreSettings;
   stockImports: StockImportLog[];
   activityLogs: ActivityLog[];
+  waOutbox: WaOutboxItem[];
+  waBridgeStatus: WaBridgeStatus | null;
 }
 
 export function getBackendMode(): DataBackendMode {
@@ -177,6 +182,8 @@ export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayloa
       settings: state.settings,
       stockImports: isStaff ? state.stockImports : [],
       activityLogs: isStaff ? [...(state.activityLogs ?? [])] : [],
+      waOutbox: isStaff ? [...(state.waOutbox ?? [])] : [],
+      waBridgeStatus: isStaff ? (state.waBridgeStatus ?? null) : null,
     };
   }
 
@@ -201,11 +208,15 @@ export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayloa
   let users: AppUser[] = [user];
   let stockImports: StockImportLog[] = [];
   let activityLogs: ActivityLog[] = [];
+  let waOutbox: WaOutboxItem[] = [];
+  let waBridgeStatus: WaBridgeStatus | null = null;
   if (isStaffRole(user.role)) {
-    const [uRes, impRes, logRes] = await Promise.all([
+    const [uRes, impRes, logRes, outboxRes, bridgeRes] = await Promise.all([
       sb.from('users').select('*').order('created_at', { ascending: false }),
       sb.from('stock_imports').select('*').order('created_at', { ascending: false }).limit(20),
       sb.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(200),
+      sb.from('wa_outbox').select('*').order('created_at', { ascending: false }).limit(200),
+      sb.from('wa_bridge_status').select('*').eq('id', 1).maybeSingle(),
     ]);
     if (uRes.error) throw new Error(uRes.error.message);
     if (impRes.error) throw new Error(impRes.error.message);
@@ -214,6 +225,8 @@ export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayloa
     }
     if (impRes.data) stockImports = impRes.data as StockImportLog[];
     if (!logRes.error && logRes.data) activityLogs = logRes.data as ActivityLog[];
+    if (!outboxRes.error && outboxRes.data) waOutbox = outboxRes.data as WaOutboxItem[];
+    if (!bridgeRes.error && bridgeRes.data) waBridgeStatus = bridgeRes.data as WaBridgeStatus;
   }
 
   const orders: Order[] = (orderRes.data ?? []).map((row: Record<string, unknown>) => {
@@ -247,6 +260,9 @@ export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayloa
     opening_time: rawSettings?.opening_time ?? '08:00',
     closing_time: rawSettings?.closing_time ?? '17:00',
     is_preorder_open: rawSettings?.is_preorder_open ?? true,
+    wa_auto_checkout_kasir: rawSettings?.wa_auto_checkout_kasir ?? true,
+    wa_auto_ready_member: rawSettings?.wa_auto_ready_member ?? true,
+    wa_speed_preset: rawSettings?.wa_speed_preset ?? 'NORMAL',
     updated_at: rawSettings?.updated_at ?? new Date().toISOString(),
   };
 
@@ -258,6 +274,8 @@ export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayloa
     settings: normalizedSettings,
     stockImports,
     activityLogs,
+    waOutbox,
+    waBridgeStatus,
   };
 }
 
@@ -312,21 +330,34 @@ export async function updateOrderStatus(
   if (error) throw new Error(error.message);
 }
 
-export async function markOrdersWaSent(orderIds: string[], actor: AppUser): Promise<number> {
-  const uniqueIds = Array.from(new Set(orderIds.filter(Boolean)));
-  if (uniqueIds.length === 0) return 0;
-
+export async function retryWaOutboxItem(outboxId: string, actor: AppUser): Promise<WaOutboxItem> {
+  if (!isStaffRole(actor.role)) {
+    throw new Error('Hanya Admin atau Kasir yang dapat mengirim ulang antrean WA.');
+  }
   const sb = getSupabaseClient();
   if (!sb) {
-    const { markedCount } = simMarkOrdersWaSent(loadSimState(), uniqueIds, actor);
-    return markedCount;
+    const { item } = simRetryWaOutboxItem(loadSimState(), outboxId, actor);
+    return item;
   }
-
-  const { data, error } = await sb.rpc('mark_orders_wa_sent', {
-    p_order_ids: uniqueIds,
+  const { data, error } = await sb.rpc('retry_wa_outbox_item', {
+    p_outbox_id: outboxId,
   });
   if (error) throw new Error(error.message);
-  return typeof data === 'number' ? data : uniqueIds.length;
+  return data as WaOutboxItem;
+}
+
+export async function requestWaBridgeLogout(actor: AppUser): Promise<WaBridgeStatus> {
+  if (!isStaffRole(actor.role)) {
+    throw new Error('Hanya Admin atau Kasir yang dapat mengatur sesi WhatsApp Bridge.');
+  }
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const { bridgeStatus } = simRequestWaBridgeLogout(loadSimState(), actor);
+    return bridgeStatus;
+  }
+  const { data, error } = await sb.rpc('request_wa_bridge_logout');
+  if (error) throw new Error(error.message);
+  return data as WaBridgeStatus;
 }
 
 export async function upsertPosStock(
@@ -1051,6 +1082,8 @@ export function subscribeRealtime(onChange: () => void): () => void {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'store_settings' }, onChange)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, onChange)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'stock_imports' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'wa_outbox' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'wa_bridge_status' }, onChange)
     .subscribe();
 
   return () => {

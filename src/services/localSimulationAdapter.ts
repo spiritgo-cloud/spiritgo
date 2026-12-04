@@ -10,6 +10,9 @@ import {
   Product,
   StockImportLog,
   StoreSettings,
+  WaBridgeStatus,
+  WaEventType,
+  WaOutboxItem,
 } from '../types/spiritgo';
 import { isStaffRole } from '../utils/permissions';
 import { createProductIllustration } from '../utils/productArt';
@@ -41,9 +44,96 @@ export interface SimulationState {
   settings: StoreSettings;
   stockImports: StockImportLog[];
   activityLogs: ActivityLog[];
+  waOutbox: WaOutboxItem[];
+  waBridgeStatus: WaBridgeStatus;
   currentUserId: string | null;
   orderPeriodYm: string;
   orderSeq: number;
+}
+
+function createDefaultWaBridgeStatus(nowIso: string): WaBridgeStatus {
+  return {
+    id: 1,
+    connection_state: 'DISCONNECTED',
+    connected_phone: '',
+    qr_string: '',
+    qr_updated_at: null,
+    last_heartbeat_at: null,
+    command: 'NONE',
+    updated_at: nowIso,
+  };
+}
+
+function createOrderOutboxPayload(order: Order, storeName: string): Record<string, unknown> {
+  return {
+    order_code: order.order_code,
+    store_name: storeName,
+    member_name: order.member_name ?? 'Anggota',
+    member_nik: order.member_nik ?? '-',
+    total_harga: order.total_harga,
+    notes: order.notes ?? '',
+    expires_at: order.expires_at,
+    item_count: order.items.reduce((sum, item) => sum + item.qty, 0),
+    items: order.items.map((item) => ({
+      nama: item.nama_barang_snapshot,
+      kategori: item.kategori_snapshot,
+      qty: item.qty,
+      harga: item.harga_saat_pesan,
+    })),
+  };
+}
+
+function appendSimOutboxIfAbsent(
+  outbox: WaOutboxItem[],
+  params: {
+    order: Order;
+    storeName: string;
+    eventType: WaEventType;
+    targetUserId: string | null;
+    targetPhone: string;
+    emptyPhoneError: string;
+    nowIso: string;
+  },
+): WaOutboxItem[] {
+  if (
+    outbox.some((item) => item.order_id === params.order.id && item.event_type === params.eventType)
+  ) {
+    return outbox;
+  }
+  const phone = params.targetPhone.trim();
+  const hasPhone = phone.length > 0;
+  const entry: WaOutboxItem = {
+    id: `outbox-${params.order.id}-${params.eventType}-${Date.now()}`,
+    order_id: params.order.id,
+    event_type: params.eventType,
+    target_user_id: params.targetUserId,
+    target_phone: phone,
+    payload: createOrderOutboxPayload(params.order, params.storeName),
+    message_body: null,
+    status: hasPhone ? 'PENDING' : 'FAILED',
+    attempts: hasPhone ? 0 : 3,
+    max_attempts: 3,
+    last_error: hasPhone ? null : params.emptyPhoneError,
+    scheduled_at: params.nowIso,
+    sent_at: null,
+    created_at: params.nowIso,
+    updated_at: params.nowIso,
+  };
+  return [entry, ...outbox];
+}
+
+function skipPendingOutboxForOrder(
+  outbox: WaOutboxItem[],
+  orderIds: Set<string>,
+  reason: string,
+  nowIso: string,
+): WaOutboxItem[] {
+  if (orderIds.size === 0) return outbox;
+  return outbox.map((item) =>
+    orderIds.has(item.order_id) && (item.status === 'PENDING' || item.status === 'FAILED')
+      ? { ...item, status: 'SKIPPED', last_error: reason, updated_at: nowIso }
+      : item,
+  );
 }
 
 function addMinutesIso(base: Date, mins: number): string {
@@ -362,6 +452,9 @@ export function createDemoSimulationState(nowMs: number = Date.now()): Simulatio
     opening_time: '08:00',
     closing_time: '17:00',
     is_preorder_open: true,
+    wa_auto_checkout_kasir: true,
+    wa_auto_ready_member: true,
+    wa_speed_preset: 'NORMAL',
     updated_at: now.toISOString(),
   };
 
@@ -377,6 +470,26 @@ export function createDemoSimulationState(nowMs: number = Date.now()): Simulatio
     },
   ];
 
+  const waOutbox: WaOutboxItem[] = [
+    {
+      id: 'outbox-init-1-ready',
+      order_id: 'ord-init-1',
+      event_type: 'READY_NOTIFY_MEMBER',
+      target_user_id: 'user-rina',
+      target_phone: '6281377788899',
+      payload: createOrderOutboxPayload(orders[0], settings.store_name),
+      message_body: 'Pesanan SPG-0900001 sudah SIAP DIAMBIL di loket koperasi.',
+      status: 'SENT',
+      attempts: 1,
+      max_attempts: 3,
+      last_error: null,
+      scheduled_at: addMinutesIso(now, -5),
+      sent_at: addMinutesIso(now, -4),
+      created_at: addMinutesIso(now, -5),
+      updated_at: addMinutesIso(now, -4),
+    },
+  ];
+
   return {
     users,
     categories,
@@ -385,6 +498,8 @@ export function createDemoSimulationState(nowMs: number = Date.now()): Simulatio
     settings,
     stockImports,
     activityLogs: [],
+    waOutbox,
+    waBridgeStatus: createDefaultWaBridgeStatus(now.toISOString()),
     currentUserId: null,
     orderPeriodYm: periodYm,
     orderSeq: 3,
@@ -403,6 +518,8 @@ export function createInitialSimulationState(nowMs: number = Date.now()): Simula
     orders: [],
     stockImports: [],
     activityLogs: [],
+    waOutbox: [],
+    waBridgeStatus: createDefaultWaBridgeStatus(new Date(nowMs).toISOString()),
     orderPeriodYm: getWitaDateParts(nowMs).periodYm,
     orderSeq: 1,
   };
@@ -510,6 +627,28 @@ export function loadSimState(): SimulationState {
       parsed.activityLogs = [];
       mutated = true;
     }
+    if (parsed.settings) {
+      if (parsed.settings.wa_auto_checkout_kasir === undefined) {
+        parsed.settings.wa_auto_checkout_kasir = true;
+        mutated = true;
+      }
+      if (parsed.settings.wa_auto_ready_member === undefined) {
+        parsed.settings.wa_auto_ready_member = true;
+        mutated = true;
+      }
+      if (!parsed.settings.wa_speed_preset) {
+        parsed.settings.wa_speed_preset = 'NORMAL';
+        mutated = true;
+      }
+    }
+    if (!Array.isArray(parsed.waOutbox)) {
+      parsed.waOutbox = [];
+      mutated = true;
+    }
+    if (!parsed.waBridgeStatus) {
+      parsed.waBridgeStatus = createDefaultWaBridgeStatus(new Date().toISOString());
+      mutated = true;
+    }
     if (mutated) saveSimState(parsed);
     return parsed;
   } catch {
@@ -542,6 +681,7 @@ export function simClearCatalogAndTransactions(
     products: [],
     orders: [],
     stockImports: [],
+    waOutbox: [],
     orderPeriodYm: getWitaDateParts(nowMs).periodYm,
     orderSeq: 1,
   };
@@ -577,6 +717,7 @@ export function simClearTransactionsOnly(
     ...state,
     products,
     orders: [],
+    waOutbox: [],
   };
   saveSimState(next);
   return next;
@@ -608,17 +749,21 @@ export function simExpireOverdueOrders(
   const products = state.products.map((p) => ({ ...p }));
   const prodMap = new Map(products.map((p) => [p.kode_barang, p]));
 
+  const expiredOrderIds = new Set<string>();
+  const nowIso = new Date(nowMs).toISOString();
+
   const orders = state.orders.map((order) => {
     if (
       (order.status === 'PENDING' || order.status === 'SIAP_DIAMBIL') &&
       new Date(order.expires_at).getTime() <= nowMs
     ) {
       expiredCount += 1;
+      expiredOrderIds.add(order.id);
       for (const item of order.items) {
         const prod = prodMap.get(item.kode_barang);
         if (prod) {
           prod.stok_tersedia += item.qty;
-          prod.updated_at = new Date(nowMs).toISOString();
+          prod.updated_at = nowIso;
         }
       }
       return { ...order, status: 'KADALUARSA' as OrderStatus };
@@ -627,7 +772,13 @@ export function simExpireOverdueOrders(
   });
 
   if (expiredCount === 0) return { state, expiredCount: 0 };
-  const next = { ...state, products, orders };
+  const waOutbox = skipPendingOutboxForOrder(
+    state.waOutbox ?? [],
+    expiredOrderIds,
+    'Pesanan otomatis kadaluarsa.',
+    nowIso,
+  );
+  const next = { ...state, products, orders, waOutbox };
   saveSimState(next);
   return { state: next, expiredCount };
 }
@@ -711,10 +862,25 @@ export function simCheckoutOrder(
     items: builtItems,
   };
 
+  const nowIso = new Date(nowMs).toISOString();
+  const nextWaOutbox =
+    state.settings.wa_auto_checkout_kasir !== false
+      ? appendSimOutboxIfAbsent(state.waOutbox ?? [], {
+          order: newOrder,
+          storeName: state.settings.store_name,
+          eventType: 'CHECKOUT_NOTIFY_ADMIN',
+          targetUserId: null,
+          targetPhone: state.settings.admin_wa_number,
+          emptyPhoneError: 'Nomor WA kasir belum diatur di Pengaturan Toko.',
+          nowIso,
+        })
+      : (state.waOutbox ?? []);
+
   const next: SimulationState = {
     ...state,
     products,
     orders: [newOrder, ...state.orders],
+    waOutbox: nextWaOutbox,
     orderPeriodYm: currentPeriodYm,
     orderSeq: nextSeq + 1,
   };
@@ -766,39 +932,99 @@ export function simUpdateOrderStatus(
   };
 
   const orders = state.orders.map((o) => (o.id === orderId ? updatedOrder : o));
-  const next = { ...state, products, orders };
+  let waOutbox = state.waOutbox ?? [];
+  if (newStatus === 'SELESAI' || newStatus === 'DIBATALKAN' || newStatus === 'KADALUARSA') {
+    waOutbox = skipPendingOutboxForOrder(
+      waOutbox,
+      new Set([updatedOrder.id]),
+      `Pesanan sudah berstatus final (${newStatus}).`,
+      nowIso,
+    );
+  }
+  if (newStatus === 'SIAP_DIAMBIL' && state.settings.wa_auto_ready_member !== false) {
+    const member = state.users.find((u) => u.id === updatedOrder.user_id);
+    const phone = updatedOrder.member_wa ?? member?.no_wa ?? '';
+    waOutbox = appendSimOutboxIfAbsent(waOutbox, {
+      order: updatedOrder,
+      storeName: state.settings.store_name,
+      eventType: 'READY_NOTIFY_MEMBER',
+      targetUserId: updatedOrder.user_id,
+      targetPhone: phone,
+      emptyPhoneError: 'Nomor WA anggota belum diisi di Data Anggota.',
+      nowIso,
+    });
+  }
+
+  const next = { ...state, products, orders, waOutbox };
   saveSimState(next);
   return { state: next, order: updatedOrder };
 }
 
-/**
- * Idempotently marks PENDING orders as having already sent WhatsApp notification.
- * Orders already stamped (`wa_sent_at`) or no longer PENDING remain untouched so they are never resent.
- */
-export function simMarkOrdersWaSent(
+export function simRetryWaOutboxItem(
   state: SimulationState,
-  orderIds: string[],
+  outboxId: string,
   actor: AppUser,
   nowMs = Date.now(),
-): { state: SimulationState; markedCount: number } {
-  const targetIds = new Set(orderIds.filter(Boolean));
-  if (targetIds.size === 0) return { state, markedCount: 0 };
+): { state: SimulationState; item: WaOutboxItem } {
+  if (!isStaffRole(actor.role)) {
+    throw new Error('Hanya Admin atau Kasir yang dapat mengirim ulang antrean WA.');
+  }
+  const existing = (state.waOutbox ?? []).find((q) => q.id === outboxId);
+  if (!existing) throw new Error('Data antrean WhatsApp tidak ditemukan.');
 
-  const sentIso = new Date(nowMs).toISOString();
-  let markedCount = 0;
+  const order = state.orders.find((o) => o.id === existing.order_id);
+  if (order && ['SELESAI', 'DIBATALKAN', 'KADALUARSA'].includes(order.status)) {
+    throw new Error(`Pesanan sudah berstatus final (${order.status}). Tidak dapat dikirim ulang.`);
+  }
 
-  const orders = state.orders.map((order) => {
-    if (!targetIds.has(order.id)) return order;
-    if (!isStaffRole(actor.role) && order.user_id !== actor.id) return order;
-    if (order.status !== 'PENDING' || order.wa_sent_at) return order;
-    markedCount += 1;
-    return { ...order, wa_sent_at: sentIso };
-  });
+  const freshPhone =
+    existing.event_type === 'CHECKOUT_NOTIFY_ADMIN'
+      ? (state.settings.admin_wa_number ?? '').trim()
+      : (
+          state.users.find((u) => u.id === existing.target_user_id)?.no_wa ??
+          order?.member_wa ??
+          ''
+        ).trim();
 
-  if (markedCount === 0) return { state, markedCount: 0 };
-  const next = { ...state, orders };
+  if (!freshPhone) {
+    throw new Error(
+      'Nomor WhatsApp tujuan masih kosong. Perbarui nomor di Pengaturan/Data Anggota terlebih dahulu.',
+    );
+  }
+
+  const nowIso = new Date(nowMs).toISOString();
+  const updated: WaOutboxItem = {
+    ...existing,
+    target_phone: freshPhone,
+    status: 'PENDING',
+    attempts: 0,
+    last_error: null,
+    scheduled_at: nowIso,
+    updated_at: nowIso,
+  };
+  const waOutbox = (state.waOutbox ?? []).map((q) => (q.id === outboxId ? updated : q));
+  const next = { ...state, waOutbox };
   saveSimState(next);
-  return { state: next, markedCount };
+  return { state: next, item: updated };
+}
+
+export function simRequestWaBridgeLogout(
+  state: SimulationState,
+  actor: AppUser,
+  nowMs = Date.now(),
+): { state: SimulationState; bridgeStatus: WaBridgeStatus } {
+  if (!isStaffRole(actor.role)) {
+    throw new Error('Hanya Admin atau Kasir yang dapat mengatur sesi WhatsApp Bridge.');
+  }
+  const nowIso = new Date(nowMs).toISOString();
+  const bridgeStatus: WaBridgeStatus = {
+    ...(state.waBridgeStatus ?? createDefaultWaBridgeStatus(nowIso)),
+    command: 'LOGOUT',
+    updated_at: nowIso,
+  };
+  const next = { ...state, waBridgeStatus: bridgeStatus };
+  saveSimState(next);
+  return { state: next, bridgeStatus };
 }
 
 export function simUpsertPosStock(

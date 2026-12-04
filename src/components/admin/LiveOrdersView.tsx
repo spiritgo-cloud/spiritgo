@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Archive, Download, RefreshCw, Search, Volume2, VolumeX } from 'lucide-react';
+import {
+  Archive,
+  Download,
+  RefreshCw,
+  Search,
+  Volume2,
+  VolumeX,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
-import { OrderStatus } from '../../types/spiritgo';
+import { OrderStatus, WaOutboxItem } from '../../types/spiritgo';
 import {
   exportArchiveOrdersToExcel,
   filterArchivedOrders,
@@ -10,6 +19,7 @@ import {
   getArchivePeriodOptions,
   getIndonesianMonthName,
   getOrderWitaPeriodYm,
+  getWaBridgeConnectionMeta,
   getWitaDateParts,
   partitionAdminOrdersByWitaMonth,
   summarizeArchivedOrders,
@@ -30,11 +40,14 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
   const {
     orders,
     products,
+    waOutbox,
+    waBridgeStatus,
     loadingData,
     soundEnabled,
     setSoundEnabled,
     refreshData,
     changeOrderStatus,
+    retryWaOutbox,
     notify,
   } = useSpiritGo();
 
@@ -154,6 +167,18 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
 
   const currentMonthLabel = formatWitaPeriodLabel(currentWitaParts.year, currentWitaParts.month);
   const selectedArchivePeriodLabel = formatWitaPeriodLabel(effectiveYear, effectiveMonth);
+  const waConnMeta = getWaBridgeConnectionMeta(waBridgeStatus, nowMs);
+
+  const outboxByOrderId = useMemo(() => {
+    const map = new Map<string, WaOutboxItem>();
+    for (const item of waOutbox) {
+      const existing = map.get(item.order_id);
+      if (!existing || item.event_type === 'READY_NOTIFY_MEMBER') {
+        map.set(item.order_id, item);
+      }
+    }
+    return map;
+  }, [waOutbox]);
 
   async function handleAction(orderId: string, nextStatus: OrderStatus) {
     setBusyId(orderId);
@@ -202,7 +227,17 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap shrink-0 items-center gap-2">
+            <span
+              className={`inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold ${waConnMeta.pillClass}`}
+            >
+              {waConnMeta.online ? (
+                <Wifi className="h-3.5 w-3.5 text-verdant-green" />
+              ) : (
+                <WifiOff className="h-3.5 w-3.5 text-[#737373]" />
+              )}
+              <span>{waConnMeta.shortLabel}</span>
+            </span>
             <button
               type="button"
               onClick={() => setSoundEnabled(!soundEnabled)}
@@ -342,7 +377,9 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                   nowMs={nowMs}
                   busy={busyId === order.id}
                   isHighlighted={isOrderHighlighted(order.order_code, highlightedOrderCode)}
+                  waOutboxItem={outboxByOrderId.get(order.id)}
                   onAction={handleAction}
+                  onRetryWa={retryWaOutbox}
                 />
               ))}
             </div>
@@ -472,6 +509,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                       readOnly
                       nowMs={nowMs}
                       isHighlighted={isOrderHighlighted(order.order_code, highlightedOrderCode)}
+                      waOutboxItem={outboxByOrderId.get(order.id)}
                     />
                   ))}
                 </div>

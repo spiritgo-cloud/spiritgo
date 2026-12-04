@@ -8,7 +8,6 @@ import {
   Home,
   LayoutGrid,
   Lock,
-  MessageCircle,
   Minus,
   Plus,
   Search,
@@ -18,21 +17,16 @@ import {
   X,
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
-import { Order, Product } from '../../types/spiritgo';
+import { Product } from '../../types/spiritgo';
 import {
-  buildWhatsAppMultiOrderMessage,
-  buildWhatsAppOrderMessage,
-  buildWhatsAppUrl,
   filterAndSortCatalogProducts,
   formatCountdown,
   formatRupiah,
   getOrderStatusMeta,
-  getOrderWaLockLabel,
   getProductDetailDescription,
   getProductPriceDropMeta,
   getStockStatusMeta,
   getStoreOpenStatusMeta,
-  getUnsentWhatsAppOrders,
   summarizeCatalogCategories,
   validateCheckoutWindow,
 } from '../../utils/formatters';
@@ -63,7 +57,6 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
     updateCartQty,
     checkout,
     changeOrderStatus,
-    markOrdersWaSent,
     notify,
     showOutOfStockProducts,
     setShowOutOfStockProducts,
@@ -79,7 +72,6 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
   const [detailProd, setDetailProd] = useState<Product | null>(null);
   const [detailQty, setDetailQty] = useState(1);
   const [notes, setNotes] = useState('');
-  const [lastOrder, setLastOrder] = useState<Order | null>(null);
   const [nikInput, setNikInput] = useState('10293');
   const [pinInput, setPinInput] = useState('123456');
   const [hpWindowNotice, setHpWindowNotice] = useState<string | null>(null);
@@ -197,7 +189,6 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
     [orders, user],
   );
 
-  const unsentOrders = useMemo(() => getUnsentWhatsAppOrders(myOrders), [myOrders]);
   const storeStatus = getStoreOpenStatusMeta(settings);
   const hpCheckoutWindow = validateCheckoutWindow(settings);
 
@@ -230,9 +221,8 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
     setHpWindowNotice(null);
     setBusy(true);
     try {
-      const ord = await checkout(notes);
+      await checkout(notes);
       setNotes('');
-      setLastOrder(ord);
       setScreen('orders');
     } catch (err) {
       const errMsg = (err as Error).message;
@@ -971,7 +961,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                     ? 'Pre-Order Sedang Tutup'
                                     : busy
                                       ? 'Memproses...'
-                                      : 'Checkout & Kirim WA Kasir'}
+                                      : 'Checkout Sekarang'}
                                 </span>
                               </button>
                             </div>
@@ -987,47 +977,15 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                     <div className="flex flex-1 flex-col justify-between">
                       <div className="space-y-3 p-4">
                         <h2 className="text-lg font-extrabold text-graphite">Pesanan Saya</h2>
-                        {user && unsentOrders.length > 0 && (
-                          <div className="rounded-spirit bg-[#eaf9ef] p-3.5 text-xs">
-                            <p className="font-bold text-verdant-green">
-                              {unsentOrders.length > 1
-                                ? `${unsentOrders.length} pesanan belum dikirim ke WA Kasir`
-                                : `Pesanan ${unsentOrders[0].order_code} belum dikirim ke WA`}
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-[#2f5e40]">
-                              {unsentOrders.length > 1
-                                ? 'Digabung 1 pesan rapi dan otomatis dikunci setelah dikirim.'
-                                : 'Dikunci otomatis setelah terkirim agar kasir tidak bingung.'}
-                            </p>
-                            <a
-                              href={buildWhatsAppUrl(
-                                settings.admin_wa_number,
-                                unsentOrders.length > 1
-                                  ? buildWhatsAppMultiOrderMessage(unsentOrders, user, settings)
-                                  : buildWhatsAppOrderMessage(unsentOrders[0], user, settings),
-                              )}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => void markOrdersWaSent(unsentOrders.map((o) => o.id))}
-                              className="mt-2 inline-flex items-center gap-1.5 rounded-spirit bg-verdant-green px-3.5 py-2 font-bold text-paper-white"
-                            >
-                              <MessageCircle className="h-3.5 w-3.5" />
-                              <span>
-                                {unsentOrders.length > 1
-                                  ? `Kirim ${unsentOrders.length} Pesanan ke WA Kasir`
-                                  : 'Buka WhatsApp Kasir'}
-                              </span>
-                            </a>
-                          </div>
-                        )}
                         {user &&
-                          unsentOrders.length === 0 &&
-                          (lastOrder?.wa_sent_at ||
-                            myOrders.some((o) => Boolean(o.wa_sent_at))) && (
-                            <div className="flex items-center gap-2 rounded-spirit bg-fog px-3.5 py-2.5 text-[11px] font-bold text-verdant-green">
-                              <Lock className="h-3.5 w-3.5 shrink-0" />
+                          myOrders.some(
+                            (o) => o.status === 'PENDING' || o.status === 'SIAP_DIAMBIL',
+                          ) && (
+                            <div className="flex items-center gap-2 rounded-xl border border-hairline bg-fog px-3.5 py-2.5 text-[11px] font-semibold text-[#595959]">
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-verdant-green" />
                               <span>
-                                Notifikasi WA sudah terkirim &amp; terkunci (tidak dikirim ulang).
+                                Pesanan diteruskan otomatis ke kasir &amp; notif WA dikirim saat
+                                siap diambil.
                               </span>
                             </div>
                           )}
@@ -1055,12 +1013,6 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                       {meta.label}
                                     </span>
                                   </div>
-                                  {o.wa_sent_at && (
-                                    <div className="inline-flex items-center gap-1 rounded-spirit bg-fog px-2.5 py-0.5 text-[10px] font-semibold text-[#595959] tabular-nums">
-                                      <Lock className="h-3 w-3 shrink-0 text-verdant-green" />
-                                      <span>{getOrderWaLockLabel(o)}</span>
-                                    </div>
-                                  )}
                                   <OrderItemsSummary items={o.items} notes={o.notes} compact />
                                   <div className="flex items-center justify-between border-t border-hairline pt-2 text-xs">
                                     <span className="font-bold text-ember-orange tabular-nums">
@@ -1241,7 +1193,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                   <ul className="mt-2.5 space-y-1.5 text-xs text-[#595959]">
                     <li>• Arsitektur Webapp &amp; Supabase RPC sudah disiapkan</li>
                     <li>• Login NIK tertutup terintegrasi Auth internal</li>
-                    <li>• Deep link WhatsApp Click-to-Chat (wa.me) siap pakai</li>
+                    <li>• Notifikasi WhatsApp otomatis via Baileys Outbox siap pakai</li>
                     <li>• Folder ANDROID/ disiapkan setelah Webapp final</li>
                   </ul>
                 </div>

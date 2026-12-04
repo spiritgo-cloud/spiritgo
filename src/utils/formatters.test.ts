@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
 import {
   buildArchiveExcelWorkbook,
-  buildMemberReadyWhatsAppMessage,
-  buildWhatsAppMultiOrderMessage,
-  buildWhatsAppOrderMessage,
-  buildWhatsAppUrl,
-  canSendOrderWhatsApp,
   computePickupExpiryIso,
   detectAdminOrderTransitions,
   detectMemberOrderTransitions,
@@ -20,14 +15,14 @@ import {
   formatWitaPeriodLabel,
   getArchivePeriodOptions,
   getOrderStatusMeta,
-  getOrderWaLockLabel,
   getOrderWitaPeriodYm,
   getProductDetailDescription,
   getProductPriceDropMeta,
   getStockStatusMeta,
   getStoreOpenStatusMeta,
-  getUnsentWhatsAppOrders,
+  getWaOutboxStatusMeta,
   groupOrderItemsByCategory,
+  isWaBridgeOnline,
   minutesToPickupHours,
   nikToInternalEmail,
   normalizeIndoPhone,
@@ -136,149 +131,47 @@ describe('formatters', () => {
     expect(grouped).toHaveLength(2);
     expect(grouped[0].category).toBe('Sembako');
     expect(grouped[0].items).toHaveLength(2);
-
-    const msg = buildWhatsAppOrderMessage(
-      order,
-      { nama_lengkap: 'Budi Santoso', nik: '10293' },
-      { store_name: 'Koperasi Karyawan Spirit' },
-      'https://spiritgo.my.id',
-    );
-    expect(msg).toContain('SPG-0900001');
-    expect(msg).toContain('Budi Santoso (NIK: 10293)');
-    expect(msg).toContain('Rp 117.000');
-
-    const waUrl = buildWhatsAppUrl('087771998277', msg);
-    expect(waUrl.startsWith('https://wa.me/6287771998277?text=')).toBe(true);
   });
 
-  it('builds non-interleaved combined WA message and excludes already-sent or processed orders', () => {
-    const member = { nama_lengkap: 'Budi Santoso', nik: '10293' };
-    const settings = { store_name: 'Koperasi Karyawan Spirit' };
-    const origin = 'http://localhost:3000';
-
-    const order8: Order = {
-      id: 'ord-8',
-      order_code: 'SPG-1100008',
-      user_id: 'u-1',
-      total_harga: 60500,
-      status: 'PENDING',
-      notes: '',
-      expires_at: '2026-11-28T10:00:00Z',
-      wa_sent_at: null,
-      created_at: '2026-11-28T03:00:00Z',
-      items: [
+  it('evaluates WA Bridge online heartbeat within 7 minutes and maps outbox white pill badges', () => {
+    const nowMs = Date.parse('2026-12-04T09:00:00+08:00');
+    expect(
+      isWaBridgeOnline(
         {
-          id: 'oi-8a',
-          order_id: 'ord-8',
-          kode_barang: 'SBK-001',
-          nama_barang_snapshot: 'Sabun Lifebuoy Cair 450ml',
-          kategori_snapshot: 'Sabun & Kebersihan',
-          qty: 1,
-          harga_saat_pesan: 22000,
+          connection_state: 'CONNECTED',
+          last_heartbeat_at: '2026-12-04T08:55:00+08:00',
         },
+        nowMs,
+      ),
+    ).toBe(true);
+    expect(
+      isWaBridgeOnline(
         {
-          id: 'oi-8b',
-          order_id: 'ord-8',
-          kode_barang: 'SBK-003',
-          nama_barang_snapshot: 'Pasta Gigi Pepsodent 190g',
-          kategori_snapshot: 'Sabun & Kebersihan',
-          qty: 1,
-          harga_saat_pesan: 14000,
+          connection_state: 'CONNECTED',
+          last_heartbeat_at: '2026-12-04T08:52:00+08:00',
         },
+        nowMs,
+      ),
+    ).toBe(false);
+    expect(
+      isWaBridgeOnline(
         {
-          id: 'oi-8c',
-          order_id: 'ord-8',
-          kode_barang: 'SBK-002',
-          nama_barang_snapshot: 'Detergen Rinso Anti Noda 770g',
-          kategori_snapshot: 'Sabun & Kebersihan',
-          qty: 1,
-          harga_saat_pesan: 24500,
+          connection_state: 'WAITING_QR',
+          last_heartbeat_at: '2026-12-04T08:59:00+08:00',
         },
-      ],
-    };
+        nowMs,
+      ),
+    ).toBe(false);
 
-    const order9: Order = {
-      id: 'ord-9',
-      order_code: 'SPG-1100009',
-      user_id: 'u-1',
-      total_harga: 20000,
-      status: 'PENDING',
-      notes: 'Pisah kantong',
-      expires_at: '2026-11-28T10:10:00Z',
-      wa_sent_at: null,
-      created_at: '2026-11-28T03:05:00Z',
-      items: [
-        {
-          id: 'oi-9a',
-          order_id: 'ord-9',
-          kode_barang: 'MNM-001',
-          nama_barang_snapshot: 'Kopi Kapal Api Special 165g',
-          kategori_snapshot: 'Minuman & Snack',
-          qty: 1,
-          harga_saat_pesan: 16000,
-        },
-        {
-          id: 'oi-9b',
-          order_id: 'ord-9',
-          kode_barang: 'MNM-002',
-          nama_barang_snapshot: 'Teh Pucuk Harum 350ml',
-          kategori_snapshot: 'Minuman & Snack',
-          qty: 1,
-          harga_saat_pesan: 4000,
-        },
-      ],
-    };
-
-    // Pass reversed order to verify chronological ordering + complete separation (zero interleaving)
-    const combined = buildWhatsAppMultiOrderMessage([order9, order8], member, settings, origin);
-    expect(combined).toContain('*2 pesanan baru*');
-    expect(combined.match(/Halo Admin Koperasi Karyawan Spirit/g)).toHaveLength(1);
-    expect(combined.match(/\*Nama:\* Budi Santoso \(NIK: 10293\)/g)).toHaveLength(1);
-
-    const idxOrder8Header = combined.indexOf('SPG-1100008');
-    const idxOrder8Sub = combined.indexOf('*Subtotal Order 1:* Rp 60.500');
-    const idxOrder8Link = combined.indexOf('http://localhost:3000/#/admin/orders/SPG-1100008');
-    const idxOrder9Header = combined.indexOf('SPG-1100009');
-    const idxOrder9Sub = combined.indexOf('*Subtotal Order 2:* Rp 20.000');
-    const idxGrandTotal = combined.indexOf('*Total Semua Pesanan (2 Order):* Rp 80.500');
-
-    expect(idxOrder8Header).toBeGreaterThan(-1);
-    expect(idxOrder8Sub).toBeGreaterThan(idxOrder8Header);
-    expect(idxOrder8Link).toBeGreaterThan(idxOrder8Sub);
-    expect(idxOrder9Header).toBeGreaterThan(idxOrder8Link);
-    expect(idxOrder9Sub).toBeGreaterThan(idxOrder9Header);
-    expect(idxGrandTotal).toBeGreaterThan(idxOrder9Sub);
-
-    // Once order8 is marked sent, only order9 remains eligible and delegates to single-order text
-    const sentOrder8: Order = { ...order8, wa_sent_at: '2026-11-28T03:06:00Z' };
-    expect(canSendOrderWhatsApp(sentOrder8)).toBe(false);
-    expect(getUnsentWhatsAppOrders([sentOrder8, order9]).map((o) => o.order_code)).toEqual([
-      'SPG-1100009',
-    ]);
-
-    const onlyUnsent = buildWhatsAppMultiOrderMessage(
-      [sentOrder8, order9],
-      member,
-      settings,
-      origin,
-    );
-    expect(onlyUnsent).not.toContain('SPG-1100008');
-    expect(onlyUnsent).toContain('SPG-1100009');
-    expect(onlyUnsent).toContain('*Total Estimasi:* Rp 20.000');
-
-    // Non-PENDING or all-sent orders must never produce resend WA text
-    const allDone = buildWhatsAppMultiOrderMessage(
-      [sentOrder8, { ...order9, status: 'SIAP_DIAMBIL' }],
-      member,
-      settings,
-      origin,
-    );
-    expect(allDone).toBe('');
-
-    expect(getOrderWaLockLabel({ wa_sent_at: '2026-11-28T03:37:00Z' })).toMatch(
-      /^Sudah Lapor WA Kasir \(pukul \d{2}:\d{2}\)$/,
-    );
-    expect(getOrderWaLockLabel({ wa_sent_at: null })).toBe('Sudah diproses kasir');
+    expect(getWaOutboxStatusMeta({ status: 'PENDING' }).label).toBe('WA Antre');
+    expect(
+      getWaOutboxStatusMeta({ status: 'SENT', sent_at: '2026-12-04T01:05:00Z' }).label,
+    ).toMatch(/^WA Terkirim · \d{2}:\d{2}$/);
+    const failMeta = getWaOutboxStatusMeta({ status: 'FAILED' });
+    expect(failMeta.label).toBe('WA Gagal');
+    expect(failMeta.canRetry).toBe(true);
+    expect(failMeta.pillClass).toContain('bg-paper-white');
+    expect(getWaOutboxStatusMeta({ status: 'SKIPPED' }).canRetry).toBe(false);
   });
 
   it('sinks out-of-stock products to the bottom across default and price-asc catalog sorts', () => {
@@ -475,21 +368,6 @@ describe('formatters', () => {
       'done-new',
       'done-old',
     ]);
-  });
-
-  it('formats enriched member-ready WhatsApp message with order code, total, and WITA deadline', () => {
-    const msg = buildMemberReadyWhatsAppMessage({
-      member_name: 'Doni Prianggodo',
-      order_code: 'SPG-1200002',
-      total_harga: 9417,
-      expires_at: '2026-12-02T17:30:00+08:00',
-    });
-
-    expect(msg).toContain('Halo Doni Prianggodo');
-    expect(msg).toContain('SPG-1200002');
-    expect(msg).toContain('Rp 9.417');
-    expect(msg).toContain('SIAP DIAMBIL di loket koperasi');
-    expect(msg).toContain('17:30 WITA');
   });
 
   it('filters catalog products by stockFilter combined with category and search while keeping OUT_OF_STOCK fallback', () => {

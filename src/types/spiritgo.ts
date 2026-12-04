@@ -24,6 +24,7 @@ export interface AppUser {
   nik: string;
   nama_lengkap: string;
   no_wa: string;
+  wa_jid?: string | null;
   role: UserRole;
   is_active: boolean;
   created_at: string;
@@ -84,6 +85,55 @@ export interface Order {
   items: OrderItem[];
 }
 
+export type WaEventType = 'CHECKOUT_NOTIFY_ADMIN' | 'READY_NOTIFY_MEMBER';
+
+export type WaOutboxStatus = 'PENDING' | 'PROCESSING' | 'SENT' | 'FAILED' | 'SKIPPED';
+
+export type WaSpeedPreset = 'NORMAL' | 'SANTAI';
+
+export type WaBridgeConnectionState = 'CONNECTED' | 'WAITING_QR' | 'DISCONNECTED';
+
+export interface OrderOutboxPayload {
+  order_code?: string;
+  store_name?: string;
+  member_name?: string;
+  member_nik?: string;
+  total_harga?: number;
+  notes?: string;
+  expires_at?: string;
+  item_count?: number;
+  items?: Array<{ nama: string; kategori?: string; qty: number; harga?: number }>;
+}
+
+export interface WaOutboxItem {
+  id: string;
+  order_id: string;
+  event_type: WaEventType;
+  target_user_id: string | null;
+  target_phone: string;
+  payload: OrderOutboxPayload;
+  message_body?: string | null;
+  status: WaOutboxStatus;
+  attempts: number;
+  max_attempts: number;
+  last_error?: string | null;
+  scheduled_at: string;
+  sent_at?: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface WaBridgeStatus {
+  id: number;
+  connection_state: WaBridgeConnectionState;
+  connected_phone: string;
+  qr_string: string;
+  qr_updated_at?: string | null;
+  last_heartbeat_at?: string | null;
+  command: 'NONE' | 'LOGOUT';
+  updated_at: string;
+}
+
 export interface StoreSettings {
   id: number;
   store_name: string;
@@ -92,6 +142,9 @@ export interface StoreSettings {
   opening_time: string;
   closing_time: string;
   is_preorder_open: boolean;
+  wa_auto_checkout_kasir?: boolean;
+  wa_auto_ready_member?: boolean;
+  wa_speed_preset?: WaSpeedPreset;
   updated_at: string;
 }
 

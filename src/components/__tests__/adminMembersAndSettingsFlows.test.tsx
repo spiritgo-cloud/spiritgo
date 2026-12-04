@@ -374,9 +374,10 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     await user.click(await screen.findByRole('button', { name: /Kasir · NIK 90002/i }));
     const staffNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
 
-    // 1. Kasir cannot access Pengaturan Database sub-tab
+    // 1. Kasir cannot access Pengaturan Database sub-tab, but CAN access WhatsApp Otomatis tab
     await user.click(within(staffNav).getByRole('button', { name: /Pengaturan Toko/i }));
     expect(screen.queryByRole('tab', { name: /Pengaturan Database/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /WhatsApp Otomatis/i })).toBeInTheDocument();
     const nameInput = screen.getByLabelText(/Nama Koperasi \/ Toko/i);
     await user.clear(nameInput);
     await user.type(nameInput, 'Koperasi Spirit Kasir');
@@ -424,5 +425,74 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     expect(await screen.findByText(/Memperbarui Pengaturan Toko/i)).toBeInTheDocument();
     expect(screen.getByText(/Mengedit akun Budi Santoso Edit/i)).toBeInTheDocument();
     expect(screen.queryByText(/SPG-/i)).not.toBeInTheDocument();
+  });
+
+  it('manages WhatsApp Otomatis tab (QR display, preset/toggles, retry failed log, logout command) for staff', async () => {
+    const seeded = loadSimState();
+    seeded.waBridgeStatus = {
+      id: 1,
+      connection_state: 'WAITING_QR',
+      connected_phone: '',
+      qr_string: '2@MOCK-BAILEYS-QR-TOKEN-XYZ',
+      qr_updated_at: new Date().toISOString(),
+      last_heartbeat_at: new Date().toISOString(),
+      command: 'NONE',
+      updated_at: new Date().toISOString(),
+    };
+    const budiOrder = seeded.orders.find((o) => o.status === 'PENDING')!;
+    seeded.waOutbox.unshift({
+      id: 'outbox-fail-test',
+      order_id: budiOrder.id,
+      event_type: 'CHECKOUT_NOTIFY_ADMIN',
+      target_user_id: null,
+      target_phone: '6287771998277',
+      payload: { order_code: budiOrder.order_code },
+      message_body: null,
+      status: 'FAILED',
+      attempts: 3,
+      max_attempts: 3,
+      last_error: 'Koneksi WA terputus sementara',
+      scheduled_at: new Date().toISOString(),
+      sent_at: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+    saveSimState(seeded);
+
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /Kasir · NIK 90002/i }));
+
+    const staffNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(staffNav).getByRole('button', { name: /Pengaturan Toko/i }));
+    await user.click(screen.getByRole('tab', { name: /WhatsApp Otomatis/i }));
+
+    expect(await screen.findByText(/Menunggu Scan QR/i)).toBeInTheDocument();
+    expect(
+      await screen.findByAltText(/QR Code Tautan WhatsApp Baileys Bridge/i),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText(/Preset Kecepatan Pengiriman/i), 'SANTAI');
+    await user.click(screen.getByRole('button', { name: /Simpan Pengaturan WhatsApp/i }));
+    expect(loadSimState().settings.wa_speed_preset).toBe('SANTAI');
+
+    // Retry failed outbox item resets attempts to 0 and status to PENDING
+    const logRegion = screen.getByRole('region', { name: /Log Antrean WhatsApp Terakhir/i });
+    expect(within(logRegion).getByText('Koneksi WA terputus sementara')).toBeInTheDocument();
+    await user.click(within(logRegion).getByRole('button', { name: /Kirim Ulang/i }));
+    await waitFor(() => {
+      expect(
+        within(logRegion).queryByText('Koneksi WA terputus sementara'),
+      ).not.toBeInTheDocument();
+    });
+    expect(loadSimState().waOutbox.find((q) => q.id === 'outbox-fail-test')?.status).toBe(
+      'PENDING',
+    );
+
+    // Request QR / Putus Sesi updates command='LOGOUT'
+    await user.click(screen.getByRole('button', { name: /Minta QR \/ Putus Sesi/i }));
+    await waitFor(() => {
+      expect(loadSimState().waBridgeStatus.command).toBe('LOGOUT');
+    });
   });
 });

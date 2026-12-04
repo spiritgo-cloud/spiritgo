@@ -38,8 +38,8 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
     const pendingCard = within(pendingCardEl!);
     expect(pendingCard.getByText('Menunggu Disiapkan').className).toContain('bg-paper-white');
 
-    expect(screen.queryByText(/WA Terkirim/i)).not.toBeInTheDocument();
-    expect(pendingCard.queryByRole('link', { name: /Kirim Pesan/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/WA Bot: Offline/i)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /wa\.me|Kirim Pesan/i })).not.toBeInTheDocument();
     expect(pendingCard.getByRole('button', { name: /Langsung Selesai/i })).toBeInTheDocument();
 
     const readyBtn = pendingCard.getByRole('button', { name: /Tandai Siap Diambil/i });
@@ -53,9 +53,8 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
     expect(pendingCardEl!.className).toContain('bg-[#f6fbf8]');
     expect(pendingCardEl!.className).toContain('border-l-verdant-green');
     expect(pendingCard.getByText('Siap Diambil').className).toContain('bg-paper-white');
-
-    const waLink = await pendingCard.findByRole('link', { name: /Kirim Pesan/i });
-    expect(waLink.getAttribute('href')).toContain('SIAP%20DIAMBIL');
+    expect(pendingCard.getByText('WA Antre')).toBeInTheDocument();
+    expect(pendingCard.queryByRole('link', { name: /Kirim Pesan/i })).not.toBeInTheDocument();
 
     const completeBtn = pendingCard.getByRole('button', {
       name: /^Selesaikan$/i,
@@ -66,6 +65,7 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
       expect(pendingCard.queryByRole('link', { name: /Kirim Pesan/i })).not.toBeInTheDocument();
       expect(pendingCard.getByText('Selesai')).toBeInTheDocument();
     });
+    expect(pendingCard.getByText('WA Dilewati')).toBeInTheDocument();
     expect(pendingCardEl!.className).toContain('bg-[#f6f6f6]');
     expect(pendingCardEl!.className).toContain('border-l-[#595959]');
     expect(pendingCard.getByText('Selesai').className).toContain('bg-paper-white');

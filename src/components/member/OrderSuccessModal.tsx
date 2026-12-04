@@ -1,51 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
-import {
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
-  Lock,
-  MessageCircle,
-  X,
-} from 'lucide-react';
-import { AppUser, Order, StoreSettings } from '../../types/spiritgo';
-import {
-  buildWhatsAppOrderMessage,
-  buildWhatsAppUrl,
-  canSendOrderWhatsApp,
-  formatCountdown,
-  formatRupiah,
-  getOrderWaLockLabel,
-} from '../../utils/formatters';
+import { useEffect, useRef } from 'react';
+import { CheckCircle2, X } from 'lucide-react';
+import { Order } from '../../types/spiritgo';
+import { formatCountdown, formatRupiah } from '../../utils/formatters';
 import { OrderItemsSummary } from '../common/OrderItemsSummary';
 
 export function OrderSuccessModal({
   order,
-  member,
-  settings,
-  otherUnsentCount = 0,
-  onMarkWaSent,
   onClose,
   onViewOrders,
 }: {
   order: Order;
-  member: AppUser;
-  settings: StoreSettings;
-  otherUnsentCount?: number;
-  onMarkWaSent?: (orderIds: string[]) => Promise<number> | void;
   onClose: () => void;
   onViewOrders: () => void;
 }) {
-  const [showPreview, setShowPreview] = useState(false);
-  const btnRef = useRef<HTMLAnchorElement>(null);
-
-  const canSendWa = canSendOrderWhatsApp(order);
-  const waMessage = buildWhatsAppOrderMessage(order, member, settings);
-  const waUrl = buildWhatsAppUrl(settings.admin_wa_number, waMessage);
+  const viewOrdersBtnRef = useRef<HTMLButtonElement>(null);
   const countdown = formatCountdown(order.expires_at);
 
   useEffect(() => {
-    btnRef.current?.focus();
+    viewOrdersBtnRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -125,67 +97,22 @@ export function OrderSuccessModal({
         </div>
 
         <div className="mt-4 space-y-2.5">
-          {canSendWa ? (
-            <a
-              ref={btnRef}
-              href={waUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => {
-                if (onMarkWaSent) void onMarkWaSent([order.id]);
-                onClose();
-              }}
-              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-lg bg-verdant-green px-6 py-3 text-base font-semibold text-paper-white transition-colors hover:opacity-95"
-            >
-              <MessageCircle className="h-5 w-5" />
-              <span>Kirim Pesan Ke Kasir</span>
-              <ExternalLink className="h-4 w-4" />
-            </a>
-          ) : (
-            <div className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-lg bg-fog px-5 py-3 text-center text-sm font-semibold text-[#595959] tabular-nums">
-              <Lock className="h-4 w-4 shrink-0 text-verdant-green" />
-              <span>{getOrderWaLockLabel(order)} • Tidak dikirim ulang</span>
-            </div>
-          )}
-
-          {otherUnsentCount > 0 && (
-            <p className="rounded-xl bg-fog px-4 py-2.5 text-center text-xs font-medium text-[#595959]">
-              Ada{' '}
-              <strong className="font-semibold text-graphite tabular-nums">
-                {otherUnsentCount} pesanan sebelumnya
-              </strong>{' '}
-              yang belum dikirim WA. Buka{' '}
-              <strong className="font-semibold text-graphite">Pesanan Saya</strong> untuk mengirim
-              sekaligus dalam 1 pesan rapi.
-            </p>
-          )}
+          <div className="flex items-start gap-2.5 rounded-xl border border-hairline bg-fog px-4 py-3 text-xs font-medium text-[#595959]">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-verdant-green" />
+            <span>
+              Pesanan otomatis diteruskan ke dashboard &amp; WhatsApp kasir. Anda juga akan dikabari
+              lewat WhatsApp saat barang siap diambil.
+            </span>
+          </div>
 
           <button
+            ref={viewOrdersBtnRef}
             type="button"
             onClick={onViewOrders}
             className="flex min-h-[48px] w-full items-center justify-center rounded-lg bg-graphite px-5 py-3 text-sm font-semibold text-paper-white transition-colors hover:bg-charcoal"
           >
             Lihat di Pesanan Saya
           </button>
-
-          <button
-            type="button"
-            onClick={() => setShowPreview((v) => !v)}
-            className="flex w-full items-center justify-center gap-1.5 py-2 text-xs font-semibold text-[#595959] transition-colors hover:text-graphite"
-          >
-            <span>Lihat Pratinjau Teks WhatsApp</span>
-            {showPreview ? (
-              <ChevronUp className="h-3.5 w-3.5" />
-            ) : (
-              <ChevronDown className="h-3.5 w-3.5" />
-            )}
-          </button>
-
-          {showPreview && (
-            <pre className="max-h-44 overflow-y-auto whitespace-pre-wrap rounded-xl border border-hairline bg-fog p-4 font-sans text-xs leading-relaxed text-graphite">
-              {waMessage}
-            </pre>
-          )}
         </div>
       </div>
     </div>

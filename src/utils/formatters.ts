@@ -1,11 +1,12 @@
 import {
-  AppUser,
   Category,
   Order,
   OrderItem,
   OrderStatus,
   Product,
   StoreSettings,
+  WaBridgeStatus,
+  WaOutboxItem,
 } from '../types/spiritgo';
 
 export const ORDER_CODE_PREFIX = 'SPG-';
@@ -382,135 +383,6 @@ export function groupOrderItemsByCategory(
   }));
 }
 
-/** Only PENDING orders that have not yet been sent to Cashier WA may be reported. */
-export function canSendOrderWhatsApp(order: Pick<Order, 'status' | 'wa_sent_at'>): boolean {
-  return order.status === 'PENDING' && !order.wa_sent_at;
-}
-
-/** Returns unsent eligible orders sorted chronologically (oldest first) so WhatsApp reads in sequence. */
-export function getUnsentWhatsAppOrders(orders: Order[]): Order[] {
-  return orders
-    .filter(canSendOrderWhatsApp)
-    .sort(
-      (a, b) =>
-        Date.parse(a.created_at) - Date.parse(b.created_at) ||
-        a.order_code.localeCompare(b.order_code),
-    );
-}
-
-const DEFAULT_ORIGIN_URL = 'https://spiritgo.my.id';
-const WA_BLOCK_DIVIDER = '────────────────────';
-
-function resolveOriginUrl(originUrl?: string): string {
-  if (originUrl) return originUrl;
-  return typeof window !== 'undefined' ? window.location.origin : DEFAULT_ORIGIN_URL;
-}
-
-function formatOrderWhatsAppBlock(
-  order: Order,
-  originUrl: string,
-  options: { headingLine: string; memberLine?: string; totalLabel: string },
-): string {
-  const lines: string[] = [options.headingLine];
-  if (options.memberLine) {
-    lines.push(options.memberLine);
-  }
-  lines.push('', '*Daftar Pesanan:*');
-
-  order.items.forEach((item, idx) => {
-    lines.push(
-      `${idx + 1}. [${item.kategori_snapshot}] ${item.nama_barang_snapshot} (${item.qty}x) - ${formatRupiah(item.harga_saat_pesan * item.qty)}`,
-    );
-  });
-
-  const trimmedNote = order.notes?.trim();
-  if (trimmedNote) {
-    lines.push(`*Catatan:* ${trimmedNote}`);
-  }
-
-  lines.push(
-    '',
-    `${options.totalLabel} ${formatRupiah(order.total_harga)}`,
-    `Proses pesanan di Web Kasir: ${originUrl}/#/admin/orders/${order.order_code}`,
-  );
-
-  return lines.join('\n');
-}
-
-export function buildWhatsAppOrderMessage(
-  order: Order,
-  member: Pick<AppUser, 'nama_lengkap' | 'nik'>,
-  settings: Pick<StoreSettings, 'store_name'>,
-  originUrl?: string,
-): string {
-  const baseUrl = resolveOriginUrl(originUrl);
-  const block = formatOrderWhatsAppBlock(order, baseUrl, {
-    headingLine: `*No. Order:* ${order.order_code}`,
-    memberLine: `*Nama:* ${member.nama_lengkap} (NIK: ${member.nik})`,
-    totalLabel: '*Total Estimasi:*',
-  });
-
-  return [
-    `Halo Admin ${settings.store_name}, saya telah membuat pesanan di web SpiritGo:`,
-    block,
-  ].join('\n');
-}
-
-/**
- * Formats 1 or more unsent PENDING orders into one clean, non-interleaved WhatsApp message.
- * Orders already sent (`wa_sent_at`) or no longer PENDING are automatically excluded.
- */
-export function buildWhatsAppMultiOrderMessage(
-  orders: Order[],
-  member: Pick<AppUser, 'nama_lengkap' | 'nik'>,
-  settings: Pick<StoreSettings, 'store_name'>,
-  originUrl?: string,
-): string {
-  const eligible = getUnsentWhatsAppOrders(orders);
-  if (eligible.length === 0) return '';
-
-  const baseUrl = resolveOriginUrl(originUrl);
-  if (eligible.length === 1) {
-    return buildWhatsAppOrderMessage(eligible[0], member, settings, baseUrl);
-  }
-
-  const grandTotal = eligible.reduce((sum, o) => sum + o.total_harga, 0);
-  const sections = eligible.map((order, idx) =>
-    formatOrderWhatsAppBlock(order, baseUrl, {
-      headingLine: `*[${idx + 1}/${eligible.length}] No. Order:* ${order.order_code}`,
-      totalLabel: `*Subtotal Order ${idx + 1}:*`,
-    }),
-  );
-
-  return [
-    `Halo Admin ${settings.store_name}, saya telah membuat *${eligible.length} pesanan baru* di web SpiritGo:`,
-    `*Nama:* ${member.nama_lengkap} (NIK: ${member.nik})`,
-    '',
-    ...sections.flatMap((section) => [WA_BLOCK_DIVIDER, section, '']),
-    WA_BLOCK_DIVIDER,
-    `*Total Semua Pesanan (${eligible.length} Order):* ${formatRupiah(grandTotal)}`,
-  ].join('\n');
-}
-
-export function buildWhatsAppUrl(phone: string, message: string): string {
-  const normalized = normalizeIndoPhone(phone);
-  return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
-}
-
-/** Pesan WhatsApp kasir ke anggota saat pesanan siap diambil di loket koperasi. */
-export function buildMemberReadyWhatsAppMessage(
-  order: Pick<Order, 'member_name' | 'order_code' | 'total_harga' | 'expires_at'>,
-): string {
-  const memberName = order.member_name?.trim() || 'Anggota';
-  const totalText = formatRupiah(order.total_harga);
-  const pickupDeadline = formatTimeShort(order.expires_at);
-  const deadlineText =
-    pickupDeadline && pickupDeadline !== '-'
-      ? ` Batas ambil hingga pukul ${pickupDeadline} WITA.`
-      : '';
-  return `Halo ${memberName}, pesanan SpiritGo Anda (${order.order_code} · Total ${totalText}) sudah SIAP DIAMBIL di loket koperasi.${deadlineText}`;
-}
-
 export function formatTimeShort(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '-';
@@ -524,13 +396,107 @@ export function formatTimeShort(iso: string): string {
     .replace('.', ':');
 }
 
-/** Explicit member-facing status text explaining why a WhatsApp send action is locked. */
-export function getOrderWaLockLabel(order: Pick<Order, 'wa_sent_at'>): string {
-  if (!order.wa_sent_at) {
-    return 'Sudah diproses kasir';
+export const WA_BRIDGE_OFFLINE_THRESHOLD_MS = 7 * 60 * 1000;
+
+/** Menilai apakah WA Bridge di PC Kasir terhubung aktif (CONNECTED + heartbeat <= 7 menit). */
+export function isWaBridgeOnline(
+  status: Pick<WaBridgeStatus, 'connection_state' | 'last_heartbeat_at'> | null | undefined,
+  nowMs: number = Date.now(),
+): boolean {
+  if (!status || status.connection_state !== 'CONNECTED' || !status.last_heartbeat_at) {
+    return false;
   }
-  const timeText = formatTimeShort(order.wa_sent_at);
-  return `Sudah Lapor WA Kasir (pukul ${timeText})`;
+  const lastMs = Date.parse(status.last_heartbeat_at);
+  if (Number.isNaN(lastMs)) return false;
+  return nowMs - lastMs <= WA_BRIDGE_OFFLINE_THRESHOLD_MS;
+}
+
+export function getWaBridgeConnectionMeta(
+  status:
+    Pick<WaBridgeStatus, 'connection_state' | 'qr_string' | 'last_heartbeat_at'> | null | undefined,
+  nowMs: number = Date.now(),
+): {
+  online: boolean;
+  waitingQr: boolean;
+  label: string;
+  shortLabel: string;
+  pillClass: string;
+  dotColor: string;
+} {
+  const online = isWaBridgeOnline(status, nowMs);
+  if (online) {
+    return {
+      online: true,
+      waitingQr: false,
+      label: 'Terhubung',
+      shortLabel: 'WA Bot: Terhubung',
+      pillClass: 'border border-[#9fdcb4] bg-paper-white text-[#00822c]',
+      dotColor: '#00b33f',
+    };
+  }
+  const waitingQr = status?.connection_state === 'WAITING_QR' && Boolean(status.qr_string?.trim());
+  if (waitingQr) {
+    return {
+      online: false,
+      waitingQr: true,
+      label: 'Menunggu Scan QR',
+      shortLabel: 'WA Bot: Scan QR',
+      pillClass: 'border border-[#e8c68e] bg-paper-white text-[#945300]',
+      dotColor: '#ff5406',
+    };
+  }
+  return {
+    online: false,
+    waitingQr: false,
+    label: 'Offline',
+    shortLabel: 'WA Bot: Offline',
+    pillClass: 'border border-hairline bg-paper-white text-[#595959]',
+    dotColor: '#737373',
+  };
+}
+
+export interface WaOutboxStatusMeta {
+  label: string;
+  pillClass: string;
+  dotColor: string;
+  canRetry: boolean;
+}
+
+/** Pill status putih kontras untuk baris antrean WhatsApp di OrderQueueRow & SettingsView. */
+export function getWaOutboxStatusMeta(
+  item: Pick<WaOutboxItem, 'status' | 'sent_at'>,
+): WaOutboxStatusMeta {
+  switch (item.status) {
+    case 'SENT':
+      return {
+        label: item.sent_at ? `WA Terkirim · ${formatTimeShort(item.sent_at)}` : 'WA Terkirim',
+        pillClass: 'border border-[#9fdcb4] bg-paper-white text-[#00822c]',
+        dotColor: '#00b33f',
+        canRetry: false,
+      };
+    case 'FAILED':
+      return {
+        label: 'WA Gagal',
+        pillClass: 'border border-[#f3b6bf] bg-paper-white text-[#d90429]',
+        dotColor: '#ff001e',
+        canRetry: true,
+      };
+    case 'SKIPPED':
+      return {
+        label: 'WA Dilewati',
+        pillClass: 'border border-hairline bg-paper-white text-[#737373]',
+        dotColor: '#737373',
+        canRetry: false,
+      };
+    case 'PENDING':
+    case 'PROCESSING':
+      return {
+        label: 'WA Antre',
+        pillClass: 'border border-[#e8c68e] bg-paper-white text-[#945300]',
+        dotColor: '#ff5406',
+        canRetry: false,
+      };
+  }
 }
 
 export function formatDateTimeShort(iso: string): string {

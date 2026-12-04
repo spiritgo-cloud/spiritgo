@@ -22,6 +22,8 @@ import {
   StockImportLog,
   StoreSettings,
   UserRole,
+  WaBridgeStatus,
+  WaOutboxItem,
 } from '../types/spiritgo';
 import { requiresCatalogPassword, isStaffRole } from '../utils/permissions';
 import * as svc from '../services/spiritgoService';
@@ -66,6 +68,8 @@ interface SpiritGoContextValue {
   settings: StoreSettings;
   stockImports: StockImportLog[];
   activityLogs: ActivityLog[];
+  waOutbox: WaOutboxItem[];
+  waBridgeStatus: WaBridgeStatus | null;
   cart: CartItem[];
   cartCount: number;
   cartTotal: number;
@@ -90,7 +94,8 @@ interface SpiritGoContextValue {
   repeatOrderToCart: (order: Order) => void;
   checkout: (notes: string) => Promise<Order>;
   changeOrderStatus: (orderId: string, newStatus: OrderStatus) => Promise<void>;
-  markOrdersWaSent: (orderIds: string[]) => Promise<number>;
+  retryWaOutbox: (outboxId: string) => Promise<void>;
+  requestWaBridgeLogout: () => Promise<void>;
   importPosRows: (
     rows: PosRawRow[],
     fileName: string,
@@ -166,6 +171,9 @@ const DEFAULT_SETTINGS: StoreSettings = {
   opening_time: '08:00',
   closing_time: '17:00',
   is_preorder_open: true,
+  wa_auto_checkout_kasir: true,
+  wa_auto_ready_member: true,
+  wa_speed_preset: 'NORMAL',
   updated_at: new Date().toISOString(),
 };
 
@@ -215,6 +223,8 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
   const [stockImports, setStockImports] = useState<StockImportLog[]>([]);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
+  const [waOutbox, setWaOutbox] = useState<WaOutboxItem[]>([]);
+  const [waBridgeStatus, setWaBridgeStatus] = useState<WaBridgeStatus | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [soundVolume, setSoundVolumeState] = useState<number>(() => loadStoredSoundVolume());
   const [soundEnabled, setSoundEnabledState] = useState<boolean>(() => loadStoredSoundVolume() > 0);
@@ -293,6 +303,8 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
         setSettings(data.settings);
         setStockImports(data.stockImports);
         setActivityLogs(data.activityLogs);
+        setWaOutbox(data.waOutbox);
+        setWaBridgeStatus(data.waBridgeStatus);
 
         if (isStaffRole(activeUser.role)) {
           const adminTransitions = detectAdminOrderTransitions(
@@ -466,6 +478,8 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     setCart([]);
     setOrders([]);
     setActivityLogs([]);
+    setWaOutbox([]);
+    setWaBridgeStatus(null);
   }, []);
 
   const addToCart = useCallback(
@@ -570,15 +584,28 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     [loadDataForUser, notify, user],
   );
 
-  const markOrdersWaSent = useCallback(
-    async (orderIds: string[]): Promise<number> => {
-      if (!user || orderIds.length === 0) return 0;
-      const markedCount = await svc.markOrdersWaSent(orderIds, user);
+  const retryWaOutbox = useCallback(
+    async (outboxId: string) => {
+      if (!user) return;
+      await svc.retryWaOutboxItem(outboxId, user);
       await loadDataForUser(user);
-      return markedCount;
+      notify('info', 'Pesan WhatsApp dimasukkan kembali ke antrean kirim.');
     },
-    [loadDataForUser, user],
+    [loadDataForUser, notify, user],
   );
+
+  const requestWaBridgeLogout = useCallback(async () => {
+    if (!user) return;
+    await svc.requestWaBridgeLogout(user);
+    await svc.recordActivityLog(user, {
+      category: 'SETTINGS',
+      action: 'WA_BRIDGE_LOGOUT',
+      targetId: 'wa_bridge_status',
+      summary: 'Meminta reset sesi & QR baru untuk WhatsApp Bridge PC Kasir.',
+    });
+    await loadDataForUser(user);
+    notify('info', 'Permintaan putus sesi / QR baru dikirim ke PC Kasir.');
+  }, [loadDataForUser, notify, user]);
 
   const verifyOwnPassword = useCallback(
     async (password: string) => {
@@ -962,6 +989,24 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
         ) {
           changes.push(patch.is_preorder_open ? 'Pre-Order dibuka' : 'Pre-Order ditutup');
         }
+        if (
+          patch.wa_auto_checkout_kasir !== undefined &&
+          patch.wa_auto_checkout_kasir !== settings.wa_auto_checkout_kasir
+        ) {
+          changes.push(`WA checkout kasir -> ${patch.wa_auto_checkout_kasir ? 'ON' : 'OFF'}`);
+        }
+        if (
+          patch.wa_auto_ready_member !== undefined &&
+          patch.wa_auto_ready_member !== settings.wa_auto_ready_member
+        ) {
+          changes.push(`WA siap diambil -> ${patch.wa_auto_ready_member ? 'ON' : 'OFF'}`);
+        }
+        if (
+          patch.wa_speed_preset !== undefined &&
+          patch.wa_speed_preset !== settings.wa_speed_preset
+        ) {
+          changes.push(`kecepatan WA -> ${patch.wa_speed_preset}`);
+        }
         await svc.recordActivityLog(user, {
           category: 'SETTINGS',
           action: 'UPDATE_STORE_SETTINGS',
@@ -1070,6 +1115,8 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     settings,
     stockImports,
     activityLogs,
+    waOutbox,
+    waBridgeStatus,
     cart,
     cartCount,
     cartTotal,
@@ -1094,7 +1141,8 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     repeatOrderToCart,
     checkout,
     changeOrderStatus,
-    markOrdersWaSent,
+    retryWaOutbox,
+    requestWaBridgeLogout,
     importPosRows,
     saveCategoryItem,
     removeCategoryItem,

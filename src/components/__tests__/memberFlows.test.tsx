@@ -82,7 +82,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     await user.type(screen.getByLabelText(/Catatan untuk Kasir/i), 'Ambil jam 12 siang');
     await user.click(screen.getByRole('button', { name: /Checkout Sekarang/i }));
 
-    // Verify order confirmation modal displays item details, monthly order code, and cashier WA link
+    // Verify order confirmation modal displays item details, monthly order code, and auto WA notice (no wa.me link)
     const dialog = await screen.findByRole('dialog');
     const expectedCode = formatMonthlyOrderCode(3);
     expect(within(dialog).getByText(expectedCode)).toBeInTheDocument();
@@ -90,13 +90,18 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     expect(within(dialog).getByText(/1 × Rp 35\.000/i)).toBeInTheDocument();
     expect(within(dialog).getByText(/Ambil jam 12 siang/i)).toBeInTheDocument();
 
-    const waLink = within(dialog).getByRole('link', { name: /Kirim Pesan Ke Kasir/i });
-    expect(waLink.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/6287771998277\?text=/);
+    expect(
+      within(dialog).getByText(/Pesanan otomatis diteruskan ke dashboard & WhatsApp kasir/i),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('link', { name: /Kirim Pesan|wa\.me/i }),
+    ).not.toBeInTheDocument();
 
     // Navigate to Pesanan Saya and verify itemized breakdown renders on order cards
     await user.click(within(dialog).getByRole('button', { name: /Lihat di Pesanan Saya/i }));
     expect(await screen.findByText('Sabun Lifebuoy Cair 450ml')).toBeInTheDocument();
     expect(screen.getAllByText(/Rincian Pesanan/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByRole('link', { name: /Chat WA Kasir|Kirim/i })).not.toBeInTheDocument();
   });
 
   it('opens Android Mockup Simulator via direct hash route, hides mockup button on Login, and toggles 5-screen showcase', async () => {
@@ -151,14 +156,14 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     expect(screen.getByText(/5\. Struk Digital & WA Kasir/i)).toBeInTheDocument();
   });
 
-  it('combines multiple unsent orders into non-interleaved WA text, locks sent orders, and never resends them with future orders', async () => {
+  it('records automatic WA outbox notifications on member checkouts without exposing wa.me links', async () => {
     const user = userEvent.setup();
     render(<App />);
 
     await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
     expect(await screen.findByText('Minyak Goreng Bimoli 2L')).toBeInTheDocument();
 
-    // Checkout second order without clicking modal WA link yet -> Budi now has 2 unsent PENDING orders (00002 & 00003)
+    // Checkout order #3
     await user.click(
       screen.getByRole('button', { name: /Masukkan Minyak Goreng Bimoli 2L ke keranjang/i }),
     );
@@ -167,42 +172,19 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     await user.click(await screen.findByRole('button', { name: /Checkout Sekarang/i }));
 
     const dialog = await screen.findByRole('dialog');
-    const code2 = formatMonthlyOrderCode(2);
     const code3 = formatMonthlyOrderCode(3);
     expect(within(dialog).getByText(code3)).toBeInTheDocument();
-    expect(within(dialog).getByText(/1 pesanan sebelumnya/i)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: /Lihat di Pesanan Saya/i }));
 
-    // Batch banner is displayed cleanly above individual cards
-    const batchSection = await screen.findByRole('region', {
-      name: /Kirim gabungan pesanan baru ke WhatsApp Kasir/i,
-    });
-    const sendBatchLink = within(batchSection).getByRole('link', {
-      name: /Kirim 2 Pesanan ke WA Kasir/i,
-    });
-    const batchHref = sendBatchLink.getAttribute('href') || '';
-    const decodedText = decodeURIComponent(batchHref.split('?text=')[1] || '');
-    expect(decodedText.indexOf(code2)).toBeGreaterThan(-1);
-    expect(decodedText.indexOf(code3)).toBeGreaterThan(
-      decodedText.indexOf(`/#/admin/orders/${code2}`),
-    );
-    expect(decodedText).toContain('*Subtotal Order 1:*');
-    expect(decodedText).toContain('*Total Semua Pesanan (2 Order):*');
+    expect(
+      await screen.findByText(
+        /Pesanan aktif diteruskan otomatis ke kasir dan notifikasi Siap Diambil/i,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Chat WA Kasir|Kirim/i })).not.toBeInTheDocument();
 
-    // Individual cards show queued badge instead of separate WA links (prevents draft interleaving)
-    expect(screen.queryByRole('link', { name: /Chat WA Kasir/i })).not.toBeInTheDocument();
-    expect(screen.getAllByText(/Masuk antrean WA gabungan/i)).toHaveLength(2);
-
-    // Click combined WA send -> both orders lock permanently with explicit member-facing notice
-    await user.click(sendBatchLink);
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('link', { name: /Kirim 2 Pesanan ke WA Kasir/i }),
-      ).not.toBeInTheDocument();
-      expect(screen.getAllByText(/Sudah Lapor WA Kasir \(pukul \d{2}:\d{2}\)/i)).toHaveLength(2);
-    });
-
-    // Place a 3rd order (00004): 00002 & 00003 stay locked and NEVER appear in new WA text
+    // Place order #4 -> verify outbox records CHECKOUT_NOTIFY_ADMIN for both new orders
     await user.click(within(desktopNav).getByRole('button', { name: /Beranda/i }));
     await user.click(
       await screen.findByRole('button', { name: /Masukkan Minyak Goreng Bimoli 2L ke keranjang/i }),
@@ -210,27 +192,16 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     await user.click(within(desktopNav).getByRole('button', { name: /Keranjang/i }));
     await user.click(await screen.findByRole('button', { name: /Checkout Sekarang/i }));
 
-    const dialog3 = await screen.findByRole('dialog');
+    const dialog4 = await screen.findByRole('dialog');
     const code4 = formatMonthlyOrderCode(4);
-    expect(within(dialog3).queryByText(/pesanan sebelumnya/i)).not.toBeInTheDocument();
-    await user.click(within(dialog3).getByRole('button', { name: /Lihat di Pesanan Saya/i }));
+    expect(within(dialog4).getByText(code4)).toBeInTheDocument();
+    await user.click(within(dialog4).getByRole('button', { name: /Lihat di Pesanan Saya/i }));
 
-    // Only ONE single WA link exists now (for 00004), and neither 00002 nor 00003 is re-sent
-    const singleLinks = await screen.findAllByRole('link', { name: /Chat WA Kasir/i });
-    expect(singleLinks).toHaveLength(1);
-    const singleDecoded = decodeURIComponent(
-      (singleLinks[0].getAttribute('href') || '').split('?text=')[1] || '',
+    const sim = loadSimState();
+    const adminCheckouts = sim.waOutbox.filter((q) => q.event_type === 'CHECKOUT_NOTIFY_ADMIN');
+    expect(adminCheckouts.map((q) => q.payload.order_code)).toEqual(
+      expect.arrayContaining([code3, code4]),
     );
-    expect(singleDecoded).toContain(code4);
-    expect(singleDecoded).not.toContain(code2);
-    expect(singleDecoded).not.toContain(code3);
-
-    // Sending 00004 also locks it permanently -> zero active WA links remain
-    await user.click(singleLinks[0]);
-    await waitFor(() => {
-      expect(screen.queryByRole('link', { name: /Chat WA Kasir/i })).not.toBeInTheDocument();
-      expect(screen.getAllByText(/Sudah Lapor WA Kasir \(pukul \d{2}:\d{2}\)/i)).toHaveLength(3);
-    });
   });
 
   it('shows friendly WITA messages when pressing checkout outside 1h pre-open or 30m pre-close windows', async () => {

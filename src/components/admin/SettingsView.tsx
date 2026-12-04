@@ -22,6 +22,7 @@ import {
 import { isAdminOnlyRole } from '../../utils/permissions';
 import { TwoToneHeading } from '../common/BrandMark';
 import { NotificationVolumeControl } from '../common/NotificationVolumeControl';
+import { WhatsAppBotPanel } from './WhatsAppBotPanel';
 
 const HOURS_24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
@@ -96,7 +97,7 @@ export function SettingsView() {
     notify,
   } = useSpiritGo();
   const canAccessDatabase = isAdminOnlyRole(user?.role);
-  const [subTab, setSubTab] = useState<'store' | 'database'>('store');
+  const [subTab, setSubTab] = useState<'store' | 'whatsapp' | 'database'>('store');
   const [confirmClearTx, setConfirmClearTx] = useState(false);
   const [txPassword, setTxPassword] = useState('');
   const [showTxPass, setShowTxPass] = useState(false);
@@ -209,25 +210,38 @@ export function SettingsView() {
           className="text-[28px]"
         />
 
-        {canAccessDatabase && (
-          <div
-            role="tablist"
-            aria-label="Sub-tab Pengaturan"
-            className="inline-flex rounded-xl bg-fog p-1"
+        <div
+          role="tablist"
+          aria-label="Sub-tab Pengaturan"
+          className="inline-flex rounded-xl bg-fog p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'store'}
+            onClick={() => setSubTab('store')}
+            className={`min-h-[40px] rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
+              subTab === 'store'
+                ? 'bg-graphite text-paper-white'
+                : 'text-[#595959] hover:text-graphite'
+            }`}
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={subTab === 'store'}
-              onClick={() => setSubTab('store')}
-              className={`min-h-[40px] rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
-                subTab === 'store'
-                  ? 'bg-graphite text-paper-white'
-                  : 'text-[#595959] hover:text-graphite'
-              }`}
-            >
-              Pengaturan Toko
-            </button>
+            Pengaturan Toko
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'whatsapp'}
+            onClick={() => setSubTab('whatsapp')}
+            className={`min-h-[40px] rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
+              subTab === 'whatsapp'
+                ? 'bg-graphite text-paper-white'
+                : 'text-[#595959] hover:text-graphite'
+            }`}
+          >
+            WhatsApp Otomatis
+          </button>
+          {canAccessDatabase && (
             <button
               type="button"
               role="tab"
@@ -241,11 +255,13 @@ export function SettingsView() {
             >
               Pengaturan Database
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {subTab === 'store' || !canAccessDatabase ? (
+      {subTab === 'whatsapp' ? (
+        <WhatsAppBotPanel />
+      ) : subTab === 'store' || !canAccessDatabase ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <form onSubmit={handleSave} className="space-y-4 lg:col-span-7">
             <section className="space-y-4 rounded-2xl border border-hairline bg-paper-white p-5">
@@ -285,7 +301,7 @@ export function SettingsView() {
                     htmlFor="st-wa"
                     className="mb-1.5 block text-xs font-semibold text-graphite"
                   >
-                    Nomor WhatsApp Admin Kasir (Tujuan Click-to-Chat Checkout)
+                    Nomor WhatsApp Admin Kasir (Tujuan Notifikasi Checkout)
                   </label>
                   <input
                     id="st-wa"

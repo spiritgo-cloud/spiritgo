@@ -263,7 +263,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
       'false',
     );
     expect(
-      screen.queryByRole('button', { name: /Kosongkan Semua Transaksi & Data Barang/i }),
+      screen.queryByRole('heading', { name: /Pemeliharaan Data Toko/i }),
     ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: /Pengaturan Database/i }));
@@ -275,12 +275,13 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     expect(screen.queryByText(/Status Koneksi Backend/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/001_spiritgo_schema\.sql/i)).not.toBeInTheDocument();
 
-    await user.click(
-      screen.getByRole('button', { name: /Kosongkan Semua Transaksi & Data Barang/i }),
-    );
-    const confirmBtn = screen.getByRole('button', { name: /Ya, Kosongkan Semua/i });
+    await user.click(screen.getByLabelText(/Katalog Produk Total/i));
+    await user.click(screen.getByRole('button', { name: /Hapus Data Terpilih/i }));
+    const confirmBtn = screen.getByRole('button', { name: /Ya, Bersihkan/i });
     expect(confirmBtn).toBeDisabled();
-    await user.type(screen.getByPlaceholderText(/Ketik HAPUS SEMUA/i), 'HAPUS SEMUA');
+    await user.type(screen.getByLabelText(/Masukkan Password Admin untuk Konfirmasi/i), 'admin123');
+    expect(confirmBtn).toBeDisabled();
+    await user.type(screen.getByLabelText(/Verifikasi Ganda/i), 'HAPUS SEMUA PRODUK');
     expect(confirmBtn).toBeEnabled();
 
     // Verify Master Catalog edit modal has Hapus Foto button and resets to default preview

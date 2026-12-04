@@ -206,3 +206,14 @@ export interface MemberBulkImportResult {
     error: string;
   }>;
 }
+
+export interface DatabaseCleanupSelection {
+  clearWaOutbox: boolean;
+  clearActivityLogs: boolean;
+  clearStockImports: boolean;
+  clearWaJidCache: boolean;
+  clearPriceDrops: boolean;
+  clearProductPhotos: boolean;
+  clearTransactions: boolean;
+  clearProducts: boolean;
+}

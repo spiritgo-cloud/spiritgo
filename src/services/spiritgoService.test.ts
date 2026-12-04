@@ -4,6 +4,8 @@ import {
   bulkAssignCategory,
   changeOwnPassword,
   clearCatalogAndTransactions,
+  clearSelectedDatabaseData,
+  clearTransactionsOnly,
   createMember,
   deleteCategory,
   fetchBootstrapData,
@@ -185,14 +187,40 @@ describe('spiritgoService auth, member & category boundaries', () => {
     expect(boot3.categories.some((c) => c.id === bekuA.id)).toBe(false);
     expect(boot3.products.find((p) => p.kode_barang === 'ATK-001')?.category_id).toBe(bekuB.id);
 
-    // Non-admin cannot clear catalog/orders; admin clears everything except accounts/categories
+    // Non-admin cannot clear database; all cleanup paths require password and double-verification for critical targets
     const budi = await loginWithNik('10293', '123456');
-    await expect(clearCatalogAndTransactions(budi)).rejects.toThrow(/admin/i);
-    await clearCatalogAndTransactions(admin);
+    await expect(clearCatalogAndTransactions(budi, '123456', 'HAPUS SEMUA PRODUK')).rejects.toThrow(
+      /admin/i,
+    );
+    await expect(clearTransactionsOnly(admin, 'wrong-pass', 'HAPUS TRANSAKSI')).rejects.toThrow(
+      /salah/i,
+    );
+    await expect(clearTransactionsOnly(admin, 'admin123', 'SALAH')).rejects.toThrow(
+      /HAPUS TRANSAKSI/,
+    );
+    await expect(clearCatalogAndTransactions(admin, 'admin123', 'HAPUS TRANSAKSI')).rejects.toThrow(
+      /HAPUS SEMUA PRODUK/,
+    );
+
+    // Light cleanup clears stockImports only with admin password and no phrase required
+    await clearSelectedDatabaseData(admin, 'admin123', {
+      clearWaOutbox: false,
+      clearActivityLogs: false,
+      clearStockImports: true,
+      clearWaJidCache: false,
+      clearPriceDrops: false,
+      clearProductPhotos: false,
+      clearTransactions: false,
+      clearProducts: false,
+    });
+    const afterImportClear = await fetchBootstrapData(admin);
+    expect(afterImportClear.stockImports).toHaveLength(0);
+    expect(afterImportClear.products.length).toBeGreaterThan(0);
+
+    await clearCatalogAndTransactions(admin, 'admin123', 'HAPUS SEMUA PRODUK');
     const bootCleared = await fetchBootstrapData(admin);
     expect(bootCleared.products).toHaveLength(0);
     expect(bootCleared.orders).toHaveLength(0);
-    expect(bootCleared.stockImports).toHaveLength(0);
     expect(bootCleared.categories.length).toBeGreaterThan(0);
   });
 
@@ -252,7 +280,9 @@ describe('spiritgoService auth, member & category boundaries', () => {
 
     const kasir = await loginWithNik('90002', 'kasir123');
 
-    await expect(clearCatalogAndTransactions(kasir)).rejects.toThrow(/Hanya Admin/i);
+    await expect(
+      clearCatalogAndTransactions(kasir, 'kasir123', 'HAPUS SEMUA PRODUK'),
+    ).rejects.toThrow(/Hanya Admin/i);
     await expect(
       createMember(
         {

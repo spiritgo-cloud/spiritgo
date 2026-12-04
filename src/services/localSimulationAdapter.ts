@@ -3,6 +3,7 @@ import {
   AppUser,
   CartItem,
   Category,
+  DatabaseCleanupSelection,
   Order,
   OrderItem,
   OrderStatus,
@@ -14,6 +15,7 @@ import {
   WaEventType,
   WaOutboxItem,
 } from '../types/spiritgo';
+import { isCustomProductImageUrl, resolveDatabaseCleanupSelection } from '../utils/databaseCleanup';
 import { isStaffRole } from '../utils/permissions';
 import { createProductIllustration } from '../utils/productArt';
 import {
@@ -670,32 +672,111 @@ export function resetSimState(includeDemoData = false): SimulationState {
   return initial;
 }
 
-/** Clears all transactions, stock imports, carts, and catalog products while keeping users/categories/settings. */
+/** Menghapus seluruh antrean & log WA outbox tanpa mengganggu pesanan. */
+export function simClearWaOutbox(state: SimulationState, persist = true): SimulationState {
+  const next: SimulationState = { ...state, waOutbox: [] };
+  if (persist) saveSimState(next);
+  return next;
+}
+
+/** Menghapus seluruh log aktivitas staff tanpa mengganggu data operasional. */
+export function simClearActivityLogs(state: SimulationState, persist = true): SimulationState {
+  const next: SimulationState = { ...state, activityLogs: [] };
+  if (persist) saveSimState(next);
+  return next;
+}
+
+/** Menghapus riwayat import POS tanpa mengubah stok atau katalog produk. */
+export function simClearStockImports(state: SimulationState, persist = true): SimulationState {
+  const next: SimulationState = { ...state, stockImports: [] };
+  if (persist) saveSimState(next);
+  return next;
+}
+
+/** Mengosongkan cache `wa_jid` pada seluruh user tanpa mengubah `no_wa`. */
+export function simClearWaJidCache(state: SimulationState, persist = true): SimulationState {
+  const next: SimulationState = {
+    ...state,
+    users: state.users.map((u) => (u.wa_jid ? { ...u, wa_jid: null } : u)),
+  };
+  if (persist) saveSimState(next);
+  return next;
+}
+
+/** Menghapus label promo Hemat X% (`harga_sebelumnya = null`) pada seluruh produk. */
+export function simClearPriceDrops(
+  state: SimulationState,
+  nowMs = Date.now(),
+  persist = true,
+): SimulationState {
+  const nowIso = new Date(nowMs).toISOString();
+  const next: SimulationState = {
+    ...state,
+    products: state.products.map((p) =>
+      p.harga_sebelumnya != null ? { ...p, harga_sebelumnya: null, updated_at: nowIso } : p,
+    ),
+  };
+  if (persist) saveSimState(next);
+  return next;
+}
+
+/** Mengembalikan foto produk kustom ke ilustrasi bawaan tanpa menghapus barang maupun pesanan. */
+export function simClearProductPhotos(
+  state: SimulationState,
+  nowMs = Date.now(),
+  persist = true,
+): SimulationState {
+  const nowIso = new Date(nowMs).toISOString();
+  const catColorMap = new Map(state.categories.map((c) => [c.id, c.accent_color]));
+  const next: SimulationState = {
+    ...state,
+    products: state.products.map((p) => {
+      if (!isCustomProductImageUrl(p.image_url)) return p;
+      return {
+        ...p,
+        image_url: createProductIllustration(
+          p.kode_barang,
+          p.nama_barang,
+          catColorMap.get(p.category_id) ?? '#ff5406',
+        ),
+        updated_at: nowIso,
+      };
+    }),
+  };
+  if (persist) saveSimState(next);
+  return next;
+}
+
+/**
+ * Mengosongkan katalog produk sekaligus transaksi terkait dan counter order,
+ * tanpa ikut menghapus riwayat import POS atau log aktivitas kecuali diminta terpisah.
+ */
 export function simClearCatalogAndTransactions(
   state: SimulationState,
   nowMs = Date.now(),
+  persist = true,
 ): SimulationState {
   clearStoredCartsAndLegacyKeys();
   const next: SimulationState = {
     ...state,
     products: [],
     orders: [],
-    stockImports: [],
     waOutbox: [],
     orderPeriodYm: getWitaDateParts(nowMs).periodYm,
     orderSeq: 1,
   };
-  saveSimState(next);
+  if (persist) saveSimState(next);
   return next;
 }
 
 /**
- * Deletes only order transactions while restoring active order stocks and keeping
- * catalog products, stock imports, categories, users, settings, and monthly order sequence.
+ * Menghapus transaksi pesanan sambil mengembalikan stok pesanan aktif (`PENDING`/`SIAP_DIAMBIL`)
+ * serta mereset nomor antrian order kembali ke awal (`00001`).
  */
 export function simClearTransactionsOnly(
   state: SimulationState,
   nowMs = Date.now(),
+  persist = true,
 ): SimulationState {
   const products = state.products.map((p) => ({ ...p }));
   const prodMap = new Map(products.map((p) => [p.kode_barang, p]));
@@ -718,7 +799,48 @@ export function simClearTransactionsOnly(
     products,
     orders: [],
     waOutbox: [],
+    orderPeriodYm: getWitaDateParts(nowMs).periodYm,
+    orderSeq: 1,
   };
+  if (persist) saveSimState(next);
+  return next;
+}
+
+/** Menjalankan pembersihan database simulasi secara selektif sesuai aturan ketergantungan. */
+export function simClearSelectedData(
+  state: SimulationState,
+  rawSelection: DatabaseCleanupSelection,
+  nowMs = Date.now(),
+): SimulationState {
+  const resolved = resolveDatabaseCleanupSelection(rawSelection);
+  let next = state;
+
+  if (resolved.clearWaOutbox && !resolved.clearTransactions) {
+    next = simClearWaOutbox(next, false);
+  }
+  if (resolved.clearActivityLogs) {
+    next = simClearActivityLogs(next, false);
+  }
+  if (resolved.clearStockImports) {
+    next = simClearStockImports(next, false);
+  }
+  if (resolved.clearWaJidCache) {
+    next = simClearWaJidCache(next, false);
+  }
+  if (resolved.clearProducts) {
+    next = simClearCatalogAndTransactions(next, nowMs, false);
+  } else {
+    if (resolved.clearTransactions) {
+      next = simClearTransactionsOnly(next, nowMs, false);
+    }
+    if (resolved.clearPriceDrops) {
+      next = simClearPriceDrops(next, nowMs, false);
+    }
+    if (resolved.clearProductPhotos) {
+      next = simClearProductPhotos(next, nowMs, false);
+    }
+  }
+
   saveSimState(next);
   return next;
 }

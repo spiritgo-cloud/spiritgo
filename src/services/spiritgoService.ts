@@ -5,6 +5,7 @@ import {
   CartItem,
   Category,
   DataBackendMode,
+  DatabaseCleanupSelection,
   Order,
   OrderStatus,
   PosRawRow,
@@ -15,6 +16,11 @@ import {
   WaBridgeStatus,
   WaOutboxItem,
 } from '../types/spiritgo';
+import {
+  countSelectedCleanupTargets,
+  getDatabaseCleanupConfirmationSpec,
+  resolveDatabaseCleanupSelection,
+} from '../utils/databaseCleanup';
 import {
   canActorCreateRole,
   canActorManageTargetUser,
@@ -43,8 +49,7 @@ import {
   saveSimState,
   simAppendActivityLog,
   simCheckoutOrder,
-  simClearCatalogAndTransactions,
-  simClearTransactionsOnly,
+  simClearSelectedData,
   simExpireOverdueOrders,
   simRequestWaBridgeLogout,
   simRetryWaOutboxItem,
@@ -982,17 +987,105 @@ export function resetDemoDatabase(includeDemoData = false): void {
   resetSimState(includeDemoData);
 }
 
-export async function clearCatalogAndTransactions(actor: AppUser): Promise<void> {
+async function clearProductImagesStorageBucket(
+  sb: NonNullable<ReturnType<typeof getSupabaseClient>>,
+): Promise<void> {
+  const pathsToRemove: string[] = [];
+  let offset = 0;
+  const pageSize = 1000;
+
+  while (true) {
+    const { data, error } = await sb.storage
+      .from('product-images')
+      .list('', { limit: pageSize, offset });
+    if (error || !data || data.length === 0) break;
+
+    for (const item of data) {
+      if (item.name && item.id !== null) {
+        pathsToRemove.push(item.name);
+      }
+    }
+    if (data.length < pageSize) break;
+    offset += pageSize;
+  }
+
+  for (let i = 0; i < pathsToRemove.length; i += 100) {
+    const chunk = pathsToRemove.slice(i, i + 100);
+    await sb.storage
+      .from('product-images')
+      .remove(chunk)
+      .catch(() => undefined);
+  }
+}
+
+export async function clearSelectedDatabaseData(
+  actor: AppUser,
+  adminPassword: string,
+  rawSelection: DatabaseCleanupSelection,
+  confirmationPhrase?: string,
+): Promise<DatabaseCleanupSelection> {
   if (!isAdminOnlyRole(actor.role)) {
     throw new Error('Hanya Admin yang dapat mengakses Pengaturan Database.');
   }
+  const resolved = resolveDatabaseCleanupSelection(rawSelection);
+  if (countSelectedCleanupTargets(resolved) === 0) {
+    throw new Error('Pilih minimal satu data yang akan dibersihkan.');
+  }
+
+  await verifyCurrentUserPassword(actor, adminPassword);
+
+  const spec = getDatabaseCleanupConfirmationSpec(resolved);
+  if (spec.requiredPhrase) {
+    if ((confirmationPhrase ?? '').trim().toUpperCase() !== spec.requiredPhrase) {
+      throw new Error(`Ketik "${spec.requiredPhrase}" dengan benar untuk konfirmasi ganda.`);
+    }
+  }
+
   const sb = getSupabaseClient();
   if (!sb) {
-    simClearCatalogAndTransactions(loadSimState());
-    return;
+    simClearSelectedData(loadSimState(), resolved);
+    return resolved;
   }
-  const { error } = await sb.rpc('admin_clear_catalog_and_transactions');
+
+  const { error } = await sb.rpc('admin_clear_selected_data', {
+    p_clear_wa_outbox: resolved.clearWaOutbox,
+    p_clear_activity_logs: resolved.clearActivityLogs,
+    p_clear_stock_imports: resolved.clearStockImports,
+    p_clear_wa_jid_cache: resolved.clearWaJidCache,
+    p_clear_price_drops: resolved.clearPriceDrops,
+    p_clear_product_photos: resolved.clearProductPhotos,
+    p_clear_transactions: resolved.clearTransactions,
+    p_clear_products: resolved.clearProducts,
+  });
   if (error) throw new Error(error.message);
+
+  if (resolved.clearProductPhotos || resolved.clearProducts) {
+    await clearProductImagesStorageBucket(sb);
+  }
+
+  return resolved;
+}
+
+export async function clearCatalogAndTransactions(
+  actor: AppUser,
+  adminPassword: string,
+  confirmationPhrase: string,
+): Promise<void> {
+  await clearSelectedDatabaseData(
+    actor,
+    adminPassword,
+    {
+      clearWaOutbox: true,
+      clearActivityLogs: false,
+      clearStockImports: false,
+      clearWaJidCache: false,
+      clearPriceDrops: true,
+      clearProductPhotos: true,
+      clearTransactions: true,
+      clearProducts: true,
+    },
+    confirmationPhrase,
+  );
 }
 
 export async function verifyCurrentUserPassword(actor: AppUser, password: string): Promise<void> {
@@ -1021,19 +1114,26 @@ export async function verifyCurrentUserPassword(actor: AppUser, password: string
   }
 }
 
-export async function clearTransactionsOnly(actor: AppUser, adminPassword: string): Promise<void> {
-  if (!isAdminOnlyRole(actor.role)) {
-    throw new Error('Hanya Admin yang dapat menghapus transaksi pesanan.');
-  }
-  await verifyCurrentUserPassword(actor, adminPassword);
-
-  const sb = getSupabaseClient();
-  if (!sb) {
-    simClearTransactionsOnly(loadSimState());
-    return;
-  }
-  const { error } = await sb.rpc('admin_clear_transactions_only');
-  if (error) throw new Error(error.message);
+export async function clearTransactionsOnly(
+  actor: AppUser,
+  adminPassword: string,
+  confirmationPhrase: string,
+): Promise<void> {
+  await clearSelectedDatabaseData(
+    actor,
+    adminPassword,
+    {
+      clearWaOutbox: true,
+      clearActivityLogs: false,
+      clearStockImports: false,
+      clearWaJidCache: false,
+      clearPriceDrops: false,
+      clearProductPhotos: false,
+      clearTransactions: true,
+      clearProducts: false,
+    },
+    confirmationPhrase,
+  );
 }
 
 export async function recordActivityLog(
@@ -1089,6 +1189,7 @@ export function subscribeRealtime(onChange: () => void): () => void {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'store_settings' }, onChange)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, onChange)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'stock_imports' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'activity_logs' }, onChange)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'wa_outbox' }, onChange)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'wa_bridge_status' }, onChange)
     .subscribe();

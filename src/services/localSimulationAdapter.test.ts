@@ -4,6 +4,7 @@ import {
   createInitialSimulationState,
   simCheckoutOrder,
   simClearCatalogAndTransactions,
+  simClearSelectedData,
   simClearTransactionsOnly,
   simExpireOverdueOrders,
   simRequestWaBridgeLogout,
@@ -14,6 +15,7 @@ import {
   stripPassword,
 } from './localSimulationAdapter';
 import { OFFICIAL_POS_CATEGORIES, upgradeLegacyCategoryOrder } from '../utils/officialCategories';
+import { isCustomProductImageUrl } from '../utils/databaseCleanup';
 
 describe('localSimulationAdapter transactional integrity', () => {
   it('starts clean by default with 0 products and 0 transactions and clears catalog/orders on demand', () => {
@@ -32,7 +34,7 @@ describe('localSimulationAdapter transactional integrity', () => {
     const cleared = simClearCatalogAndTransactions(demo);
     expect(cleared.products).toHaveLength(0);
     expect(cleared.orders).toHaveLength(0);
-    expect(cleared.stockImports).toHaveLength(0);
+    expect(cleared.stockImports).toHaveLength(demo.stockImports.length);
     expect(cleared.orderSeq).toBe(1);
     expect(cleared.users).toHaveLength(demo.users.length);
     expect(cleared.categories).toHaveLength(demo.categories.length);
@@ -355,7 +357,7 @@ describe('localSimulationAdapter transactional integrity', () => {
     ]);
   });
 
-  it('deletes only order transactions, restores active order stocks, keeps catalog and sequence, and verifies password', () => {
+  it('deletes order transactions, restores active order stocks, resets queue counter to 1, and selectively cleans attributes', () => {
     const demo = createDemoSimulationState();
     const admin = demo.users.find((u) => u.role === 'admin')!;
     expect(simVerifyUserPassword(demo, admin.id, 'wrong')).toBe(false);
@@ -364,17 +366,55 @@ describe('localSimulationAdapter transactional integrity', () => {
     const sbkBefore = demo.products.find((p) => p.kode_barang === 'SBK-001')!.stok_tersedia;
     const smbBefore = demo.products.find((p) => p.kode_barang === 'SMB-001')!.stok_tersedia;
     const prodCountBefore = demo.products.length;
-    const seqBefore = demo.orderSeq;
+    const importsBefore = demo.stockImports.length;
 
     const cleared = simClearTransactionsOnly(demo);
     expect(cleared.orders).toHaveLength(0);
+    expect(cleared.waOutbox).toHaveLength(0);
     expect(cleared.products).toHaveLength(prodCountBefore);
-    expect(cleared.orderSeq).toBe(seqBefore);
+    expect(cleared.stockImports).toHaveLength(importsBefore);
+    expect(cleared.orderSeq).toBe(1);
     expect(cleared.products.find((p) => p.kode_barang === 'SBK-001')!.stok_tersedia).toBe(
       sbkBefore + 1,
     );
     expect(cleared.products.find((p) => p.kode_barang === 'SMB-001')!.stok_tersedia).toBe(
       smbBefore + 2,
     );
+
+    // Light selective cleanup clears only targeted attributes/logs without touching orders or catalog
+    const seeded = createDemoSimulationState();
+    seeded.users[0].wa_jid = '6281298765432@s.whatsapp.net';
+    seeded.products[0].harga_sebelumnya = seeded.products[0].harga_satuan + 5000;
+    seeded.products[0].image_url = 'data:image/jpeg;base64,/9j/4AAQ';
+    seeded.activityLogs.push({
+      id: 'log-1',
+      actor_id: admin.id,
+      actor_nik: admin.nik,
+      actor_name: admin.nama_lengkap,
+      actor_role: 'admin',
+      category: 'SETTINGS',
+      action: 'TEST',
+      target_id: '1',
+      summary: 'Log uji coba',
+      created_at: new Date().toISOString(),
+    });
+
+    const selective = simClearSelectedData(seeded, {
+      clearWaOutbox: false,
+      clearActivityLogs: true,
+      clearStockImports: true,
+      clearWaJidCache: true,
+      clearPriceDrops: true,
+      clearProductPhotos: true,
+      clearTransactions: false,
+      clearProducts: false,
+    });
+    expect(selective.orders).toHaveLength(seeded.orders.length);
+    expect(selective.products).toHaveLength(seeded.products.length);
+    expect(selective.stockImports).toHaveLength(0);
+    expect(selective.activityLogs).toHaveLength(0);
+    expect(selective.users[0].wa_jid).toBeNull();
+    expect(selective.products[0].harga_sebelumnya).toBeNull();
+    expect(isCustomProductImageUrl(selective.products[0].image_url)).toBe(false);
   });
 });

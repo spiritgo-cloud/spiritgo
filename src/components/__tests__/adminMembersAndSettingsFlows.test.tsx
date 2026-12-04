@@ -78,21 +78,24 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     expect(await screen.findByText(/Volume Suara Notifikasi Kasir/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Volume suara notifikasi/i)).toHaveValue('100');
     expect(
-      screen.queryByRole('button', { name: /Hapus Transaksi Pesanan Saja/i }),
+      screen.queryByRole('heading', { name: /Pemeliharaan Data Toko/i }),
     ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: /Pengaturan Database/i }));
-    await user.click(screen.getByRole('button', { name: /Hapus Transaksi Pesanan Saja/i }));
+    await user.click(screen.getByLabelText(/Transaksi Pesanan & Reset Nomor Antrian/i));
+    await user.click(screen.getByRole('button', { name: /Hapus Data Terpilih \(2 item\)/i }));
     const passInput = await screen.findByLabelText(/Masukkan Password Admin untuk Konfirmasi/i);
+    const phraseInput = screen.getByLabelText(/Verifikasi Ganda/i);
 
     await user.type(passInput, 'salah123');
-    await user.click(screen.getByRole('button', { name: /Ya, Hapus Transaksi Pesanan/i }));
+    await user.type(phraseInput, 'HAPUS TRANSAKSI');
+    await user.click(screen.getByRole('button', { name: /Ya, Bersihkan 2 Data Terpilih/i }));
     expect(await screen.findByText(/Password admin salah\./i)).toBeInTheDocument();
 
     await user.clear(passInput);
     await user.type(passInput, 'admin123');
-    await user.click(screen.getByRole('button', { name: /Ya, Hapus Transaksi Pesanan/i }));
-    expect(await screen.findByText(/Transaksi pesanan dihapus/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Ya, Bersihkan 2 Data Terpilih/i }));
+    expect(await screen.findByText(/Data terpilih berhasil dibersihkan/i)).toBeInTheDocument();
 
     // Confirm catalog products are still intact while orders are empty
     await user.click(
@@ -313,22 +316,71 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     expect(within(summaryRegion).getByText('Riwayat Import POS').parentElement).toHaveTextContent(
       '1',
     );
+    expect(within(summaryRegion).getByText('Log Antrean WA').parentElement).toHaveTextContent('1');
+    expect(within(summaryRegion).getByText('Log Aktivitas').parentElement).toHaveTextContent('0');
 
-    // Clear orders only -> Pesanan count drops to 0 while catalog & users stay intact
-    await user.click(screen.getByRole('button', { name: /Hapus Transaksi Pesanan Saja/i }));
+    // 1. Light selective tick (Riwayat Import POS) requires Admin password only (no phrase)
+    await user.click(screen.getByLabelText(/Riwayat Import Stok POS/i));
+    await user.click(screen.getByRole('button', { name: /Hapus Data Terpilih \(1 item\)/i }));
+    expect(screen.queryByLabelText(/Verifikasi Ganda/i)).not.toBeInTheDocument();
     await user.type(
       await screen.findByLabelText(/Masukkan Password Admin untuk Konfirmasi/i),
       'admin123',
     );
-    await user.click(screen.getByRole('button', { name: /Ya, Hapus Transaksi Pesanan/i }));
-    expect(await screen.findByText(/Transaksi pesanan dihapus/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Ya, Bersihkan 1 Data Terpilih/i }));
+    expect(await screen.findByText(/Data terpilih berhasil dibersihkan/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(within(summaryRegion).getByText('Riwayat Import POS').parentElement).toHaveTextContent(
+        '0',
+      );
+    });
+    expect(within(summaryRegion).getByText('Pesanan').parentElement).toHaveTextContent('3');
 
+    // 2. Tick Transaksi Pesanan -> auto-ticks & locks Log Antrean WA + requires HAPUS TRANSAKSI + resets counter to 1
+    await user.click(screen.getByLabelText(/Transaksi Pesanan & Reset Nomor Antrian/i));
+    const waOutboxCheckbox = screen.getByLabelText(/Log Antrean WhatsApp/i) as HTMLInputElement;
+    expect(waOutboxCheckbox).toBeChecked();
+    expect(waOutboxCheckbox).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: /Hapus Data Terpilih \(2 item\)/i }));
+    await user.type(
+      await screen.findByLabelText(/Masukkan Password Admin untuk Konfirmasi/i),
+      'admin123',
+    );
+    await user.type(
+      screen.getByLabelText(/Verifikasi Ganda: Ketik HAPUS TRANSAKSI/i),
+      'HAPUS TRANSAKSI',
+    );
+    await user.click(screen.getByRole('button', { name: /Ya, Bersihkan 2 Data Terpilih/i }));
     await waitFor(() => {
       expect(within(summaryRegion).getByText('Pesanan').parentElement).toHaveTextContent('0');
     });
     expect(within(summaryRegion).getByText('Kategori').parentElement).toHaveTextContent('17');
     expect(within(summaryRegion).getByText('Produk').parentElement).toHaveTextContent('14');
     expect(within(summaryRegion).getByText('Anggota').parentElement).toHaveTextContent('4');
+    expect(loadSimState().orderSeq).toBe(1);
+
+    // 3. Tick Katalog Produk Total -> auto-locks critical dependencies + enforces HAPUS SEMUA PRODUK
+    await user.click(screen.getByLabelText(/Katalog Produk Total/i));
+    expect(
+      screen.getByLabelText(/Transaksi Pesanan & Reset Nomor Antrian/i) as HTMLInputElement,
+    ).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /Hapus Data Terpilih/i }));
+    await user.type(
+      await screen.findByLabelText(/Masukkan Password Admin untuk Konfirmasi/i),
+      'admin123',
+    );
+    const phraseInput = screen.getByLabelText(/Verifikasi Ganda: Ketik HAPUS SEMUA PRODUK/i);
+    await user.type(phraseInput, 'HAPUS TRANSAKSI');
+    const confirmCriticalBtn = screen.getByRole('button', { name: /Ya, Bersihkan/i });
+    expect(confirmCriticalBtn).toBeDisabled();
+    await user.clear(phraseInput);
+    await user.type(phraseInput, 'HAPUS SEMUA PRODUK');
+    expect(confirmCriticalBtn).toBeEnabled();
+    await user.click(confirmCriticalBtn);
+    await waitFor(() => {
+      expect(within(summaryRegion).getByText('Produk').parentElement).toHaveTextContent('0');
+    });
 
     // Load demo simulation data -> logs out to login screen with toast, and logging back in shows restored 3 orders
     await user.click(screen.getByRole('button', { name: /Muat Contoh Data Simulasi \(Demo\)/i }));

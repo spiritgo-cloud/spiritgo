@@ -13,6 +13,7 @@ import {
   CartItem,
   Category,
   DataBackendMode,
+  DatabaseCleanupSelection,
   MemberBulkImportResult,
   MemberImportPreviewRow,
   Order,
@@ -158,8 +159,11 @@ interface SpiritGoContextValue {
   setMemberActive: (userId: string, isActive: boolean) => Promise<void>;
   saveSettings: (patch: Partial<StoreSettings>) => Promise<void>;
   updateOwnPin: (newPassword: string) => Promise<void>;
-  clearTransactionsOnly: (adminPassword: string) => Promise<void>;
-  clearCatalogAndOrders: () => Promise<void>;
+  clearSelectedDatabaseData: (
+    selection: DatabaseCleanupSelection,
+    adminPassword: string,
+    confirmationPhrase?: string,
+  ) => Promise<void>;
   resetDemo: (includeDemoData?: boolean) => Promise<void>;
 }
 
@@ -1032,44 +1036,48 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     [notify, user],
   );
 
-  const clearTransactionsOnly = useCallback(
-    async (adminPassword: string) => {
+  const clearSelectedDatabaseData = useCallback(
+    async (
+      selection: DatabaseCleanupSelection,
+      adminPassword: string,
+      confirmationPhrase?: string,
+    ) => {
       if (!user) return;
-      await svc.clearTransactionsOnly(user, adminPassword);
-      knownAdminOrderStatusesRef.current = null;
-      knownMemberOrderStatusesRef.current = null;
-      setMemberClosedAlerts([]);
-      await svc.recordActivityLog(user, {
-        category: 'SETTINGS',
-        action: 'CLEAR_TRANSACTIONS_ONLY',
-        targetId: 'orders',
-        summary: 'Menghapus seluruh transaksi pesanan (Pengaturan Database).',
-      });
-      await loadDataForUser(user);
-      notify(
-        'success',
-        'Transaksi pesanan dihapus, stok pesanan aktif dikembalikan, dan katalog tetap aman.',
+      const resolved = await svc.clearSelectedDatabaseData(
+        user,
+        adminPassword,
+        selection,
+        confirmationPhrase,
       );
+      if (resolved.clearTransactions) {
+        knownAdminOrderStatusesRef.current = null;
+        knownMemberOrderStatusesRef.current = null;
+        setMemberClosedAlerts([]);
+      }
+      if (resolved.clearProducts) {
+        setCart([]);
+      }
+      if (!resolved.clearActivityLogs) {
+        const parts: string[] = [];
+        if (resolved.clearWaOutbox) parts.push('Log WA');
+        if (resolved.clearStockImports) parts.push('Riwayat Import POS');
+        if (resolved.clearWaJidCache) parts.push('Cache WA JID');
+        if (resolved.clearPriceDrops) parts.push('Label Hemat X%');
+        if (resolved.clearProductPhotos) parts.push('Foto Produk');
+        if (resolved.clearTransactions) parts.push('Transaksi & Reset Antrian');
+        if (resolved.clearProducts) parts.push('Katalog Produk');
+        await svc.recordActivityLog(user, {
+          category: 'SETTINGS',
+          action: 'SELECTIVE_DATABASE_CLEANUP',
+          targetId: 'database',
+          summary: `Membersihkan data terpilih di Pengaturan Database: ${parts.join(', ')}.`,
+        });
+      }
+      await loadDataForUser(user);
+      notify('success', 'Data terpilih berhasil dibersihkan sesuai pilihan Anda.');
     },
     [loadDataForUser, notify, user],
   );
-
-  const clearCatalogAndOrders = useCallback(async () => {
-    if (!user) return;
-    await svc.clearCatalogAndTransactions(user);
-    knownAdminOrderStatusesRef.current = null;
-    knownMemberOrderStatusesRef.current = null;
-    setMemberClosedAlerts([]);
-    setCart([]);
-    await svc.recordActivityLog(user, {
-      category: 'SETTINGS',
-      action: 'CLEAR_CATALOG_AND_ORDERS',
-      targetId: 'database',
-      summary: 'Mengosongkan seluruh data barang dan transaksi (Pengaturan Database).',
-    });
-    await loadDataForUser(user);
-    notify('success', 'Semua transaksi dan data barang berhasil dikosongkan.');
-  }, [loadDataForUser, notify, user]);
 
   const resetDemo = useCallback(
     async (includeDemoData = false) => {
@@ -1159,8 +1167,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     setMemberActive,
     saveSettings,
     updateOwnPin,
-    clearTransactionsOnly,
-    clearCatalogAndOrders,
+    clearSelectedDatabaseData,
     resetDemo,
   };
 

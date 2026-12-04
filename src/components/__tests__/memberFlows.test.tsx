@@ -204,7 +204,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     );
   });
 
-  it('shows friendly WITA messages when pressing checkout outside 1h pre-open or 30m pre-close windows', async () => {
+  it('shows friendly WITA messages when pressing checkout outside configured Jam Checkout', async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -215,19 +215,21 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     const desktopNav = screen.getByRole('navigation', { name: /Navigasi anggota/i });
     await user.click(within(desktopNav).getByRole('button', { name: /Keranjang/i }));
 
-    // Simulate 06:30 WITA (< 07:00 earliest) -> friendly BEFORE_OPEN_WINDOW message
+    // Simulate 06:30 WITA (< 07:00 checkout_start_time) -> friendly BEFORE_OPEN_WINDOW message
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-28T06:30:00+08:00'));
     await user.click(await screen.findByRole('button', { name: /Checkout Sekarang/i }));
     const earlyAlert = await screen.findByRole('alert');
-    expect(earlyAlert).toHaveTextContent(/07:00 WITA/i);
-    expect(earlyAlert).toHaveTextContent(/1 jam sebelum koperasi buka/i);
+    expect(earlyAlert).toHaveTextContent(/Jadwal checkout aktif pukul 07:00–16:30 WITA/i);
+    expect(earlyAlert).toHaveTextContent(/mulai pukul 07:00 WITA/i);
 
-    // Simulate 16:40 WITA (> 16:30 latest) -> friendly AFTER_CLOSE_WINDOW message
+    // Simulate 16:40 WITA (> 16:30 checkout_end_time) -> friendly AFTER_CLOSE_WINDOW message
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-28T16:40:00+08:00'));
     await user.click(screen.getByRole('button', { name: /Checkout Sekarang/i }));
     const lateAlert = await screen.findByRole('alert');
-    expect(lateAlert).toHaveTextContent(/16:30 WITA/i);
-    expect(lateAlert).toHaveTextContent(/30 menit sebelum koperasi tutup/i);
+    expect(lateAlert).toHaveTextContent(
+      /batas waktu checkout hari ini sudah berakhir pukul 16:30 WITA/i,
+    );
+    expect(lateAlert).toHaveTextContent(/07:00–16:30 WITA/i);
   });
 
   it('scrolls to top on category switch, grayscales out-of-stock images, and guards clear-all with HAPUS SEMUA', async () => {

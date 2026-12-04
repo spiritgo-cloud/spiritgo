@@ -25,8 +25,10 @@ import {
 } from '../utils/officialCategories';
 import {
   computePickupExpiryIso,
+  deriveFallbackCheckoutTimes,
   formatMonthlyOrderCode,
   getWitaDateParts,
+  normalizeTime24,
   resolveNextPreviousPrice,
   validateCheckoutWindow,
 } from '../utils/formatters';
@@ -453,6 +455,8 @@ export function createDemoSimulationState(nowMs: number = Date.now()): Simulatio
     pickup_expiry_minutes: 120,
     opening_time: '08:00',
     closing_time: '17:00',
+    checkout_start_time: '07:00',
+    checkout_end_time: '16:30',
     is_preorder_open: true,
     wa_auto_checkout_kasir: true,
     wa_auto_ready_member: true,
@@ -590,6 +594,22 @@ export function loadSimState(): SimulationState {
     }
     if (parsed.settings && !parsed.settings.opening_time) {
       parsed.settings.opening_time = '08:00';
+      mutated = true;
+    }
+    if (
+      parsed.settings &&
+      (!parsed.settings.checkout_start_time || !parsed.settings.checkout_end_time)
+    ) {
+      const fallbackCheckout = deriveFallbackCheckoutTimes(
+        parsed.settings.opening_time ?? '08:00',
+        parsed.settings.closing_time ?? '17:00',
+      );
+      parsed.settings.checkout_start_time = parsed.settings.checkout_start_time
+        ? normalizeTime24(parsed.settings.checkout_start_time, fallbackCheckout.startHhmm)
+        : fallbackCheckout.startHhmm;
+      parsed.settings.checkout_end_time = parsed.settings.checkout_end_time
+        ? normalizeTime24(parsed.settings.checkout_end_time, fallbackCheckout.endHhmm)
+        : fallbackCheckout.endHhmm;
       mutated = true;
     }
     if (!parsed.orderPeriodYm) {
@@ -967,6 +987,7 @@ export function simCheckoutOrder(
     nowMs,
     state.settings.pickup_expiry_minutes,
     state.settings.closing_time,
+    state.settings.opening_time,
   );
   const newOrder: Order = {
     id: orderId,

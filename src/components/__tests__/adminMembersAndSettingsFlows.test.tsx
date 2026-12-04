@@ -237,15 +237,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
       await screen.findByText(/Jam tutup operasional minimal 1 jam setelah jam buka\./i),
     ).toBeInTheDocument();
 
-    // Set valid updated settings and verify live WITA preview + save
-    const storeNameInput = screen.getByLabelText(/Nama Koperasi \/ Toko/i);
-    await user.clear(storeNameInput);
-    await user.type(storeNameInput, 'Koperasi Spirit Sejahtera');
-
-    const waInput = screen.getByLabelText(/Nomor WhatsApp Admin Kasir/i);
-    await user.clear(waInput);
-    await user.type(waInput, '6281122334455');
-
+    // Set valid operational hours, then validate minimum 30-minute Jam Checkout gap
     const openHourSelect = screen.getByLabelText(
       /Jam Buka Operasional \(WITA, 24 Jam\) \(Jam 24h\)/i,
     );
@@ -255,7 +247,40 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     await user.selectOptions(openHourSelect, '07');
     await user.selectOptions(openMinuteSelect, '30');
     await user.selectOptions(closeHourSelect, '18');
-    expect(screen.getByText(/06:30–17:30 WITA/i)).toBeInTheDocument();
+
+    const checkoutStartHourSelect = screen.getByLabelText(
+      /Jam Mulai Checkout \(WITA, 24 Jam\) \(Jam 24h\)/i,
+    );
+    const checkoutStartMinuteSelect = screen.getByLabelText(
+      /Jam Mulai Checkout \(WITA, 24 Jam\) \(Menit\)/i,
+    );
+    const checkoutEndHourSelect = screen.getByLabelText(
+      /Jam Akhir Checkout \(WITA, 24 Jam\) \(Jam 24h\)/i,
+    );
+    const checkoutEndMinuteSelect = screen.getByLabelText(
+      /Jam Akhir Checkout \(WITA, 24 Jam\) \(Menit\)/i,
+    );
+    await user.selectOptions(checkoutEndHourSelect, '07');
+    await user.selectOptions(checkoutEndMinuteSelect, '15');
+    await user.click(screen.getByRole('button', { name: /Simpan Pengaturan/i }));
+    expect(
+      await screen.findByText(/Jam akhir checkout minimal 30 menit setelah jam mulai checkout\./i),
+    ).toBeInTheDocument();
+
+    // Set valid updated settings including custom Jam Checkout and verify live WITA preview + save
+    const storeNameInput = screen.getByLabelText(/Nama Koperasi \/ Toko/i);
+    await user.clear(storeNameInput);
+    await user.type(storeNameInput, 'Koperasi Spirit Sejahtera');
+
+    const waInput = screen.getByLabelText(/Nomor WhatsApp Admin Kasir/i);
+    await user.clear(waInput);
+    await user.type(waInput, '6281122334455');
+
+    await user.selectOptions(checkoutStartHourSelect, '06');
+    await user.selectOptions(checkoutStartMinuteSelect, '00');
+    await user.selectOptions(checkoutEndHourSelect, '18');
+    await user.selectOptions(checkoutEndMinuteSelect, '30');
+    expect(screen.getByText(/06:00–18:30 WITA/i)).toBeInTheDocument();
 
     const expirySelect = screen.getByLabelText(
       /Batas Waktu Pengambilan \(Jam\)/i,
@@ -292,6 +317,15 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     );
     expect(screen.getByLabelText(/Nomor WhatsApp Admin Kasir/i)).toHaveValue('6281122334455');
     expect(screen.getByLabelText(/Batas Waktu Pengambilan \(Jam\)/i)).toHaveValue('3');
+    expect(screen.getByLabelText(/Jam Mulai Checkout \(WITA, 24 Jam\) \(Jam 24h\)/i)).toHaveValue(
+      '06',
+    );
+    expect(screen.getByLabelText(/Jam Akhir Checkout \(WITA, 24 Jam\) \(Jam 24h\)/i)).toHaveValue(
+      '18',
+    );
+    expect(screen.getByLabelText(/Jam Akhir Checkout \(WITA, 24 Jam\) \(Menit\)/i)).toHaveValue(
+      '30',
+    );
     expect(screen.getByRole('checkbox', { name: /Status Layanan Pre-Order/i })).not.toBeChecked();
   });
 

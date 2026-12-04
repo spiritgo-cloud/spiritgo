@@ -238,7 +238,11 @@ export function CartView({
                 <strong className="font-semibold text-graphite tabular-nums">
                   {formatPickupDurationLabel(settings.pickup_expiry_minutes)}
                 </strong>{' '}
-                setelah checkout (atau saat tutup{' '}
+                setelah checkout (atau mulai{' '}
+                <strong className="font-semibold text-graphite tabular-nums">
+                  {checkoutWindow.openingHhmm} WITA
+                </strong>{' '}
+                jika checkout sebelum jam buka, maksimal saat tutup{' '}
                 <strong className="font-semibold text-graphite tabular-nums">
                   {checkoutWindow.closingHhmm} WITA
                 </strong>

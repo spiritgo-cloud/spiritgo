@@ -57,6 +57,35 @@ export function normalizeTime24(value: string | undefined | null, fallback = '08
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
+export function time24ToMinutes(hhmm: string, fallbackMinutes = 0): number {
+  const normalized = normalizeTime24(hhmm, '');
+  if (!normalized) return fallbackMinutes;
+  const [hh, mm] = normalized.split(':').map(Number);
+  return hh * 60 + mm;
+}
+
+export function minutesToTime24(totalMinutes: number): string {
+  const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(totalMinutes)));
+  const hh = Math.floor(clamped / 60);
+  const mm = clamped % 60;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+/** Menghasilkan nilai bawaan Jam Checkout (-1 jam buka, -30 menit tutup) bila kolom belum diisi. */
+export function deriveFallbackCheckoutTimes(
+  openingTime: string | undefined | null,
+  closingTime: string | undefined | null,
+): { startHhmm: string; endHhmm: string } {
+  const openMin = time24ToMinutes(normalizeTime24(openingTime, '08:00'), 8 * 60);
+  const closeMin = time24ToMinutes(normalizeTime24(closingTime, '17:00'), 17 * 60);
+  const startMin = Math.max(0, openMin - 60);
+  const endMin = Math.max(Math.min(23 * 60 + 59, startMin + 30), closeMin - 30);
+  return {
+    startHhmm: minutesToTime24(startMin),
+    endHhmm: minutesToTime24(endMin),
+  };
+}
+
 export function formatMonthlyOrderCode(
   seq: number,
   nowMs: number = Date.now(),
@@ -87,13 +116,23 @@ export function computePickupExpiryIso(
   nowMs: number,
   pickupExpiryMinutes: number,
   closingTime: string,
+  openingTime?: string,
 ): string {
-  const defaultExpiryMs = nowMs + pickupExpiryMinutes * 60_000;
   const { year, month, day } = getWitaDateParts(nowMs);
-  const hhmm = normalizeTime24(closingTime, '');
-  if (hhmm) {
-    const closeMs = Date.parse(`${year}-${month}-${day}T${hhmm}:00+08:00`);
-    if (!Number.isNaN(closeMs) && closeMs > nowMs && closeMs < defaultExpiryMs) {
+  let baseMs = nowMs;
+  const openHhmm = normalizeTime24(openingTime, '');
+  if (openHhmm) {
+    const openMs = Date.parse(`${year}-${month}-${day}T${openHhmm}:00+08:00`);
+    if (!Number.isNaN(openMs) && openMs > nowMs) {
+      baseMs = openMs;
+    }
+  }
+
+  const defaultExpiryMs = baseMs + pickupExpiryMinutes * 60_000;
+  const closeHhmm = normalizeTime24(closingTime, '');
+  if (closeHhmm) {
+    const closeMs = Date.parse(`${year}-${month}-${day}T${closeHhmm}:00+08:00`);
+    if (!Number.isNaN(closeMs) && closeMs > baseMs && closeMs < defaultExpiryMs) {
       return new Date(closeMs).toISOString();
     }
   }
@@ -253,25 +292,29 @@ export interface CheckoutWindowValidation {
 }
 
 /**
- * Validasi aturan jam checkout koperasi (WITA 24-jam):
- * - Paling cepat: 1 jam sebelum jam operasional buka
- * - Paling lambat: 30 menit sebelum jam operasional tutup
+ * Validasi aturan Jam Checkout koperasi (WITA 24-jam) berdasarkan pengaturan admin:
+ * menggunakan `checkout_start_time` dan `checkout_end_time` (dengan fallback ke -1j / -30m bila kosong).
  */
 export function validateCheckoutWindow(
-  settings: Pick<StoreSettings, 'is_preorder_open' | 'opening_time' | 'closing_time'>,
+  settings: Pick<
+    StoreSettings,
+    | 'is_preorder_open'
+    | 'opening_time'
+    | 'closing_time'
+    | 'checkout_start_time'
+    | 'checkout_end_time'
+  >,
   nowMs: number = Date.now(),
 ): CheckoutWindowValidation {
   const openingHhmm = normalizeTime24(settings.opening_time, '08:00');
   const closingHhmm = normalizeTime24(settings.closing_time, '17:00');
+  const fallback = deriveFallbackCheckoutTimes(openingHhmm, closingHhmm);
+  const earliestHhmm = normalizeTime24(settings.checkout_start_time, fallback.startHhmm);
+  const latestHhmm = normalizeTime24(settings.checkout_end_time, fallback.endHhmm);
   const { year, month, day } = getWitaDateParts(nowMs);
 
-  const openMs = Date.parse(`${year}-${month}-${day}T${openingHhmm}:00+08:00`);
-  const closeMs = Date.parse(`${year}-${month}-${day}T${closingHhmm}:00+08:00`);
-  const earliestMs = openMs - 60 * 60_000;
-  const latestMs = closeMs - 30 * 60_000;
-
-  const earliestHhmm = getWitaDateParts(earliestMs).hhmm;
-  const latestHhmm = getWitaDateParts(latestMs).hhmm;
+  const earliestMs = Date.parse(`${year}-${month}-${day}T${earliestHhmm}:00+08:00`);
+  const latestMs = Date.parse(`${year}-${month}-${day}T${latestHhmm}:00+08:00`);
 
   if (!settings.is_preorder_open) {
     return {
@@ -290,7 +333,7 @@ export function validateCheckoutWindow(
     return {
       allowed: false,
       reason: 'BEFORE_OPEN_WINDOW',
-      message: `Mohon maaf, checkout belum dibuka. Pesanan paling cepat bisa dilakukan pukul ${earliestHhmm} WITA (1 jam sebelum koperasi buka ${openingHhmm} WITA). Yuk simpan dulu di keranjang dan coba lagi mulai pukul ${earliestHhmm} WITA ya!`,
+      message: `Mohon maaf, checkout belum dibuka. Jadwal checkout aktif pukul ${earliestHhmm}–${latestHhmm} WITA. Yuk simpan dulu di keranjang dan coba lagi mulai pukul ${earliestHhmm} WITA ya!`,
       openingHhmm,
       closingHhmm,
       earliestHhmm,
@@ -302,7 +345,7 @@ export function validateCheckoutWindow(
     return {
       allowed: false,
       reason: 'AFTER_CLOSE_WINDOW',
-      message: `Mohon maaf, batas waktu checkout hari ini sudah berakhir pukul ${latestHhmm} WITA (30 menit sebelum koperasi tutup ${closingHhmm} WITA). Silakan checkout kembali pada jadwal berikutnya mulai pukul ${earliestHhmm} WITA ya!`,
+      message: `Mohon maaf, batas waktu checkout hari ini sudah berakhir pukul ${latestHhmm} WITA (jadwal checkout ${earliestHhmm}–${latestHhmm} WITA). Silakan checkout kembali pada jadwal berikutnya mulai pukul ${earliestHhmm} WITA ya!`,
       openingHhmm,
       closingHhmm,
       earliestHhmm,

@@ -63,6 +63,16 @@ describe('formatters', () => {
     expect(computePickupExpiryIso(lateAfternoonMs, 120, '17:00')).toBe(
       new Date('2026-11-28T17:00:00+08:00').toISOString(),
     );
+
+    // Checkout sebelum jam buka (06:15 WITA, toko buka 08:00 WITA) -> dihitung dari 08:00 + 120m = 10:00
+    const preOpenMs = Date.parse('2026-11-28T06:15:00+08:00');
+    expect(computePickupExpiryIso(preOpenMs, 120, '17:00', '08:00')).toBe(
+      new Date('2026-11-28T10:00:00+08:00').toISOString(),
+    );
+    // Tetap di-cap oleh jam tutup jika operational < durasi
+    expect(computePickupExpiryIso(preOpenMs, 120, '09:00', '08:00')).toBe(
+      new Date('2026-11-28T09:00:00+08:00').toISOString(),
+    );
   });
 
   it('normalizes Indonesian WhatsApp numbers and NIK emails', () => {
@@ -306,33 +316,59 @@ describe('formatters', () => {
     });
   });
 
-  it('enforces WITA 24-hour checkout window (earliest 1h before open, latest 30m before close) with friendly messages', () => {
-    const settings = {
+  it('enforces custom Jam Checkout (and falls back to -1h/+30m when unset) with friendly WITA messages', () => {
+    const fallbackSettings = {
       is_preorder_open: true,
       opening_time: '08:00',
       closing_time: '17:00',
     };
 
-    const tooEarly = validateCheckoutWindow(settings, Date.parse('2026-11-28T06:59:00+08:00'));
+    const tooEarly = validateCheckoutWindow(
+      fallbackSettings,
+      Date.parse('2026-11-28T06:59:00+08:00'),
+    );
     expect(tooEarly.allowed).toBe(false);
     expect(tooEarly.reason).toBe('BEFORE_OPEN_WINDOW');
     expect(tooEarly.earliestHhmm).toBe('07:00');
+    expect(tooEarly.message).toContain('07:00–16:30 WITA');
     expect(tooEarly.message).toContain('07:00 WITA');
-    expect(tooEarly.message).toContain('08:00 WITA');
 
-    expect(validateCheckoutWindow(settings, Date.parse('2026-11-28T07:00:00+08:00')).allowed).toBe(
-      true,
-    );
-    expect(validateCheckoutWindow(settings, Date.parse('2026-11-28T16:30:00+08:00')).allowed).toBe(
-      true,
-    );
+    expect(
+      validateCheckoutWindow(fallbackSettings, Date.parse('2026-11-28T07:00:00+08:00')).allowed,
+    ).toBe(true);
+    expect(
+      validateCheckoutWindow(fallbackSettings, Date.parse('2026-11-28T16:30:00+08:00')).allowed,
+    ).toBe(true);
 
-    const tooLate = validateCheckoutWindow(settings, Date.parse('2026-11-28T16:31:00+08:00'));
+    const tooLate = validateCheckoutWindow(
+      fallbackSettings,
+      Date.parse('2026-11-28T16:31:00+08:00'),
+    );
     expect(tooLate.allowed).toBe(false);
     expect(tooLate.reason).toBe('AFTER_CLOSE_WINDOW');
     expect(tooLate.latestHhmm).toBe('16:30');
     expect(tooLate.message).toContain('16:30 WITA');
-    expect(tooLate.message).toContain('17:00 WITA');
+    expect(tooLate.message).toContain('07:00–16:30 WITA');
+
+    const customSettings = {
+      is_preorder_open: true,
+      opening_time: '08:00',
+      closing_time: '17:00',
+      checkout_start_time: '05:30',
+      checkout_end_time: '21:15',
+    };
+    expect(
+      validateCheckoutWindow(customSettings, Date.parse('2026-11-28T05:29:00+08:00')).allowed,
+    ).toBe(false);
+    expect(
+      validateCheckoutWindow(customSettings, Date.parse('2026-11-28T05:30:00+08:00')).allowed,
+    ).toBe(true);
+    expect(
+      validateCheckoutWindow(customSettings, Date.parse('2026-11-28T21:15:00+08:00')).allowed,
+    ).toBe(true);
+    expect(
+      validateCheckoutWindow(customSettings, Date.parse('2026-11-28T21:16:00+08:00')).allowed,
+    ).toBe(false);
   });
 
   it('sorts admin queue FIFO for active orders (oldest first) and newest first for completed/closed history', () => {

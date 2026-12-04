@@ -174,6 +174,8 @@ const DEFAULT_SETTINGS: StoreSettings = {
   pickup_expiry_minutes: 120,
   opening_time: '08:00',
   closing_time: '17:00',
+  checkout_start_time: '07:00',
+  checkout_end_time: '16:30',
   is_preorder_open: true,
   wa_auto_checkout_kasir: true,
   wa_auto_ready_member: true,
@@ -980,6 +982,18 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
         }
         if (patch.closing_time !== undefined && patch.closing_time !== settings.closing_time) {
           changes.push(`jam tutup -> ${patch.closing_time}`);
+        }
+        if (
+          patch.checkout_start_time !== undefined &&
+          patch.checkout_start_time !== settings.checkout_start_time
+        ) {
+          changes.push(`jam mulai checkout -> ${patch.checkout_start_time}`);
+        }
+        if (
+          patch.checkout_end_time !== undefined &&
+          patch.checkout_end_time !== settings.checkout_end_time
+        ) {
+          changes.push(`jam akhir checkout -> ${patch.checkout_end_time}`);
         }
         if (
           patch.pickup_expiry_minutes !== undefined &&

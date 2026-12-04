@@ -109,6 +109,26 @@ describe('localSimulationAdapter transactional integrity', () => {
     expect(octOrder2.order_code).toBe('SPG-1000002');
   });
 
+  it('allows custom pre-open checkout window and anchors pickup expiry at opening_time', () => {
+    const preOpenMs = Date.parse('2026-11-28T06:15:00+08:00');
+    const state0 = createDemoSimulationState(preOpenMs);
+    state0.settings.opening_time = '08:00';
+    state0.settings.closing_time = '17:00';
+    state0.settings.checkout_start_time = '06:00';
+    state0.settings.checkout_end_time = '16:30';
+    state0.settings.pickup_expiry_minutes = 120;
+    const member = stripPassword(state0.users[0]);
+
+    const { order } = simCheckoutOrder(
+      state0,
+      member,
+      [{ kode_barang: 'SMB-001', qty: 1 }],
+      '',
+      preOpenMs,
+    );
+    expect(order.expires_at).toBe(new Date('2026-11-28T10:00:00+08:00').toISOString());
+  });
+
   it('prevents overselling when stock is insufficient', () => {
     const openMorningMs = Date.parse('2026-11-28T10:00:00+08:00');
     const state0 = createDemoSimulationState(openMorningMs);

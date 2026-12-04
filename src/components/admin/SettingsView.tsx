@@ -3,10 +3,11 @@ import { Clock, HardDrive, Save, Store, ToggleRight } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import {
   PICKUP_EXPIRY_HOUR_OPTIONS,
+  deriveFallbackCheckoutTimes,
   minutesToPickupHours,
   normalizeTime24,
   pickupHoursToMinutes,
-  validateCheckoutWindow,
+  time24ToMinutes,
 } from '../../utils/formatters';
 import { isAdminOnlyRole } from '../../utils/permissions';
 import { TwoToneHeading } from '../common/BrandMark';
@@ -92,17 +93,46 @@ export function SettingsView() {
   const [expiryHours, setExpiryHours] = useState(() =>
     minutesToPickupHours(settings.pickup_expiry_minutes),
   );
-  const [openingTime, setOpeningTime] = useState(normalizeTime24(settings.opening_time, '08:00'));
-  const [closingTime, setClosingTime] = useState(normalizeTime24(settings.closing_time, '17:00'));
+  const initialOpeningTime = normalizeTime24(settings.opening_time, '08:00');
+  const initialClosingTime = normalizeTime24(settings.closing_time, '17:00');
+  const initialFallbackCheckout = deriveFallbackCheckoutTimes(
+    initialOpeningTime,
+    initialClosingTime,
+  );
+  const [openingTime, setOpeningTime] = useState(initialOpeningTime);
+  const [closingTime, setClosingTime] = useState(initialClosingTime);
+  const [checkoutStartTime, setCheckoutStartTime] = useState(() =>
+    settings.checkout_start_time
+      ? normalizeTime24(settings.checkout_start_time, initialFallbackCheckout.startHhmm)
+      : initialFallbackCheckout.startHhmm,
+  );
+  const [checkoutEndTime, setCheckoutEndTime] = useState(() =>
+    settings.checkout_end_time
+      ? normalizeTime24(settings.checkout_end_time, initialFallbackCheckout.endHhmm)
+      : initialFallbackCheckout.endHhmm,
+  );
   const [isOpen, setIsOpen] = useState(settings.is_preorder_open);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    const nextOpen = normalizeTime24(settings.opening_time, '08:00');
+    const nextClose = normalizeTime24(settings.closing_time, '17:00');
+    const nextFallbackCheckout = deriveFallbackCheckoutTimes(nextOpen, nextClose);
     setStoreName(settings.store_name);
     setWaNumber(settings.admin_wa_number);
     setExpiryHours(minutesToPickupHours(settings.pickup_expiry_minutes));
-    setOpeningTime(normalizeTime24(settings.opening_time, '08:00'));
-    setClosingTime(normalizeTime24(settings.closing_time, '17:00'));
+    setOpeningTime(nextOpen);
+    setClosingTime(nextClose);
+    setCheckoutStartTime(
+      settings.checkout_start_time
+        ? normalizeTime24(settings.checkout_start_time, nextFallbackCheckout.startHhmm)
+        : nextFallbackCheckout.startHhmm,
+    );
+    setCheckoutEndTime(
+      settings.checkout_end_time
+        ? normalizeTime24(settings.checkout_end_time, nextFallbackCheckout.endHhmm)
+        : nextFallbackCheckout.endHhmm,
+    );
     setIsOpen(settings.is_preorder_open);
   }, [settings]);
 
@@ -111,12 +141,6 @@ export function SettingsView() {
       setSubTab('store');
     }
   }, [canAccessDatabase, subTab]);
-
-  const previewWindow = validateCheckoutWindow({
-    is_preorder_open: isOpen,
-    opening_time: openingTime,
-    closing_time: closingTime,
-  });
 
   const recordSummary = [
     { label: 'Kategori', count: categories.length },
@@ -130,10 +154,12 @@ export function SettingsView() {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    const [oh, om] = openingTime.split(':').map(Number);
-    const [ch, cm] = closingTime.split(':').map(Number);
-    if (ch * 60 + cm - (oh * 60 + om) < 60) {
+    if (time24ToMinutes(closingTime) - time24ToMinutes(openingTime) < 60) {
       notify('error', 'Jam tutup operasional minimal 1 jam setelah jam buka.');
+      return;
+    }
+    if (time24ToMinutes(checkoutEndTime) - time24ToMinutes(checkoutStartTime) < 30) {
+      notify('error', 'Jam akhir checkout minimal 30 menit setelah jam mulai checkout.');
       return;
     }
     setSaving(true);
@@ -144,6 +170,8 @@ export function SettingsView() {
         pickup_expiry_minutes: pickupHoursToMinutes(expiryHours),
         opening_time: openingTime,
         closing_time: closingTime,
+        checkout_start_time: checkoutStartTime,
+        checkout_end_time: checkoutEndTime,
         is_preorder_open: isOpen,
       });
     } catch (err) {
@@ -284,7 +312,7 @@ export function SettingsView() {
                 </div>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Time24Picker
                     idPrefix="st-open"
@@ -299,12 +327,27 @@ export function SettingsView() {
                     onChange={setClosingTime}
                   />
                 </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Time24Picker
+                    idPrefix="st-checkout-start"
+                    label="Jam Mulai Checkout (WITA, 24 Jam)"
+                    value={checkoutStartTime}
+                    onChange={setCheckoutStartTime}
+                  />
+                  <Time24Picker
+                    idPrefix="st-checkout-end"
+                    label="Jam Akhir Checkout (WITA, 24 Jam)"
+                    value={checkoutEndTime}
+                    onChange={setCheckoutEndTime}
+                  />
+                </div>
                 <p className="rounded-xl bg-fog px-3.5 py-2 text-xs text-[#595959] tabular-nums">
-                  Aturan checkout aktif:{' '}
+                  Jadwal Checkout aktif:{' '}
                   <strong className="font-semibold text-graphite">
-                    {previewWindow.earliestHhmm}–{previewWindow.latestHhmm} WITA
-                  </strong>{' '}
-                  (paling cepat 1 jam sebelum buka, paling lambat 30 menit sebelum tutup).
+                    {checkoutStartTime}–{checkoutEndTime} WITA
+                  </strong>
+                  . Pesanan yang dibuat sebelum jam buka mulai dihitung batas pengambilannya sejak{' '}
+                  <strong className="font-semibold text-graphite">{openingTime} WITA</strong>.
                 </p>
 
                 <div>

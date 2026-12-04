@@ -28,7 +28,12 @@ import {
   isAdminOnlyRole,
   isStaffRole,
 } from '../utils/permissions';
-import { nikToInternalEmail, resolveNextPreviousPrice } from '../utils/formatters';
+import {
+  deriveFallbackCheckoutTimes,
+  nikToInternalEmail,
+  normalizeTime24,
+  resolveNextPreviousPrice,
+} from '../utils/formatters';
 import {
   blobToDataUrl,
   buildFixedProductImagePath,
@@ -257,13 +262,22 @@ export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayloa
   });
 
   const rawSettings = settingsRes.data as Partial<StoreSettings> | null;
+  const openingTime = normalizeTime24(rawSettings?.opening_time, '08:00');
+  const closingTime = normalizeTime24(rawSettings?.closing_time, '17:00');
+  const fallbackCheckout = deriveFallbackCheckoutTimes(openingTime, closingTime);
   const normalizedSettings: StoreSettings = {
     id: rawSettings?.id ?? 1,
     store_name: rawSettings?.store_name ?? 'Koperasi Karyawan Spirit',
     admin_wa_number: rawSettings?.admin_wa_number ?? '6287771998277',
     pickup_expiry_minutes: rawSettings?.pickup_expiry_minutes ?? 120,
-    opening_time: rawSettings?.opening_time ?? '08:00',
-    closing_time: rawSettings?.closing_time ?? '17:00',
+    opening_time: openingTime,
+    closing_time: closingTime,
+    checkout_start_time: rawSettings?.checkout_start_time
+      ? normalizeTime24(rawSettings.checkout_start_time, fallbackCheckout.startHhmm)
+      : fallbackCheckout.startHhmm,
+    checkout_end_time: rawSettings?.checkout_end_time
+      ? normalizeTime24(rawSettings.checkout_end_time, fallbackCheckout.endHhmm)
+      : fallbackCheckout.endHhmm,
     is_preorder_open: rawSettings?.is_preorder_open ?? true,
     wa_auto_checkout_kasir: rawSettings?.wa_auto_checkout_kasir ?? true,
     wa_auto_ready_member: rawSettings?.wa_auto_ready_member ?? true,

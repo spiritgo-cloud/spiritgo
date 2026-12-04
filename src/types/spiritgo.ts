@@ -141,6 +141,8 @@ export interface StoreSettings {
   pickup_expiry_minutes: number;
   opening_time: string;
   closing_time: string;
+  checkout_start_time?: string;
+  checkout_end_time?: string;
   is_preorder_open: boolean;
   wa_auto_checkout_kasir?: boolean;
   wa_auto_ready_member?: boolean;

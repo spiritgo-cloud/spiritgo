@@ -663,4 +663,55 @@ describe('SpiritGo member UI flows (Seam D)', () => {
       vi.restoreAllMocks();
     }
   });
+
+  it('recovers cleanly when live stock drops below cart qty: shows warning, clamps on minus, supports 1-tap adjust, and checks out remaining stock', async () => {
+    const user = userEvent.setup();
+    const seed = loadSimState();
+    const budiUser = seed.users.find((u) => u.nik === '10293')!;
+    const targetProd = seed.products.find((p) => p.kode_barang === 'SMB-001')!;
+    targetProd.stok_tersedia = 10;
+    saveSimState(seed);
+    window.localStorage.setItem(
+      `spiritgo_cart_${budiUser.id}`,
+      JSON.stringify([{ kode_barang: targetProd.kode_barang, qty: 8 }]),
+    );
+
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+
+    const desktopNav = await screen.findByRole('navigation', { name: /Navigasi anggota/i });
+    await user.click(within(desktopNav).getByRole('button', { name: /Keranjang/i }));
+    expect(await screen.findByText('Sisa stok: 10')).toBeInTheDocument();
+
+    // Pelanggan 1 buys 6 pcs -> remaining stock drops from 10 to 4
+    const updated1 = loadSimState();
+    updated1.products.find((p) => p.kode_barang === 'SMB-001')!.stok_tersedia = 4;
+    saveSimState(updated1);
+    window.dispatchEvent(new StorageEvent('storage', { key: SIM_STORAGE_KEY }));
+
+    expect(await screen.findByText('Sisa stok: 4')).toBeInTheDocument();
+    expect(screen.getByText(/Melebihi stok \(tersisa 4 pcs\)/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Checkout Sekarang/i })).toBeDisabled();
+
+    // Clicking Kurangi (-) clamps 8 directly down to available stock (4), instead of getting stuck
+    await user.click(screen.getByRole('button', { name: /Kurangi/i }));
+    expect(await screen.findByText(/Jumlah.*disesuaikan ke sisa stok 4 pcs/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Melebihi stok/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Checkout Sekarang/i })).toBeEnabled();
+
+    // Stock drops again (4 -> 2) -> test 1-tap Sesuaikan ke 2 pcs button and finish checkout
+    const updated2 = loadSimState();
+    updated2.products.find((p) => p.kode_barang === 'SMB-001')!.stok_tersedia = 2;
+    saveSimState(updated2);
+    window.dispatchEvent(new StorageEvent('storage', { key: SIM_STORAGE_KEY }));
+
+    const adjustBtn = await screen.findByRole('button', { name: /Sesuaikan ke 2 pcs/i });
+    await user.click(adjustBtn);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Checkout Sekarang/i })).toBeEnabled();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Checkout Sekarang/i }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
 });

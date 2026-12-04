@@ -20,6 +20,8 @@ import { useSpiritGo } from '../../context/SpiritGoContext';
 import { Product } from '../../types/spiritgo';
 import {
   filterAndSortCatalogProducts,
+  findCartStockIssues,
+  formatCartStockIssueSummary,
   formatCountdown,
   formatPickupDurationLabel,
   formatRupiah,
@@ -210,6 +212,8 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
   const storeStatus = getStoreOpenStatusMeta(settings);
   const hpCheckoutWindow = validateCheckoutWindow(settings);
   const hpStorePauseNotice = getStorePauseNotice(settings);
+  const hpCartStockIssues = useMemo(() => findCartStockIssues(cart, prodMap), [cart, prodMap]);
+  const hpCartStockNotice = formatCartStockIssueSummary(hpCartStockIssues);
   const hpCheckoutEligibility = validateCheckoutEligibility(
     settings,
     myActiveOrdersCount,
@@ -940,10 +944,16 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                               {cart.map((c) => {
                                 const p = prodMap.get(c.kode_barang);
                                 if (!p) return null;
+                                const avail = p.is_active ? Math.max(0, p.stok_tersedia) : 0;
+                                const isOverstocked = c.qty > avail;
                                 return (
                                   <div
                                     key={c.kode_barang}
-                                    className="flex items-center justify-between gap-2 rounded-[20px] border border-hairline p-2.5"
+                                    className={`flex items-center justify-between gap-2 rounded-[20px] border p-2.5 ${
+                                      isOverstocked
+                                        ? 'border-[#f5c2c7] bg-[#fff8f8]'
+                                        : 'border-hairline'
+                                    }`}
                                   >
                                     <div className="min-w-0 flex-1">
                                       <p className="truncate text-xs font-bold text-graphite">
@@ -952,6 +962,25 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                       <p className="text-xs font-extrabold text-ember-orange tabular-nums">
                                         {formatRupiah(p.harga_satuan)}
                                       </p>
+                                      <p className="text-[10px] font-medium text-[#737373] tabular-nums">
+                                        Sisa stok: {p.stok_tersedia}
+                                      </p>
+                                      {isOverstocked && (
+                                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                          <span className="text-[10px] font-semibold text-alert-red tabular-nums">
+                                            {avail > 0
+                                              ? `Melebihi stok (sisa ${avail})`
+                                              : 'Stok habis'}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() => updateCartQty(c.kode_barang, avail)}
+                                            className="rounded-md border border-[#f5c2c7] bg-paper-white px-2 py-0.5 text-[10px] font-bold text-alert-red tabular-nums"
+                                          >
+                                            {avail > 0 ? `Sesuaikan ke ${avail}` : 'Hapus'}
+                                          </button>
+                                        </div>
+                                      )}
                                     </div>
                                     <div className="flex items-center gap-1 rounded-full bg-fog p-1">
                                       <button
@@ -966,8 +995,9 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                       </span>
                                       <button
                                         type="button"
+                                        disabled={c.qty >= avail}
                                         onClick={() => updateCartQty(c.kode_barang, c.qty + 1)}
-                                        className="flex h-7 w-7 items-center justify-center rounded-full bg-graphite text-paper-white"
+                                        className="flex h-7 w-7 items-center justify-center rounded-full bg-graphite text-paper-white disabled:opacity-40"
                                       >
                                         <Plus className="h-3 w-3" />
                                       </button>
@@ -1004,6 +1034,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                               )}
                               {(hpWindowNotice ||
                                 hpStorePauseNotice ||
+                                hpCartStockNotice ||
                                 !hpCheckoutEligibility.allowed) && (
                                 <div
                                   role="alert"
@@ -1011,13 +1042,17 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                 >
                                   {hpWindowNotice ||
                                     hpStorePauseNotice ||
+                                    hpCartStockNotice ||
                                     hpCheckoutEligibility.message}
                                 </div>
                               )}
                               <button
                                 type="button"
                                 disabled={
-                                  busy || !storeStatus.isOpen || !hpCheckoutEligibility.allowed
+                                  busy ||
+                                  !storeStatus.isOpen ||
+                                  hpCartStockIssues.length > 0 ||
+                                  !hpCheckoutEligibility.allowed
                                 }
                                 onClick={() => void handlePhoneCheckout()}
                                 className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-spirit bg-ember-orange text-xs font-bold text-paper-white disabled:opacity-45"

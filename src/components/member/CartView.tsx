@@ -3,6 +3,8 @@ import { AlertCircle, ArrowRight, Minus, Plus, Trash2 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { Order } from '../../types/spiritgo';
 import {
+  findCartStockIssues,
+  formatCartStockIssueSummary,
   formatPickupDurationLabel,
   formatRupiah,
   getStorePauseNotice,
@@ -41,7 +43,11 @@ export function CartView({
   const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
   const checkoutWindow = validateCheckoutWindow(settings);
   const storePauseNotice = getStorePauseNotice(settings);
-  const displayedNotice = windowNotice || storePauseNotice;
+  const productMap = useMemo(() => new Map(products.map((p) => [p.kode_barang, p])), [products]);
+  const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const cartStockIssues = useMemo(() => findCartStockIssues(cart, productMap), [cart, productMap]);
+  const cartStockNotice = formatCartStockIssueSummary(cartStockIssues);
+  const displayedNotice = windowNotice || storePauseNotice || cartStockNotice;
   const activeMemberOrdersCount = useMemo(
     () =>
       orders.filter(
@@ -49,9 +55,6 @@ export function CartView({
       ).length,
     [orders, user?.id],
   );
-
-  const productMap = useMemo(() => new Map(products.map((p) => [p.kode_barang, p])), [products]);
-  const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
   const detailedItems = useMemo(
     () =>
@@ -155,16 +158,20 @@ export function CartView({
           {detailedItems.map(({ kode_barang, qty, product }) => {
             if (!product) return null;
             const cat = categoryMap.get(product.category_id);
+            const availableStock = product.is_active ? Math.max(0, product.stok_tersedia) : 0;
+            const isOverstocked = qty > availableStock;
             return (
               <div
                 key={kode_barang}
-                className="flex items-center gap-3 rounded-xl border border-hairline bg-paper-white p-3.5 sm:gap-4"
+                className={`flex items-center gap-3 rounded-xl border p-3.5 sm:gap-4 ${
+                  isOverstocked ? 'border-[#f5c2c7] bg-[#fff8f8]' : 'border-hairline bg-paper-white'
+                }`}
               >
                 <img
                   src={getProductImageUrl(product, cat?.accent_color)}
                   alt={product.nama_barang}
                   className={`h-20 w-20 shrink-0 rounded-xl bg-fog object-cover transition-[transform,opacity] ${
-                    product.stok_tersedia <= 0 ? 'grayscale opacity-75' : ''
+                    availableStock <= 0 ? 'grayscale opacity-75' : ''
                   }`}
                 />
                 <div className="min-w-0 flex-1">
@@ -180,6 +187,22 @@ export function CartView({
                   <p className="text-[11px] font-medium text-[#737373] tabular-nums">
                     Sisa stok: {product.stok_tersedia}
                   </p>
+                  {isOverstocked && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-semibold text-alert-red tabular-nums">
+                        {availableStock > 0
+                          ? `Melebihi stok (tersisa ${availableStock} pcs)`
+                          : 'Stok habis / tidak tersedia'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => updateCartQty(kode_barang, availableStock)}
+                        className="rounded-lg border border-[#f5c2c7] bg-paper-white px-2.5 py-1 text-[11px] font-semibold text-alert-red transition-colors hover:bg-[#ffecef] tabular-nums"
+                      >
+                        {availableStock > 0 ? `Sesuaikan ke ${availableStock} pcs` : 'Hapus item'}
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-col items-end gap-2">
@@ -307,7 +330,12 @@ export function CartView({
 
             <button
               type="button"
-              disabled={submitting || !settings.is_preorder_open || detailedItems.length === 0}
+              disabled={
+                submitting ||
+                !settings.is_preorder_open ||
+                cartStockIssues.length > 0 ||
+                detailedItems.length === 0
+              }
               onClick={() => void handleCheckout()}
               className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-lg bg-ember-orange px-6 py-3.5 text-base font-semibold text-paper-white transition-colors hover:bg-signal-red-orange disabled:opacity-45"
             >

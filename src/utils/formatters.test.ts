@@ -7,6 +7,8 @@ import {
   detectMemberOrderTransitions,
   filterAndSortCatalogProducts,
   filterArchivedOrders,
+  findCartStockIssues,
+  formatCartStockIssueSummary,
   formatCountdown,
   formatDateTimeFullWita,
   formatMonthlyOrderCode,
@@ -28,6 +30,7 @@ import {
   normalizePickupExpiryMinutes,
   partitionAdminOrdersByWitaMonth,
   resolveNextPreviousPrice,
+  resolveUpdatedCartQty,
   selectPrimaryWaOutboxByOrder,
   sortAdminOrdersFifo,
   sortCatalogProducts,
@@ -1067,5 +1070,56 @@ describe('formatters', () => {
       expect(meta.queuePillClass).toContain('bg-paper-white');
       expect(meta.queueBorderClass).toContain('border-l-4');
     }
+  });
+
+  it('allows decrementing and clamping overstocked cart items when live stock drops', () => {
+    expect(resolveUpdatedCartQty(8, 7, 4)).toEqual({
+      nextQty: 4,
+      rejected: false,
+      clampedToStock: true,
+    });
+    expect(resolveUpdatedCartQty(8, 7, 0)).toEqual({
+      nextQty: 0,
+      rejected: false,
+      clampedToStock: true,
+    });
+    expect(resolveUpdatedCartQty(4, 5, 4)).toEqual({
+      nextQty: 4,
+      rejected: true,
+      clampedToStock: false,
+    });
+    expect(resolveUpdatedCartQty(3, 4, 4)).toEqual({
+      nextQty: 4,
+      rejected: false,
+      clampedToStock: false,
+    });
+
+    const prodMap = new Map<string, Product>([
+      [
+        'P1',
+        {
+          kode_barang: 'P1',
+          category_id: 'cat-1',
+          nama_barang: 'Mie Goreng',
+          deskripsi: '',
+          harga_satuan: 3500,
+          stok_tersedia: 4,
+          image_url: '',
+          is_active: true,
+          updated_at: '',
+        },
+      ],
+    ]);
+    const issues = findCartStockIssues([{ kode_barang: 'P1', qty: 8 }], prodMap);
+    expect(issues).toEqual([
+      {
+        kode_barang: 'P1',
+        nama_barang: 'Mie Goreng',
+        requestedQty: 8,
+        availableStock: 4,
+        isInactive: false,
+      },
+    ]);
+    expect(formatCartStockIssueSummary(issues)).toContain('tersisa 4 pcs');
   });
 });

@@ -34,6 +34,7 @@ import {
   detectMemberOrderTransitions,
   formatPickupDurationLabel,
   normalizeStoreSettings,
+  resolveUpdatedCartQty,
 } from '../utils/formatters';
 import { extractCreatableMembers } from '../utils/memberParser';
 import {
@@ -515,13 +516,32 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const prod = products.find((p) => p.kode_barang === kodeBarang);
-      if (prod && qty > prod.stok_tersedia) {
-        notify('error', `Stok "${prod.nama_barang}" hanya tersisa ${prod.stok_tersedia} pcs.`);
+      if (!prod) {
+        setCart((prev) => prev.filter((i) => i.kode_barang !== kodeBarang));
         return;
       }
-      setCart((prev) => prev.map((i) => (i.kode_barang === kodeBarang ? { ...i, qty } : i)));
+      const currentQty = cart.find((i) => i.kode_barang === kodeBarang)?.qty ?? 0;
+      const available = prod.is_active ? prod.stok_tersedia : 0;
+      const decision = resolveUpdatedCartQty(currentQty, qty, available);
+      if (decision.rejected) {
+        notify('error', `Stok "${prod.nama_barang}" hanya tersisa ${available} pcs.`);
+        return;
+      }
+      if (decision.clampedToStock) {
+        notify(
+          'info',
+          decision.nextQty > 0
+            ? `Jumlah "${prod.nama_barang}" disesuaikan ke sisa stok ${decision.nextQty} pcs.`
+            : `"${prod.nama_barang}" dihapus dari keranjang karena stok habis.`,
+        );
+      }
+      setCart((prev) =>
+        decision.nextQty <= 0
+          ? prev.filter((i) => i.kode_barang !== kodeBarang)
+          : prev.map((i) => (i.kode_barang === kodeBarang ? { ...i, qty: decision.nextQty } : i)),
+      );
     },
-    [notify, products],
+    [cart, notify, products],
   );
 
   const removeFromCart = useCallback((kodeBarang: string) => {

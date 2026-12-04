@@ -1,4 +1,5 @@
 import {
+  CartItem,
   Category,
   Order,
   OrderItem,
@@ -1410,4 +1411,87 @@ export function detectAdminOrderTransitions(
   }
 
   return { newPending, newlyExpired, nextStatuses };
+}
+
+export interface CartStockIssue {
+  kode_barang: string;
+  nama_barang: string;
+  requestedQty: number;
+  availableStock: number;
+  isInactive: boolean;
+}
+
+/**
+ * Menghitung jumlah baru item keranjang agar tombol `-` tetap bisa menurunkan
+ * jumlah saat stok turun di bawah jumlah di keranjang (langsung clamp ke stok atau 0).
+ */
+export function resolveUpdatedCartQty(
+  currentQty: number,
+  requestedQty: number,
+  availableStock: number,
+): { nextQty: number; rejected: boolean; clampedToStock: boolean } {
+  const safeAvail = Math.max(0, Math.floor(availableStock));
+  if (requestedQty <= 0) {
+    return { nextQty: 0, rejected: false, clampedToStock: false };
+  }
+  if (requestedQty <= safeAvail) {
+    return { nextQty: requestedQty, rejected: false, clampedToStock: false };
+  }
+  if (requestedQty < currentQty) {
+    return {
+      nextQty: safeAvail,
+      rejected: false,
+      clampedToStock: true,
+    };
+  }
+  return {
+    nextQty: currentQty,
+    rejected: true,
+    clampedToStock: false,
+  };
+}
+
+/** Mendeteksi item keranjang yang melebihi stok terkini atau nonaktif. */
+export function findCartStockIssues(
+  cartItems: CartItem[],
+  productMap: Map<string, Product>,
+): CartStockIssue[] {
+  const issues: CartStockIssue[] = [];
+  for (const item of cartItems) {
+    const prod = productMap.get(item.kode_barang);
+    if (!prod || !prod.is_active) {
+      issues.push({
+        kode_barang: item.kode_barang,
+        nama_barang: prod?.nama_barang ?? item.kode_barang,
+        requestedQty: item.qty,
+        availableStock: 0,
+        isInactive: true,
+      });
+      continue;
+    }
+    const avail = Math.max(0, Math.floor(prod.stok_tersedia));
+    if (item.qty > avail) {
+      issues.push({
+        kode_barang: item.kode_barang,
+        nama_barang: prod.nama_barang,
+        requestedQty: item.qty,
+        availableStock: avail,
+        isInactive: false,
+      });
+    }
+  }
+  return issues;
+}
+
+/** Merangkum peringatan stok keranjang untuk alert banner sebelum checkout. */
+export function formatCartStockIssueSummary(issues: CartStockIssue[]): string | null {
+  if (issues.length === 0) return null;
+  const first = issues[0];
+  if (first.isInactive) {
+    return `"${first.nama_barang}" sudah tidak tersedia di katalog. Hapus item sebelum checkout.`;
+  }
+  if (first.availableStock <= 0) {
+    return `Stok "${first.nama_barang}" sudah habis (di keranjang ${first.requestedQty} pcs). Hapus item ini sebelum checkout.`;
+  }
+  return `Stok "${first.nama_barang}" berubah menjadi tersisa ${first.availableStock} pcs (di keranjang ${first.requestedQty} pcs). Sesuaikan jumlah sebelum checkout.`;
 }

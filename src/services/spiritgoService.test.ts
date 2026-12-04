@@ -202,20 +202,43 @@ describe('spiritgoService auth, member & category boundaries', () => {
       /HAPUS SEMUA PRODUK/,
     );
 
-    // Light cleanup clears stockImports only with admin password and no phrase required
+    // Light cleanup clears waOutbox, activityLogs, stockImports, wa_jid, priceDrops, and custom photos independently with password only
+    const beforeLight = loadSimState();
+    beforeLight.users[0].wa_jid = '6281298765432@s.whatsapp.net';
+    beforeLight.products[0].harga_sebelumnya = beforeLight.products[0].harga_satuan + 5000;
+    beforeLight.products[0].image_url = 'data:image/jpeg;base64,/9j/4AAQ';
+    beforeLight.activityLogs.push({
+      id: 'log-svc-1',
+      actor_id: admin.id,
+      actor_nik: admin.nik,
+      actor_name: admin.nama_lengkap,
+      actor_role: 'admin',
+      category: 'SETTINGS',
+      action: 'TEST',
+      target_id: '1',
+      summary: 'Log uji service',
+      created_at: new Date().toISOString(),
+    });
+    saveSimState(beforeLight);
+
     await clearSelectedDatabaseData(admin, 'admin123', {
-      clearWaOutbox: false,
-      clearActivityLogs: false,
+      clearWaOutbox: true,
+      clearActivityLogs: true,
       clearStockImports: true,
-      clearWaJidCache: false,
-      clearPriceDrops: false,
-      clearProductPhotos: false,
+      clearWaJidCache: true,
+      clearPriceDrops: true,
+      clearProductPhotos: true,
       clearTransactions: false,
       clearProducts: false,
     });
-    const afterImportClear = await fetchBootstrapData(admin);
-    expect(afterImportClear.stockImports).toHaveLength(0);
-    expect(afterImportClear.products.length).toBeGreaterThan(0);
+    const afterLightClear = await fetchBootstrapData(admin);
+    expect(afterLightClear.waOutbox).toHaveLength(0);
+    expect(afterLightClear.activityLogs).toHaveLength(0);
+    expect(afterLightClear.stockImports).toHaveLength(0);
+    expect(afterLightClear.users[0].wa_jid).toBeNull();
+    expect(afterLightClear.products[0].harga_sebelumnya).toBeNull();
+    expect(afterLightClear.products.length).toBeGreaterThan(0);
+    expect(afterLightClear.orders.length).toBeGreaterThan(0);
 
     await clearCatalogAndTransactions(admin, 'admin123', 'HAPUS SEMUA PRODUK');
     const bootCleared = await fetchBootstrapData(admin);

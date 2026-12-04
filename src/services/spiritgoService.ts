@@ -998,7 +998,8 @@ async function clearProductImagesStorageBucket(
     const { data, error } = await sb.storage
       .from('product-images')
       .list('', { limit: pageSize, offset });
-    if (error || !data || data.length === 0) break;
+    if (error) throw new Error(`Gagal membaca file bucket foto produk: ${error.message}`);
+    if (!data || data.length === 0) break;
 
     for (const item of data) {
       if (item.name && item.id !== null) {
@@ -1011,10 +1012,8 @@ async function clearProductImagesStorageBucket(
 
   for (let i = 0; i < pathsToRemove.length; i += 100) {
     const chunk = pathsToRemove.slice(i, i + 100);
-    await sb.storage
-      .from('product-images')
-      .remove(chunk)
-      .catch(() => undefined);
+    const { error: rmError } = await sb.storage.from('product-images').remove(chunk);
+    if (rmError) throw new Error(`Gagal menghapus foto produk di Storage: ${rmError.message}`);
   }
 }
 

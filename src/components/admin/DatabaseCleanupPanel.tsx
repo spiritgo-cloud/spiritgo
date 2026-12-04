@@ -136,13 +136,8 @@ export function DatabaseCleanupPanel() {
   function toggleTarget(key: DatabaseCleanupKey, checked: boolean) {
     setRawSelection((prev) => {
       const next = { ...prev, [key]: checked };
-      if (key === 'clearProducts' && checked) {
-        next.clearTransactions = true;
-        next.clearWaOutbox = true;
-        next.clearProductPhotos = true;
-        next.clearPriceDrops = true;
-      } else if (key === 'clearTransactions' && checked) {
-        next.clearWaOutbox = true;
+      if (countSelectedCleanupTargets(next) === 0) {
+        setConfirmOpen(false);
       }
       return next;
     });

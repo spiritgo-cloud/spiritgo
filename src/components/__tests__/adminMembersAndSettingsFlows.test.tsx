@@ -360,11 +360,22 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     expect(within(summaryRegion).getByText('Anggota').parentElement).toHaveTextContent('4');
     expect(loadSimState().orderSeq).toBe(1);
 
-    // 3. Tick Katalog Produk Total -> auto-locks critical dependencies + enforces HAPUS SEMUA PRODUK
-    await user.click(screen.getByLabelText(/Katalog Produk Total/i));
-    expect(
-      screen.getByLabelText(/Transaksi Pesanan & Reset Nomor Antrian/i) as HTMLInputElement,
-    ).toBeDisabled();
+    // 3. Ticking & unticking Katalog Produk Total must cleanly release auto-ticked dependents
+    const productsCheckbox = screen.getByLabelText(/Katalog Produk Total/i) as HTMLInputElement;
+    const txCheckbox = screen.getByLabelText(
+      /Transaksi Pesanan & Reset Nomor Antrian/i,
+    ) as HTMLInputElement;
+    await user.click(productsCheckbox);
+    expect(txCheckbox).toBeChecked();
+    expect(txCheckbox).toBeDisabled();
+    await user.click(productsCheckbox);
+    expect(txCheckbox).not.toBeChecked();
+    expect(txCheckbox).toBeEnabled();
+    expect(waOutboxCheckbox).not.toBeChecked();
+
+    // Re-tick Katalog Produk Total -> auto-locks critical dependencies + enforces HAPUS SEMUA PRODUK
+    await user.click(productsCheckbox);
+    expect(txCheckbox).toBeDisabled();
     await user.click(screen.getByRole('button', { name: /Hapus Data Terpilih/i }));
     await user.type(
       await screen.findByLabelText(/Masukkan Password Admin untuk Konfirmasi/i),

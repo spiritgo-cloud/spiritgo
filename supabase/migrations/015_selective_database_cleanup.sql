@@ -101,7 +101,9 @@ begin
       update public.products
       set image_url = '',
           updated_at = now()
-      where length(trim(coalesce(image_url, ''))) > 0;
+      where length(trim(coalesce(image_url, ''))) > 0
+        and image_url not like '/images/%'
+        and image_url not like 'data:image/svg+xml%';
     end if;
   end if;
 

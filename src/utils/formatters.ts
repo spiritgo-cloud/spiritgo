@@ -523,6 +523,18 @@ export function validateCheckoutWindow(
   };
 }
 
+/** Mengembalikan pesan tutup sementara atau hari libur aktif jika toko sedang pause checkout manual/libur. */
+export function getStorePauseNotice(
+  settings: Parameters<typeof validateCheckoutWindow>[0],
+  nowMs: number = Date.now(),
+): string | null {
+  const check = validateCheckoutWindow(settings, nowMs);
+  if (!check.allowed && (check.reason === 'CLOSED_MANUAL' || check.reason === 'HOLIDAY')) {
+    return check.message ?? null;
+  }
+  return null;
+}
+
 export function validateCheckoutEligibility(
   settings: Pick<StoreSettings, 'max_active_orders_per_member' | 'min_order_amount'>,
   activeMemberOrdersCount: number,

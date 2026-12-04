@@ -5,6 +5,7 @@ import { Order } from '../../types/spiritgo';
 import {
   formatPickupDurationLabel,
   formatRupiah,
+  getStorePauseNotice,
   validateCheckoutEligibility,
   validateCheckoutWindow,
 } from '../../utils/formatters';
@@ -39,6 +40,8 @@ export function CartView({
   const [windowNotice, setWindowNotice] = useState<string | null>(null);
   const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
   const checkoutWindow = validateCheckoutWindow(settings);
+  const storePauseNotice = getStorePauseNotice(settings);
+  const displayedNotice = windowNotice || storePauseNotice;
   const activeMemberOrdersCount = useMemo(
     () =>
       orders.filter(
@@ -290,7 +293,7 @@ export function CartView({
               )}
             </div>
 
-            {windowNotice && (
+            {displayedNotice && (
               <div
                 role="alert"
                 className="flex items-start gap-2.5 rounded-xl border border-[#f5c2c7] bg-paper-white p-3.5 text-xs leading-relaxed text-graphite"
@@ -298,7 +301,7 @@ export function CartView({
                 <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ffecef] text-alert-red">
                   <AlertCircle className="h-3.5 w-3.5" />
                 </span>
-                <span className="font-medium text-graphite">{windowNotice}</span>
+                <span className="font-medium text-graphite">{displayedNotice}</span>
               </div>
             )}
 

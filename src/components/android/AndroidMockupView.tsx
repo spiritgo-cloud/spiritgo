@@ -28,6 +28,7 @@ import {
   getProductPriceDropMeta,
   getStockStatusMeta,
   getStoreOpenStatusMeta,
+  getStorePauseNotice,
   summarizeCatalogCategories,
   validateCheckoutEligibility,
   validateCheckoutWindow,
@@ -208,6 +209,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
 
   const storeStatus = getStoreOpenStatusMeta(settings);
   const hpCheckoutWindow = validateCheckoutWindow(settings);
+  const hpStorePauseNotice = getStorePauseNotice(settings);
   const hpCheckoutEligibility = validateCheckoutEligibility(
     settings,
     myActiveOrdersCount,
@@ -549,6 +551,14 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
 
                       {/* Middle Scrollable Product Grid (Freeze Panes) */}
                       <div className="flex-1 overflow-y-auto p-3.5 pt-3 no-scrollbar">
+                        {hpStorePauseNotice && (
+                          <div
+                            role="alert"
+                            className="mb-3 rounded-[14px] border border-[#f5c2c7] bg-[#ffecef] px-3 py-2 text-[11px] font-semibold leading-relaxed text-alert-red"
+                          >
+                            {hpStorePauseNotice}
+                          </div>
+                        )}
                         {visibleProducts.length === 0 ? (
                           <div className="rounded-spirit bg-fog p-6 text-center text-xs text-[#595959]">
                             Tidak ada barang di kategori ini.
@@ -992,12 +1002,16 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                   Lokasi ambil: {settings.pickup_location_note}
                                 </p>
                               )}
-                              {(hpWindowNotice || !hpCheckoutEligibility.allowed) && (
+                              {(hpWindowNotice ||
+                                hpStorePauseNotice ||
+                                !hpCheckoutEligibility.allowed) && (
                                 <div
                                   role="alert"
                                   className="rounded-[14px] border border-[#f5c2c7] bg-[#ffecef] p-2.5 text-[11px] font-semibold leading-relaxed text-alert-red"
                                 >
-                                  {hpWindowNotice || hpCheckoutEligibility.message}
+                                  {hpWindowNotice ||
+                                    hpStorePauseNotice ||
+                                    hpCheckoutEligibility.message}
                                 </div>
                               )}
                               <button

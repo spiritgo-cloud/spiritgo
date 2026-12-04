@@ -612,4 +612,55 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     const catTargetCard = getCards().find((c) => c.textContent?.includes(target.nama_barang))!;
     expect(within(catTargetCard).getByText('Hemat 20%')).toBeInTheDocument();
   });
+
+  it('automatically displays preorder_closed_message and holiday_message banners in Catalog and Cart', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(Date, 'now').mockReturnValue(TEST_OPEN_WITA_MS);
+
+    try {
+      const closedSeed = loadSimState();
+      const budiUser = closedSeed.users.find((u) => u.nik === '10293')!;
+      closedSeed.settings.is_preorder_open = false;
+      closedSeed.settings.preorder_closed_message = 'Stock opname akhir bulan, buka kembali Senin.';
+      saveSimState(closedSeed);
+      window.localStorage.setItem(
+        `spiritgo_cart_${budiUser.id}`,
+        JSON.stringify([{ kode_barang: closedSeed.products[0].kode_barang, qty: 1 }]),
+      );
+
+      const { unmount } = render(<App />);
+      await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+
+      expect(
+        await screen.findByText('Stock opname akhir bulan, buka kembali Senin.'),
+      ).toBeInTheDocument();
+
+      const desktopNav = screen.getByRole('navigation', { name: /Navigasi anggota/i });
+      await user.click(within(desktopNav).getByRole('button', { name: /Keranjang/i }));
+
+      expect(
+        await screen.findByText('Stock opname akhir bulan, buka kembali Senin.'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Pre-Order Sedang Tutup/i })).toBeDisabled();
+
+      // Test holiday_message when operating_days excludes current WITA weekday (2026-12-04 is Friday dow=5)
+      const holidaySeed = loadSimState();
+      holidaySeed.settings.is_preorder_open = true;
+      holidaySeed.settings.operating_days = [1, 2, 3, 4];
+      holidaySeed.settings.holiday_message = 'Tutup memperingati hari libur nasional.';
+      saveSimState(holidaySeed);
+      window.dispatchEvent(new StorageEvent('storage', { key: SIM_STORAGE_KEY }));
+
+      expect(
+        await screen.findByText('Tutup memperingati hari libur nasional.'),
+      ).toBeInTheDocument();
+      await user.click(within(desktopNav).getByRole('button', { name: /Beranda/i }));
+      expect(
+        await screen.findByText('Tutup memperingati hari libur nasional.'),
+      ).toBeInTheDocument();
+      unmount();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
 });

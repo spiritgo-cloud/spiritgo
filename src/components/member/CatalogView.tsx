@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Minus, Plus, Search, SlidersHorizontal, Store, X } from 'lucide-react';
+import { AlertCircle, Minus, Plus, Search, SlidersHorizontal, Store, X } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { Product } from '../../types/spiritgo';
 import {
@@ -10,6 +10,7 @@ import {
   getProductPriceDropMeta,
   getStockStatusMeta,
   getStoreOpenStatusMeta,
+  getStorePauseNotice,
   summarizeCatalogCategories,
 } from '../../utils/formatters';
 import { getProductImageUrl } from '../../utils/productArt';
@@ -133,6 +134,7 @@ export function CatalogView({
   }, [categoryMap, filteredProducts.length, products, searchQuery, showOutOfStockProducts]);
 
   const storeStatus = getStoreOpenStatusMeta(settings);
+  const storePauseNotice = getStorePauseNotice(settings);
 
   const activeCategoryLabel =
     selectedCategoryId === 'ALL'
@@ -197,6 +199,16 @@ export function CatalogView({
           </button>
         )}
       </section>
+
+      {storePauseNotice && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-[#f5c2c7] bg-[#ffecef] px-4 py-3 text-xs leading-relaxed text-graphite"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-alert-red" />
+          <span className="font-medium text-alert-red">{storePauseNotice}</span>
+        </div>
+      )}
 
       {settings.store_announcement?.trim() && (
         <div

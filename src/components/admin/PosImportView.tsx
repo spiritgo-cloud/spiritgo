@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   CheckCircle2,
   CheckSquare,
   Download,
@@ -11,7 +12,11 @@ import {
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { PosImportPreviewRow, PosPriceRoundingStep } from '../../types/spiritgo';
-import { formatDateTimeShort, formatRupiah } from '../../utils/formatters';
+import {
+  formatDateTimeShort,
+  formatRupiah,
+  normalizePosRoundingStep,
+} from '../../utils/formatters';
 import {
   applyPosCategoryOverrides,
   applyPosPricingPolicy,
@@ -24,25 +29,56 @@ import {
 import { TwoToneHeading } from '../common/BrandMark';
 
 type PreviewFilter = 'all' | 'update' | 'insert' | 'unchanged' | 'uncategorized' | 'invalid';
-type ImportSubTab = 'import' | 'history';
+type ImportSubView = 'import' | 'history';
 
-export function PosImportView() {
+function clampPosMarginPercent(raw: unknown): number {
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(0, Math.min(500, Math.round(num)));
+}
+
+function formatRoundingPolicyLabel(step: PosPriceRoundingStep): string {
+  if (step === 100) return 'Ke atas kelipatan Rp 100';
+  if (step === 500) return 'Ke atas kelipatan Rp 500';
+  if (step === 1000) return 'Ke atas kelipatan Rp 1.000';
+  return 'Tanpa pembulatan (Rp 1)';
+}
+
+export function PosImportView({ embedded = false }: { embedded?: boolean }) {
   const { products, categories, stockImports, settings, importPosRows, notify } = useSpiritGo();
-  const [subTab, setSubTab] = useState<ImportSubTab>('import');
+  const [viewMode, setViewMode] = useState<ImportSubView>('import');
   const [fileName, setFileName] = useState('');
   const [rawPreviewRows, setRawPreviewRows] = useState<PosImportPreviewRow[]>([]);
   const [categoryOverrides, setCategoryOverrides] = useState<Record<number, string>>({});
   const [selectedRowIndices, setSelectedRowIndices] = useState<number[]>([]);
   const [bulkCategory, setBulkCategory] = useState('');
-  const [preserveExistingPrice, setPreserveExistingPrice] = useState(
-    () => settings.pos_preserve_existing_price ?? true,
-  );
-  const [costMarginPercent, setCostMarginPercent] = useState(
-    () => settings.pos_default_cost_margin_percent ?? 0,
-  );
-  const [priceRoundingStep, setPriceRoundingStep] = useState<PosPriceRoundingStep>(
-    () => settings.pos_price_rounding_step ?? 0,
-  );
+
+  const defaultPreservePrice = settings.pos_preserve_existing_price ?? true;
+  const defaultCostMarginPercent = clampPosMarginPercent(settings.pos_default_cost_margin_percent);
+  const defaultRoundingStep = normalizePosRoundingStep(settings.pos_price_rounding_step);
+
+  const [overridePolicyEnabled, setOverridePolicyEnabled] = useState(false);
+  const [overridePreservePrice, setOverridePreservePrice] = useState(defaultPreservePrice);
+  const [overrideMarginInput, setOverrideMarginInput] = useState(String(defaultCostMarginPercent));
+  const [overrideRoundingStep, setOverrideRoundingStep] =
+    useState<PosPriceRoundingStep>(defaultRoundingStep);
+
+  useEffect(() => {
+    if (!overridePolicyEnabled) {
+      setOverridePreservePrice(defaultPreservePrice);
+      setOverrideMarginInput(String(defaultCostMarginPercent));
+      setOverrideRoundingStep(defaultRoundingStep);
+    }
+  }, [defaultCostMarginPercent, defaultPreservePrice, defaultRoundingStep, overridePolicyEnabled]);
+
+  const effectivePreservePrice = overridePolicyEnabled
+    ? overridePreservePrice
+    : defaultPreservePrice;
+  const effectiveCostMarginPercent = overridePolicyEnabled
+    ? clampPosMarginPercent(overrideMarginInput)
+    : defaultCostMarginPercent;
+  const effectiveRoundingStep = overridePolicyEnabled ? overrideRoundingStep : defaultRoundingStep;
+
   const [previewFilter, setPreviewFilter] = useState<PreviewFilter>('all');
   const [previewQuery, setPreviewQuery] = useState('');
   const [parsing, setParsing] = useState(false);
@@ -76,18 +112,18 @@ export function PosImportView() {
 
   const previewRows = useMemo(() => {
     const priced = applyPosPricingPolicy(rawPreviewRows, {
-      preserveExistingSellingPrice: preserveExistingPrice,
-      costMarginPercent,
-      priceRoundingStep,
+      preserveExistingSellingPrice: effectivePreservePrice,
+      costMarginPercent: effectiveCostMarginPercent,
+      priceRoundingStep: effectiveRoundingStep,
     });
     const overridden = applyPosCategoryOverrides(priced, categoryOverrides);
     return reconcilePosPreviewStatuses(overridden, products, catNameById);
   }, [
     catNameById,
     categoryOverrides,
-    costMarginPercent,
-    preserveExistingPrice,
-    priceRoundingStep,
+    effectiveCostMarginPercent,
+    effectivePreservePrice,
+    effectiveRoundingStep,
     products,
     rawPreviewRows,
   ]);
@@ -196,6 +232,7 @@ export function PosImportView() {
       setCategoryOverrides({});
       setSelectedRowIndices([]);
       setFileName('');
+      setOverridePolicyEnabled(false);
     } catch (err) {
       notify('error', (err as Error).message || 'Gagal menyimpan sinkronisasi stok.');
     } finally {
@@ -205,68 +242,53 @@ export function PosImportView() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="max-w-xl">
-          <TwoToneHeading
-            accent="Import"
-            rest="Stok Harian POS"
-            accentTone="orange"
-            as="h1"
-            className="text-[28px]"
-          />
-          <p className="mt-1 text-sm text-[#595959]">
+          {!embedded && (
+            <TwoToneHeading
+              accent="Import"
+              rest="Stok"
+              accentTone="orange"
+              as="h1"
+              className="text-[28px]"
+            />
+          )}
+          <p className={`${embedded ? 'text-xs sm:text-sm' : 'mt-1 text-sm'} text-[#595959]`}>
             Unggah langsung file export POS (<code className="font-mono">.xls</code>,{' '}
             <code className="font-mono">.xlsx</code>, atau <code className="font-mono">.csv</code>)
-            setiap sore tanpa perlu edit kolom.
+            setiap sore untuk memperbarui stok &amp; produk baru tanpa edit kolom manual.
           </p>
         </div>
 
-        <div
-          className="inline-flex shrink-0 self-start rounded-xl bg-fog p-1 lg:self-auto"
-          role="tablist"
-          aria-label="Sub-menu Import Stok POS"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'import'}
-            onClick={() => setSubTab('import')}
-            className={`min-h-[40px] rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
-              subTab === 'import'
-                ? 'bg-graphite text-paper-white'
-                : 'text-[#595959] hover:text-graphite'
-            }`}
-          >
-            Import Stok
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'history'}
-            onClick={() => setSubTab('history')}
-            className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
-              subTab === 'history'
-                ? 'bg-graphite text-paper-white'
-                : 'text-[#595959] hover:text-graphite'
-            }`}
-          >
-            <span>Riwayat Import</span>
-            {stockImports.length > 0 && (
-              <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                  subTab === 'history'
-                    ? 'bg-[#454545] text-paper-white'
-                    : 'bg-paper-white text-graphite'
-                }`}
-              >
-                {stockImports.length}
-              </span>
-            )}
-          </button>
+        <div className="flex shrink-0 items-center gap-2 self-start sm:self-auto">
+          {viewMode === 'import' ? (
+            <button
+              type="button"
+              onClick={() => setViewMode('history')}
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-hairline bg-fog px-4 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec]"
+            >
+              <History className="h-4 w-4 text-ember-orange" />
+              <span>Riwayat Import</span>
+              {stockImports.length > 0 && (
+                <span className="rounded-full bg-paper-white px-2 py-0.5 text-[11px] font-semibold text-graphite tabular-nums">
+                  {stockImports.length}
+                </span>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setViewMode('import')}
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-graphite px-4 py-2 text-xs font-semibold text-paper-white transition-colors hover:bg-charcoal"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Kembali ke Upload</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {subTab === 'import' ? (
+      {viewMode === 'import' ? (
         <div className="space-y-6">
           {/* Compact 2-Column Top Workspace */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -313,7 +335,7 @@ export function PosImportView() {
               </div>
             </section>
 
-            {/* Right Column: HPP Pricing Policy & Sync Rules Summary */}
+            {/* Right Column: Live Policy Summary from Pengaturan Toko + Optional Per-File Override */}
             <section className="flex flex-col justify-between gap-4 rounded-2xl border border-hairline bg-paper-white p-5 lg:col-span-6">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -321,18 +343,27 @@ export function PosImportView() {
                     Kebijakan Harga HPP &amp; Aturan Sinkronisasi
                   </h2>
                   <p className="mt-0.5 text-xs text-[#595959]">
-                    Berlaku otomatis jika file POS hanya memuat harga beli (
-                    <code className="font-mono">harga_beli_update</code>).
+                    Otomatis mengikuti default baku dari menu{' '}
+                    <strong className="font-semibold text-graphite">Pengaturan Toko</strong> bila
+                    file hanya memuat harga beli (
+                    <code className="font-mono">harga_beli_update</code>
+                    ).
                   </p>
                 </div>
                 <span
                   className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
                     hasCostOnlySource
                       ? 'border border-[#f6d9a6] bg-[#fff6e5] text-amber'
-                      : 'bg-fog text-[#595959]'
+                      : overridePolicyEnabled
+                        ? 'border border-ember-orange/40 bg-[#fff1eb] text-ember-orange'
+                        : 'bg-fog text-[#595959]'
                   }`}
                 >
-                  {hasCostOnlySource ? 'Format HPP Terdeteksi' : 'Siap Atur Kebijakan'}
+                  {hasCostOnlySource
+                    ? 'Format HPP Terdeteksi'
+                    : overridePolicyEnabled
+                      ? 'Override File Ini Aktif'
+                      : 'Sesuai Pengaturan Toko'}
                 </span>
               </div>
 
@@ -341,55 +372,115 @@ export function PosImportView() {
                   hasCostOnlySource ? 'border-[#f5dca8]' : 'border-hairline'
                 }`}
               >
-                <label className="flex cursor-pointer items-start gap-2.5 font-semibold text-graphite">
-                  <input
-                    type="checkbox"
-                    checked={preserveExistingPrice}
-                    onChange={(e) => setPreserveExistingPrice(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-ember-orange"
-                  />
-                  <span>
-                    Pertahankan harga jual SpiritGo untuk produk lama (hanya perbarui stok &amp;
-                    nama)
-                  </span>
-                </label>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="pos-cost-margin" className="block font-semibold text-graphite">
-                      Margin produk baru (%):
-                    </label>
-                    <input
-                      id="pos-cost-margin"
-                      type="number"
-                      min={0}
-                      max={200}
-                      value={costMarginPercent}
-                      onChange={(e) =>
-                        setCostMarginPercent(Math.max(0, Number(e.target.value) || 0))
-                      }
-                      className="min-h-[40px] w-full rounded-lg border border-hairline bg-paper-white px-4 font-semibold text-graphite tabular-nums focus:border-ember-orange focus:outline-none"
-                    />
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <div className="rounded-lg bg-paper-white px-3 py-2">
+                    <div className="text-[11px] text-[#737373]">Harga Produk Lama</div>
+                    <div className="mt-0.5 font-semibold text-graphite">
+                      {effectivePreservePrice ? 'Dipertahankan' : 'Ikut Harga POS'}
+                    </div>
                   </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="pos-price-round" className="block font-semibold text-graphite">
-                      Pembulatan Harga Jual:
-                    </label>
-                    <select
-                      id="pos-price-round"
-                      value={priceRoundingStep}
-                      onChange={(e) =>
-                        setPriceRoundingStep(Number(e.target.value) as PosPriceRoundingStep)
-                      }
-                      className="min-h-[40px] w-full rounded-lg border border-hairline bg-paper-white px-3 font-semibold text-graphite tabular-nums focus:border-ember-orange focus:outline-none"
-                    >
-                      <option value={0}>Tanpa pembulatan (Rp 1)</option>
-                      <option value={100}>Ke atas kelipatan Rp 100</option>
-                      <option value={500}>Ke atas kelipatan Rp 500</option>
-                      <option value={1000}>Ke atas kelipatan Rp 1.000</option>
-                    </select>
+                  <div className="rounded-lg bg-paper-white px-3 py-2">
+                    <div className="text-[11px] text-[#737373]">Margin HPP Baru</div>
+                    <div className="mt-0.5 font-semibold text-graphite tabular-nums">
+                      {effectiveCostMarginPercent}%
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-paper-white px-3 py-2">
+                    <div className="text-[11px] text-[#737373]">Pembulatan Jual</div>
+                    <div className="mt-0.5 font-semibold text-graphite">
+                      {formatRoundingPolicyLabel(effectiveRoundingStep)}
+                    </div>
                   </div>
                 </div>
+
+                <label
+                  htmlFor="pos-policy-override"
+                  className="flex cursor-pointer items-center justify-between gap-3 border-t border-hairline pt-2.5 font-semibold text-graphite"
+                >
+                  <span>Sesuaikan khusus untuk file ini saja</span>
+                  <input
+                    id="pos-policy-override"
+                    type="checkbox"
+                    checked={overridePolicyEnabled}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setOverridePolicyEnabled(next);
+                      if (!next) {
+                        setOverridePreservePrice(defaultPreservePrice);
+                        setOverrideMarginInput(String(defaultCostMarginPercent));
+                        setOverrideRoundingStep(defaultRoundingStep);
+                      }
+                    }}
+                    className="h-4 w-4 shrink-0 accent-ember-orange"
+                  />
+                </label>
+
+                {overridePolicyEnabled && (
+                  <div className="space-y-3 border-t border-hairline pt-3">
+                    <label className="flex cursor-pointer items-start gap-2.5 font-semibold text-graphite">
+                      <input
+                        type="checkbox"
+                        checked={overridePreservePrice}
+                        onChange={(e) => setOverridePreservePrice(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-ember-orange"
+                      />
+                      <span>
+                        Pertahankan harga jual SpiritGo untuk produk lama (hanya perbarui stok &amp;
+                        nama)
+                      </span>
+                    </label>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="flex flex-col gap-1.5">
+                        <label
+                          htmlFor="pos-cost-margin"
+                          className="block font-semibold text-graphite"
+                        >
+                          Margin produk baru (%):
+                        </label>
+                        <input
+                          id="pos-cost-margin"
+                          type="number"
+                          min={0}
+                          max={500}
+                          value={overrideMarginInput}
+                          onChange={(e) => setOverrideMarginInput(e.target.value)}
+                          onBlur={() =>
+                            setOverrideMarginInput(
+                              String(clampPosMarginPercent(overrideMarginInput)),
+                            )
+                          }
+                          className="min-h-[40px] w-full rounded-lg border border-hairline bg-paper-white px-4 font-semibold text-graphite tabular-nums focus:border-ember-orange focus:outline-none"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <label
+                          htmlFor="pos-price-round"
+                          className="block font-semibold text-graphite"
+                        >
+                          Pembulatan Harga Jual:
+                        </label>
+                        <select
+                          id="pos-price-round"
+                          value={overrideRoundingStep}
+                          onChange={(e) =>
+                            setOverrideRoundingStep(normalizePosRoundingStep(e.target.value))
+                          }
+                          className="min-h-[40px] w-full rounded-lg border border-hairline bg-paper-white px-3 font-semibold text-graphite tabular-nums focus:border-ember-orange focus:outline-none"
+                        >
+                          <option value={0}>Tanpa pembulatan (Rp 1)</option>
+                          <option value={100}>Ke atas kelipatan Rp 100</option>
+                          <option value={500}>Ke atas kelipatan Rp 500</option>
+                          <option value={1000}>Ke atas kelipatan Rp 1.000</option>
+                        </select>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-[#737373]">
+                      Hanya berlaku untuk unggahan file ini. Untuk mengubah permanen, atur di{' '}
+                      <strong className="font-semibold text-[#595959]">Pengaturan Toko</strong>.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <ul className="space-y-1.5 text-xs text-[#595959]">
@@ -439,6 +530,7 @@ export function PosImportView() {
                     onClick={() => {
                       setRawPreviewRows([]);
                       setFileName('');
+                      setOverridePolicyEnabled(false);
                     }}
                     className="min-h-[40px] rounded-lg bg-fog px-4 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec]"
                   >

@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   ClipboardList,
-  FileSpreadsheet,
   History,
   LogOut,
   Menu,
@@ -16,12 +15,11 @@ import { getRoleLabel, isAdminOnlyRole } from '../../utils/permissions';
 import { BrandMark } from '../common/BrandMark';
 import { ActivityLogsView } from './ActivityLogsView';
 import { LiveOrdersView } from './LiveOrdersView';
-import { PosImportView } from './PosImportView';
 import { MasterCatalogView } from './MasterCatalogView';
 import { MembersView } from './MembersView';
 import { SettingsView } from './SettingsView';
 
-export type AdminSection = 'orders' | 'import' | 'catalog' | 'members' | 'logs' | 'settings';
+export type AdminSection = 'orders' | 'catalog' | 'members' | 'logs' | 'settings';
 
 export function AdminShell({
   initialOrderCode,
@@ -44,7 +42,6 @@ export function AdminShell({
     badge?: number;
   }> = [
     { id: 'orders', label: 'Pesanan Masuk', icon: ClipboardList, badge: pendingCount },
-    { id: 'import', label: 'Import Stok POS', icon: FileSpreadsheet },
     { id: 'catalog', label: 'Master Katalog', icon: Package },
     { id: 'members', label: 'Data Anggota', icon: Users },
     { id: 'logs', label: 'Log Aktivitas', icon: History },
@@ -181,7 +178,6 @@ export function AdminShell({
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
         <div className="mx-auto max-w-[1120px]">
           {section === 'orders' && <LiveOrdersView highlightedOrderCode={initialOrderCode} />}
-          {section === 'import' && <PosImportView />}
           {section === 'catalog' && <MasterCatalogView />}
           {section === 'members' && <MembersView />}
           {section === 'logs' && <ActivityLogsView />}

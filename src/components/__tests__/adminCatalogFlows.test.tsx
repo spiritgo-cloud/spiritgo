@@ -17,7 +17,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Master Katalog/i }));
 
-    await user.click(await screen.findByRole('button', { name: /^Kategori \(17\)$/i }));
+    await user.click(await screen.findByRole('tab', { name: /^Kategori \(17\)$/i }));
 
     const table = await screen.findByRole('table', { name: /Daftar kategori/i });
     const getBodyRows = () => within(table).getAllByRole('row').slice(1);
@@ -143,51 +143,80 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     expect(screen.queryByText('Minyak Goreng Bimoli 2L')).not.toBeInTheDocument();
   });
 
-  it('organizes POS stock import into Import Stok and Riwayat Import sub-tabs with HPP policy workspace', async () => {
+  it('integrates Import Stok as the third Master Katalog tab with live Pengaturan Toko HPP defaults and optional per-file override', async () => {
     const user = userEvent.setup();
     render(<App />);
 
     await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
-    await user.click(within(adminNav).getByRole('button', { name: /Import Stok POS/i }));
-
-    expect(await screen.findByRole('heading', { level: 1, name: /Import/i })).toBeInTheDocument();
-
-    // Sub-tabs: Import Stok & Riwayat Import with seeded count badge (1)
-    const importTab = screen.getByRole('tab', { name: /Import Stok/i });
-    const historyTab = screen.getByRole('tab', { name: /Riwayat Import/i });
-    expect(importTab).toHaveAttribute('aria-selected', 'true');
-    expect(historyTab).toHaveAttribute('aria-selected', 'false');
-    expect(within(historyTab).getByText('1')).toBeInTheDocument();
-
-    // Import Stok shows upload dropzone, template button, and HPP policy summary without history clutter
-    expect(screen.getByRole('button', { name: /Unduh Template POS/i })).toBeInTheDocument();
-    expect(screen.getByText(/Kebijakan Harga HPP/i)).toBeInTheDocument();
     expect(
-      screen.getByLabelText(/Pertahankan harga jual SpiritGo untuk produk lama/i),
-    ).toBeChecked();
-    expect(screen.getByLabelText(/Margin produk baru \(%\)/i)).toHaveValue(0);
+      within(adminNav).queryByRole('button', { name: /Import Stok/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(adminNav).getByRole('button', { name: /Master Katalog/i }));
+
+    // 3 sub-tabs in Master Katalog: Produk, Kategori, Import Stok
+    const produkTab = await screen.findByRole('tab', { name: /^Produk \(/i });
+    const kategoriTab = screen.getByRole('tab', { name: /^Kategori \(/i });
+    const importTab = screen.getByRole('tab', { name: /^Import Stok$/i });
+    expect(produkTab).toHaveAttribute('aria-selected', 'true');
+    expect(kategoriTab).toHaveAttribute('aria-selected', 'false');
+    expect(importTab).toHaveAttribute('aria-selected', 'false');
+
+    await user.click(importTab);
+    expect(importTab).toHaveAttribute('aria-selected', 'true');
+
+    // Import Stok shows upload dropzone, template button, live read-only HPP summary, and collapsed override toggle
+    expect(await screen.findByRole('button', { name: /Unduh Template POS/i })).toBeInTheDocument();
+    expect(screen.getByText(/Kebijakan Harga HPP/i)).toBeInTheDocument();
+    expect(screen.getByText('Sesuai Pengaturan Toko')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Sesuaikan khusus untuk file ini saja/i)).not.toBeChecked();
+    expect(screen.queryByLabelText(/Margin produk baru \(%\)/i)).not.toBeInTheDocument();
     expect(screen.queryByText('export_pos_harian_kemarin.xlsx')).not.toBeInTheDocument();
 
-    // Switching to Riwayat Import displays seeded log and hides upload dropzone
-    await user.click(historyTab);
-    expect(historyTab).toHaveAttribute('aria-selected', 'true');
+    // Toggling History button shows seeded log and hides upload dropzone (without nested tablist)
+    const historyBtn = screen.getByRole('button', { name: /Riwayat Import/i });
+    expect(within(historyBtn).getByText('1')).toBeInTheDocument();
+    await user.click(historyBtn);
     expect(await screen.findByText('export_pos_harian_kemarin.xlsx')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Unduh Template POS/i })).not.toBeInTheDocument();
 
-    // Switching back to Import Stok restores upload workspace
-    await user.click(importTab);
+    // Toggling back restores upload workspace
+    await user.click(screen.getByRole('button', { name: /Kembali ke Upload/i }));
     expect(await screen.findByRole('button', { name: /Unduh Template POS/i })).toBeInTheDocument();
     expect(screen.queryByText('export_pos_harian_kemarin.xlsx')).not.toBeInTheDocument();
+
+    // Updating default POS margin & rounding in Pengaturan Toko immediately reflects in Import Stok summary
+    await user.click(
+      within(screen.getByRole('navigation', { name: /Menu Admin Kasir/i })).getByRole('button', {
+        name: /Pengaturan Toko/i,
+      }),
+    );
+    const marginSettingInput = await screen.findByLabelText(/Default Margin HPP POS \(%\)/i);
+    await user.clear(marginSettingInput);
+    await user.type(marginSettingInput, '25');
+    await user.selectOptions(screen.getByLabelText(/Default Pembulatan Harga POS/i), '500');
+    await user.click(screen.getByRole('button', { name: /Simpan Pengaturan/i }));
+    expect(await screen.findByText(/Pengaturan toko disimpan\./i)).toBeInTheDocument();
+
+    await user.click(
+      within(screen.getByRole('navigation', { name: /Menu Admin Kasir/i })).getByRole('button', {
+        name: /Master Katalog/i,
+      }),
+    );
+    await user.click(await screen.findByRole('tab', { name: /^Import Stok$/i }));
+    expect(await screen.findByText('25%')).toBeInTheDocument();
+    expect(screen.getByText('Ke atas kelipatan Rp 500')).toBeInTheDocument();
   });
 
-  it('uploads POS spreadsheet, applies HPP policy & category override in preview, commits to catalog, and records log in Riwayat Import', async () => {
+  it('uploads POS spreadsheet, applies HPP policy override & category override in preview, commits to catalog, and records log in Riwayat Import', async () => {
     const user = userEvent.setup();
     render(<App />);
 
     await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
-    await user.click(within(adminNav).getByRole('button', { name: /Import Stok POS/i }));
+    await user.click(within(adminNav).getByRole('button', { name: /Master Katalog/i }));
+    await user.click(await screen.findByRole('tab', { name: /^Import Stok$/i }));
 
     // Build real .xlsx file with changed SKU, unchanged SKU, new uncategorized SKU, duplicate SKU, and incomplete row
     const ws = XLSX.utils.json_to_sheet([
@@ -251,7 +280,8 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     const unchangedRow = screen.getByText('Beras Ramos Premium 5kg').closest('tr')!;
     expect(within(unchangedRow).getByText('12 (tetap)')).toBeInTheDocument();
 
-    // Adjusting HPP margin for new products (10%) updates Susu Oat 1L from Rp 20.000 to Rp 22.000
+    // Enable per-file override and adjust HPP margin (10%) to update Susu Oat 1L from Rp 20.000 to Rp 22.000
+    await user.click(screen.getByLabelText(/Sesuaikan khusus untuk file ini saja/i));
     const marginInput = screen.getByLabelText(/Margin produk baru \(%\)/i);
     await user.clear(marginInput);
     await user.type(marginInput, '10');
@@ -289,9 +319,9 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     });
 
     // Riwayat Import badge increments to 2 and shows the new import log
-    const historyTab = screen.getByRole('tab', { name: /Riwayat Import/i });
-    expect(within(historyTab).getByText('2')).toBeInTheDocument();
-    await user.click(historyTab);
+    const historyBtn = screen.getByRole('button', { name: /Riwayat Import/i });
+    expect(within(historyBtn).getByText('2')).toBeInTheDocument();
+    await user.click(historyBtn);
 
     const newLogRow = (await screen.findByText('pos_sore_test.xlsx')).closest(
       'div',
@@ -299,12 +329,8 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     expect(within(newLogRow).getByText('1 diperbarui')).toBeInTheDocument();
     expect(within(newLogRow).getByText('1 baru')).toBeInTheDocument();
 
-    // Verify new product appears in Master Katalog
-    await user.click(
-      within(screen.getByRole('navigation', { name: /Menu Admin Kasir/i })).getByRole('button', {
-        name: /Master Katalog/i,
-      }),
-    );
+    // Switch back to Produk tab inside Master Katalog to verify new product appears
+    await user.click(screen.getByRole('tab', { name: /^Produk \(/i }));
     expect(await screen.findByText('Susu Oat 1L')).toBeInTheDocument();
   });
 
@@ -341,7 +367,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     await user.click(screen.getByRole('button', { name: /Simpan Produk/i }));
 
     // 2. Delete empty category ("Mainan & Hobby") -> requires Kasir password
-    await user.click(screen.getByRole('button', { name: /^Kategori \(/i }));
+    await user.click(screen.getByRole('tab', { name: /^Kategori \(/i }));
     await user.click(await screen.findByRole('button', { name: /Hapus kategori Mainan & Hobby/i }));
     const catPassDialog = await screen.findByRole('dialog', { name: /Konfirmasi Password Kasir/i });
     await user.type(within(catPassDialog).getByLabelText(/Password Kasir/i), 'kasir123');

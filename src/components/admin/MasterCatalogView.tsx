@@ -30,6 +30,7 @@ import {
 } from '../../utils/imageOptimizer';
 import { getProductImageUrl } from '../../utils/productArt';
 import { CategoryIcon, TwoToneHeading } from '../common/BrandMark';
+import { PosImportView } from './PosImportView';
 
 const ACCENT_OPTIONS = ['#ff5406', '#00b33f', '#00a9dd', '#945300', '#5856de', '#bd4be5'];
 const ICON_OPTIONS = [
@@ -116,7 +117,7 @@ export function MasterCatalogView() {
     notify,
   } = useSpiritGo();
 
-  const [subTab, setSubTab] = useState<'products' | 'categories'>('products');
+  const [subTab, setSubTab] = useState<'products' | 'categories' | 'import'>('products');
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('ALL');
   const [stockFilter, setStockFilter] = useState<CatalogStockFilter>('all');
@@ -439,9 +440,15 @@ export function MasterCatalogView() {
           className="text-[28px]"
         />
 
-        <div className="inline-flex rounded-xl bg-fog p-1">
+        <div
+          role="tablist"
+          aria-label="Sub-menu Master Katalog"
+          className="inline-flex flex-wrap rounded-xl bg-fog p-1"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={subTab === 'products'}
             onClick={() => setSubTab('products')}
             className={`min-h-[40px] rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
               subTab === 'products'
@@ -453,6 +460,8 @@ export function MasterCatalogView() {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={subTab === 'categories'}
             onClick={() => setSubTab('categories')}
             className={`min-h-[40px] rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
               subTab === 'categories'
@@ -461,6 +470,19 @@ export function MasterCatalogView() {
             }`}
           >
             Kategori ({categories.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'import'}
+            onClick={() => setSubTab('import')}
+            className={`min-h-[40px] rounded-lg px-5 py-2 text-xs font-semibold transition-colors ${
+              subTab === 'import'
+                ? 'bg-graphite text-paper-white'
+                : 'text-[#595959] hover:text-graphite'
+            }`}
+          >
+            Import Stok
           </button>
         </div>
       </div>
@@ -725,7 +747,7 @@ export function MasterCatalogView() {
             </table>
           </div>
         </div>
-      ) : (
+      ) : subTab === 'categories' ? (
         <div className="space-y-4">
           <div className="flex justify-end">
             <button
@@ -861,6 +883,8 @@ export function MasterCatalogView() {
             </table>
           </div>
         </div>
+      ) : (
+        <PosImportView embedded />
       )}
 
       {/* Modal Edit/Tambah Produk */}

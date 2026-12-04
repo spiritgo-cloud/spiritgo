@@ -1017,6 +1017,13 @@ export async function updateStoreSettings(
       sanitizedPatch.min_promo_discount_percent,
     );
   }
+  if (sanitizedPatch.pickup_expiry_minutes !== undefined) {
+    const mins = Math.round(Number(sanitizedPatch.pickup_expiry_minutes));
+    if (!Number.isFinite(mins) || mins < 5 || mins > 720) {
+      throw new Error('Batas waktu pengambilan harus antara 5 menit sampai 720 menit (12 jam).');
+    }
+    sanitizedPatch.pickup_expiry_minutes = mins;
+  }
   if (sanitizedPatch.pickup_location_note !== undefined) {
     sanitizedPatch.pickup_location_note =
       sanitizedPatch.pickup_location_note.trim() || 'Loket Koperasi';

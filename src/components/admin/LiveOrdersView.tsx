@@ -372,6 +372,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                   order={order}
                   isCarryover={isCarryover}
                   nowMs={nowMs}
+                  pickupExpiryMinutes={settings.pickup_expiry_minutes}
                   busy={busyId === order.id}
                   isHighlighted={isOrderHighlighted(order.order_code, highlightedOrderCode)}
                   waOutboxItem={outboxByOrderId.get(order.id)}

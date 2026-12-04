@@ -24,6 +24,7 @@ export interface OrderQueueRowProps {
   order: Order;
   isCarryover: boolean;
   nowMs: number;
+  pickupExpiryMinutes?: number;
   readOnly?: boolean;
   busy?: boolean;
   isHighlighted?: boolean;
@@ -36,6 +37,7 @@ export function OrderQueueRow({
   order,
   isCarryover,
   nowMs,
+  pickupExpiryMinutes,
   readOnly = false,
   busy = false,
   isHighlighted = false,
@@ -47,7 +49,7 @@ export function OrderQueueRow({
   const [retryingWa, setRetryingWa] = useState(false);
   const meta = getOrderStatusMeta(order.status);
   const waMeta = waOutboxItem ? getWaOutboxStatusMeta(waOutboxItem) : null;
-  const countdown = formatCountdown(order.expires_at, nowMs);
+  const countdown = formatCountdown(order.expires_at, nowMs, pickupExpiryMinutes);
   const grouped = groupOrderItemsByCategory(order.items);
   const totalPcs = order.items.reduce((sum, item) => sum + item.qty, 0);
 

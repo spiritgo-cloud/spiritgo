@@ -411,6 +411,11 @@ describe('spiritgoService auth, member & category boundaries', () => {
     expect(loadSimState().settings.low_stock_threshold).toBe(8);
     expect(loadSimState().settings.operating_days).toEqual([1, 2, 3, 4, 5]);
 
+    await expect(updateStoreSettings({ pickup_expiry_minutes: 3 })).rejects.toThrow(/5.*720/i);
+    await expect(updateStoreSettings({ pickup_expiry_minutes: 800 })).rejects.toThrow(/5.*720/i);
+    await updateStoreSettings({ pickup_expiry_minutes: 45 });
+    expect(loadSimState().settings.pickup_expiry_minutes).toBe(45);
+
     await updateStoreSettings({
       store_name: '  Koperasi Spirit Sentosa  ',
       admin_wa_number: '0819-7788-9900',

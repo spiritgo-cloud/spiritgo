@@ -83,6 +83,12 @@ function AdminLockedBadge() {
   );
 }
 
+const PICKUP_EXPIRY_PRESET_SET = new Set<number>(PICKUP_EXPIRY_MINUTE_OPTIONS);
+
+function isPresetExpiryMinutes(minutes: number): boolean {
+  return PICKUP_EXPIRY_PRESET_SET.has(minutes);
+}
+
 export function StoreSettingsFormPanel() {
   const { user, settings, saveSettings, notify } = useSpiritGo();
   const isAdmin = isAdminOnlyRole(user?.role);
@@ -124,7 +130,11 @@ export function StoreSettingsFormPanel() {
   const [closingTime, setClosingTime] = useState(savedClosingTime);
   const [checkoutStartTime, setCheckoutStartTime] = useState(savedCheckoutStartTime);
   const [checkoutEndTime, setCheckoutEndTime] = useState(savedCheckoutEndTime);
+  const [expiryMode, setExpiryMode] = useState<'preset' | 'custom'>(() =>
+    isPresetExpiryMinutes(savedExpiryMinutes) ? 'preset' : 'custom',
+  );
   const [expiryMinutes, setExpiryMinutes] = useState(savedExpiryMinutes);
+  const [customExpiryInput, setCustomExpiryInput] = useState(String(savedExpiryMinutes));
 
   const [isOpen, setIsOpen] = useState(settings.is_preorder_open);
   const [closedMessage, setClosedMessage] = useState(savedClosedMessage);
@@ -156,7 +166,9 @@ export function StoreSettingsFormPanel() {
     setClosingTime(savedClosingTime);
     setCheckoutStartTime(savedCheckoutStartTime);
     setCheckoutEndTime(savedCheckoutEndTime);
+    setExpiryMode(isPresetExpiryMinutes(savedExpiryMinutes) ? 'preset' : 'custom');
     setExpiryMinutes(savedExpiryMinutes);
+    setCustomExpiryInput(String(savedExpiryMinutes));
     setIsOpen(settings.is_preorder_open);
     setClosedMessage(savedClosedMessage);
     setAnnouncement(savedAnnouncement);
@@ -200,6 +212,19 @@ export function StoreSettingsFormPanel() {
     Math.min(500, Math.round(Number(posMarginPercentInput) || 0)),
   );
 
+  const trimmedCustomExpiry = customExpiryInput.trim();
+  const parsedCustomExpiryRaw = /^\d+$/.test(trimmedCustomExpiry)
+    ? Number(trimmedCustomExpiry)
+    : NaN;
+  const effectiveExpiryMinutes =
+    expiryMode === 'custom'
+      ? Number.isInteger(parsedCustomExpiryRaw) &&
+        parsedCustomExpiryRaw >= 5 &&
+        parsedCustomExpiryRaw <= 720
+        ? parsedCustomExpiryRaw
+        : null
+      : expiryMinutes;
+
   const hasUnsavedChanges =
     (isAdmin &&
       (storeName.trim() !== settings.store_name.trim() ||
@@ -212,7 +237,8 @@ export function StoreSettingsFormPanel() {
     closingTime !== savedClosingTime ||
     checkoutStartTime !== savedCheckoutStartTime ||
     checkoutEndTime !== savedCheckoutEndTime ||
-    expiryMinutes !== savedExpiryMinutes ||
+    effectiveExpiryMinutes === null ||
+    effectiveExpiryMinutes !== savedExpiryMinutes ||
     isOpen !== settings.is_preorder_open ||
     closedMessage.trim() !== savedClosedMessage.trim() ||
     announcement.trim() !== savedAnnouncement.trim() ||
@@ -236,7 +262,9 @@ export function StoreSettingsFormPanel() {
     setClosingTime(savedClosingTime);
     setCheckoutStartTime(savedCheckoutStartTime);
     setCheckoutEndTime(savedCheckoutEndTime);
+    setExpiryMode(isPresetExpiryMinutes(savedExpiryMinutes) ? 'preset' : 'custom');
     setExpiryMinutes(savedExpiryMinutes);
+    setCustomExpiryInput(String(savedExpiryMinutes));
     setIsOpen(settings.is_preorder_open);
     setClosedMessage(savedClosedMessage);
     setAnnouncement(savedAnnouncement);
@@ -292,6 +320,10 @@ export function StoreSettingsFormPanel() {
       notify('error', 'Jam akhir checkout minimal 30 menit setelah jam mulai checkout.');
       return;
     }
+    if (effectiveExpiryMinutes === null) {
+      notify('error', 'Batas waktu pengambilan kustom harus antara 5 hingga 720 menit.');
+      return;
+    }
 
     const patch: Partial<StoreSettings> = {
       pickup_location_note: pickupLocationNote.trim() || 'Loket Koperasi',
@@ -301,7 +333,7 @@ export function StoreSettingsFormPanel() {
       closing_time: closingTime,
       checkout_start_time: checkoutStartTime,
       checkout_end_time: checkoutEndTime,
-      pickup_expiry_minutes: expiryMinutes,
+      pickup_expiry_minutes: effectiveExpiryMinutes,
       is_preorder_open: isOpen,
       preorder_closed_message: closedMessage.trim(),
       store_announcement: announcement.trim(),
@@ -515,16 +547,54 @@ export function StoreSettingsFormPanel() {
               </label>
               <select
                 id="st-exp"
-                value={expiryMinutes}
-                onChange={(e) => setExpiryMinutes(Number(e.target.value))}
+                value={expiryMode === 'custom' ? 'custom' : String(expiryMinutes)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === 'custom') {
+                    setExpiryMode('custom');
+                    setCustomExpiryInput(String(expiryMinutes));
+                    return;
+                  }
+                  const nextMinutes = normalizePickupExpiryMinutes(Number(val));
+                  setExpiryMode('preset');
+                  setExpiryMinutes(nextMinutes);
+                  setCustomExpiryInput(String(nextMinutes));
+                }}
                 className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
               >
                 {PICKUP_EXPIRY_MINUTE_OPTIONS.map((minutes) => (
-                  <option key={minutes} value={minutes}>
+                  <option key={minutes} value={String(minutes)}>
                     {formatPickupDurationLabel(minutes)}
                   </option>
                 ))}
+                <option value="custom">Kustom (atur menit)...</option>
               </select>
+              {expiryMode === 'custom' && (
+                <div className="mt-2 space-y-1">
+                  <label
+                    htmlFor="st-exp-custom"
+                    className="block text-[11px] font-semibold text-[#595959]"
+                  >
+                    Durasi Kustom (5–720 menit)
+                  </label>
+                  <input
+                    id="st-exp-custom"
+                    type="number"
+                    min={5}
+                    max={720}
+                    step={1}
+                    value={customExpiryInput}
+                    onChange={(e) => setCustomExpiryInput(e.target.value)}
+                    className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
+                    placeholder="Contoh: 50"
+                  />
+                  <p className="text-[11px] text-[#737373] tabular-nums">
+                    {effectiveExpiryMinutes !== null
+                      ? `Setara ${formatPickupDurationLabel(effectiveExpiryMinutes)}`
+                      : 'Masukkan angka bulat 5–720 menit.'}
+                  </p>
+                </div>
+              )}
             </div>
 
             <div>

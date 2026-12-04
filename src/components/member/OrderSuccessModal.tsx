@@ -7,16 +7,18 @@ import { OrderItemsSummary } from '../common/OrderItemsSummary';
 export function OrderSuccessModal({
   order,
   pickupLocationNote,
+  pickupExpiryMinutes,
   onClose,
   onViewOrders,
 }: {
   order: Order;
   pickupLocationNote?: string;
+  pickupExpiryMinutes?: number;
   onClose: () => void;
   onViewOrders: () => void;
 }) {
   const viewOrdersBtnRef = useRef<HTMLButtonElement>(null);
-  const countdown = formatCountdown(order.expires_at);
+  const countdown = formatCountdown(order.expires_at, Date.now(), pickupExpiryMinutes);
 
   useEffect(() => {
     viewOrdersBtnRef.current?.focus();

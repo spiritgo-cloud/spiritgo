@@ -11,7 +11,7 @@ import { TwoToneHeading } from '../common/BrandMark';
 import { OrderItemsSummary } from '../common/OrderItemsSummary';
 
 export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
-  const { user, orders, changeOrderStatus, repeatOrderToCart, notify } = useSpiritGo();
+  const { user, orders, settings, changeOrderStatus, repeatOrderToCart, notify } = useSpiritGo();
   const [tab, setTab] = useState<'active' | 'history'>('active');
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
@@ -113,7 +113,11 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
         <div className="space-y-4">
           {list.map((order) => {
             const meta = getOrderStatusMeta(order.status);
-            const countdown = formatCountdown(order.expires_at, nowMs);
+            const countdown = formatCountdown(
+              order.expires_at,
+              nowMs,
+              settings.pickup_expiry_minutes,
+            );
 
             return (
               <article

@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
-import { getStoreOpenStatusMeta, minutesToPickupHours } from '../../utils/formatters';
+import { formatPickupDurationLabel, getStoreOpenStatusMeta } from '../../utils/formatters';
 import { BrandMark } from '../common/BrandMark';
 import { CatalogView } from './CatalogView';
 import { CartView } from './CartView';
@@ -65,7 +65,7 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
             </span>
             <span>•</span>
             <span className="tabular-nums">
-              Batas Ambil {minutesToPickupHours(settings.pickup_expiry_minutes)} Jam
+              Batas Ambil {formatPickupDurationLabel(settings.pickup_expiry_minutes)}
             </span>
           </div>
         </div>

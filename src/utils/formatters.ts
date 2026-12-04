@@ -86,12 +86,7 @@ export function normalizeStoreSettings(
     store_name:
       (raw?.store_name ?? 'Koperasi Karyawan Spirit').trim() || 'Koperasi Karyawan Spirit',
     admin_wa_number: (raw?.admin_wa_number ?? '6287771998277').trim() || '6287771998277',
-    pickup_expiry_minutes:
-      typeof raw?.pickup_expiry_minutes === 'number' &&
-      Number.isFinite(raw.pickup_expiry_minutes) &&
-      raw.pickup_expiry_minutes > 0
-        ? Math.round(raw.pickup_expiry_minutes)
-        : 120,
+    pickup_expiry_minutes: normalizePickupExpiryMinutes(raw?.pickup_expiry_minutes),
     opening_time: openingTime,
     closing_time: closingTime,
     checkout_start_time: raw?.checkout_start_time
@@ -216,35 +211,14 @@ export function formatMonthlyOrderCode(
   return `${prefix}${month}${String(safeSeq).padStart(5, '0')}`;
 }
 
-export const PICKUP_EXPIRY_HOUR_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
-
 export const PICKUP_EXPIRY_MINUTE_OPTIONS = [
-  30, 60, 90, 120, 180, 240, 300, 360, 420, 480, 540, 600, 660, 720,
+  15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 420, 480, 540, 600, 660, 720,
 ] as const;
 
 export function normalizePickupExpiryMinutes(minutes: unknown): number {
   const n = Number(minutes);
   if (!Number.isFinite(n) || n <= 0) return 120;
-  let closest: number = PICKUP_EXPIRY_MINUTE_OPTIONS[0];
-  let bestDiff = Math.abs(n - closest);
-  for (const opt of PICKUP_EXPIRY_MINUTE_OPTIONS) {
-    const diff = Math.abs(n - opt);
-    if (diff < bestDiff) {
-      bestDiff = diff;
-      closest = opt;
-    }
-  }
-  return closest;
-}
-
-export function minutesToPickupHours(minutes: number): number {
-  if (!Number.isFinite(minutes) || minutes <= 0) return 2;
-  return Math.max(1, Math.min(12, Math.round(minutes / 60) || 1));
-}
-
-export function pickupHoursToMinutes(hours: number): number {
-  const safeHours = !Number.isFinite(hours) ? 2 : Math.max(1, Math.min(12, Math.round(hours)));
-  return safeHours * 60;
+  return Math.max(5, Math.min(720, Math.round(n)));
 }
 
 export function formatPickupDurationLabel(minutes: number): string {
@@ -323,12 +297,17 @@ export function validateAdminWaNumber(phone: string): {
 export function formatCountdown(
   expiresAtIso: string,
   nowMs: number = Date.now(),
+  pickupExpiryMinutes?: number,
 ): { text: string; expired: boolean; urgent: boolean; remainingSeconds: number } {
   const target = new Date(expiresAtIso).getTime();
   const diffSec = Math.floor((target - nowMs) / 1000);
   if (Number.isNaN(target) || diffSec <= 0) {
     return { text: 'Waktu habis', expired: true, urgent: true, remainingSeconds: 0 };
   }
+  const urgentThresholdSec =
+    pickupExpiryMinutes && Number.isFinite(pickupExpiryMinutes) && pickupExpiryMinutes > 0
+      ? Math.max(60, Math.min(15 * 60, Math.round((pickupExpiryMinutes * 60) / 4)))
+      : 15 * 60;
   const hrs = Math.floor(diffSec / 3600);
   const mins = Math.floor((diffSec % 3600) / 60);
   const secs = diffSec % 60;
@@ -337,7 +316,7 @@ export function formatCountdown(
   return {
     text,
     expired: false,
-    urgent: diffSec <= 15 * 60,
+    urgent: diffSec <= urgentThresholdSec,
     remainingSeconds: diffSec,
   };
 }

@@ -310,7 +310,9 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
 
     const expirySelect = screen.getByLabelText(/Batas Waktu Pengambilan/i) as HTMLSelectElement;
     expect(Array.from(expirySelect.options).map((o) => o.value)).toEqual([
+      '15',
       '30',
+      '45',
       '60',
       '90',
       '120',
@@ -324,8 +326,12 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
       '600',
       '660',
       '720',
+      'custom',
     ]);
-    await user.selectOptions(expirySelect, '90');
+    await user.selectOptions(expirySelect, 'custom');
+    const customExpiryInput = screen.getByLabelText(/Durasi Kustom \(5–720 menit\)/i);
+    await user.clear(customExpiryInput);
+    await user.type(customExpiryInput, '50');
 
     const lowStockInput = screen.getByLabelText(/Ambang Batas Stok Menipis/i);
     await user.clear(lowStockInput);
@@ -353,7 +359,9 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     expect(screen.getByLabelText(/Lokasi Loket & Info Pengambilan/i)).toHaveValue(
       'Loket Koperasi Lt. 2',
     );
-    expect(screen.getByLabelText(/Batas Waktu Pengambilan/i)).toHaveValue('90');
+    expect(screen.getByLabelText(/Batas Waktu Pengambilan/i)).toHaveValue('custom');
+    expect(screen.getByLabelText(/Durasi Kustom \(5–720 menit\)/i)).toHaveValue(50);
+    expect(loadSimState().settings.pickup_expiry_minutes).toBe(50);
     expect(screen.getByLabelText(/Ambang Batas Stok Menipis/i)).toHaveValue(8);
     expect(screen.getByLabelText(/Jam Mulai Checkout \(WITA, 24 Jam\) \(Jam 24h\)/i)).toHaveValue(
       '06',
@@ -647,6 +655,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     seeded.settings.store_announcement = 'Promo gajian: diskon minyak goreng minggu ini!';
     seeded.settings.stock_display_mode = 'safe_status';
     seeded.settings.low_stock_threshold = 5;
+    seeded.settings.pickup_expiry_minutes = 45;
     saveSimState(seeded);
 
     const user = userEvent.setup();
@@ -656,6 +665,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     expect(
       await screen.findByRole('heading', { name: /Belanja Koperasi Maju Jaya/i }),
     ).toBeInTheDocument();
+    expect(screen.getByText(/Batas Ambil 45 menit/i)).toBeInTheDocument();
     expect(screen.getByText(/Promo gajian: diskon minyak goreng minggu ini!/i)).toBeInTheDocument();
     expect(screen.getAllByText('Tersedia').length).toBeGreaterThanOrEqual(1);
   });

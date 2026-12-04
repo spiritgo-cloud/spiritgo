@@ -325,6 +325,7 @@ export function CartView({
         <OrderSuccessModal
           order={orders.find((o) => o.id === createdOrder.id) ?? createdOrder}
           pickupLocationNote={settings.pickup_location_note}
+          pickupExpiryMinutes={settings.pickup_expiry_minutes}
           onClose={() => {
             setCreatedOrder(null);
             onOrderCreated();

@@ -21,6 +21,7 @@ import { Product } from '../../types/spiritgo';
 import {
   filterAndSortCatalogProducts,
   formatCountdown,
+  formatPickupDurationLabel,
   formatRupiah,
   getOrderStatusMeta,
   getProductDetailDescription,
@@ -28,6 +29,7 @@ import {
   getStockStatusMeta,
   getStoreOpenStatusMeta,
   summarizeCatalogCategories,
+  validateCheckoutEligibility,
   validateCheckoutWindow,
 } from '../../utils/formatters';
 import { createProductIllustration, getProductImageUrl } from '../../utils/productArt';
@@ -180,17 +182,37 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
         categoryMap: catMap,
         includeOutOfStock: showOutOfStockProducts,
         prioritizePriceDrops: selectedCat === 'ALL',
+        lowStockThreshold: settings.low_stock_threshold,
+        minPromoDiscountPercent: settings.min_promo_discount_percent,
       }),
-    [catMap, hpSortMode, previewProducts, search, selectedCat, showOutOfStockProducts],
+    [
+      catMap,
+      hpSortMode,
+      previewProducts,
+      search,
+      selectedCat,
+      settings.low_stock_threshold,
+      settings.min_promo_discount_percent,
+      showOutOfStockProducts,
+    ],
   );
 
   const myOrders = useMemo(
     () => (user ? orders.filter((o) => o.user_id === user.id) : []),
     [orders, user],
   );
+  const myActiveOrdersCount = useMemo(
+    () => myOrders.filter((o) => o.status === 'PENDING' || o.status === 'SIAP_DIAMBIL').length,
+    [myOrders],
+  );
 
   const storeStatus = getStoreOpenStatusMeta(settings);
   const hpCheckoutWindow = validateCheckoutWindow(settings);
+  const hpCheckoutEligibility = validateCheckoutEligibility(
+    settings,
+    myActiveOrdersCount,
+    cartTotal,
+  );
 
   async function handlePhoneLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -214,6 +236,13 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
     const check = validateCheckoutWindow(settings, Date.now());
     if (!check.allowed) {
       const msg = check.message || 'Layanan pre-order sedang ditutup.';
+      setHpWindowNotice(msg);
+      notify('error', msg);
+      return;
+    }
+    const eligibility = validateCheckoutEligibility(settings, myActiveOrdersCount, cartTotal);
+    if (!eligibility.allowed) {
+      const msg = eligibility.message || 'Pesanan belum memenuhi syarat checkout.';
       setHpWindowNotice(msg);
       notify('error', msg);
       return;
@@ -527,8 +556,14 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                         ) : (
                           <div className="grid grid-cols-2 gap-2.5">
                             {visibleProducts.map((p) => {
-                              const stockMeta = getStockStatusMeta(p.stok_tersedia);
-                              const priceDropMeta = getProductPriceDropMeta(p);
+                              const stockMeta = getStockStatusMeta(p.stok_tersedia, {
+                                lowStockThreshold: settings.low_stock_threshold,
+                                displayMode: settings.stock_display_mode,
+                              });
+                              const priceDropMeta = getProductPriceDropMeta(
+                                p,
+                                settings.min_promo_discount_percent,
+                              );
                               return (
                                 <div
                                   key={p.kode_barang}
@@ -746,8 +781,14 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                   {screen === 'detail' &&
                     detailProd &&
                     (() => {
-                      const detailStockMeta = getStockStatusMeta(detailProd.stok_tersedia);
-                      const detailPriceDropMeta = getProductPriceDropMeta(detailProd);
+                      const detailStockMeta = getStockStatusMeta(detailProd.stok_tersedia, {
+                        lowStockThreshold: settings.low_stock_threshold,
+                        displayMode: settings.stock_display_mode,
+                      });
+                      const detailPriceDropMeta = getProductPriceDropMeta(
+                        detailProd,
+                        settings.min_promo_discount_percent,
+                      );
                       return (
                         <div className="flex flex-1 flex-col justify-between p-4">
                           <div className="space-y-3">
@@ -800,7 +841,11 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                 </span>
                               </div>
                               <p className="mt-2 text-xs leading-relaxed text-[#595959]">
-                                {getProductDetailDescription(detailProd, 'mobile')}
+                                {getProductDetailDescription(
+                                  detailProd,
+                                  'mobile',
+                                  settings.store_name,
+                                )}
                               </p>
                             </div>
                           </div>
@@ -939,19 +984,27 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                               </div>
                               <p className="text-[11px] font-medium text-[#595959] tabular-nums">
                                 Checkout dibuka {hpCheckoutWindow.earliestHhmm}–
-                                {hpCheckoutWindow.latestHhmm} WITA
+                                {hpCheckoutWindow.latestHhmm} WITA · Batas ambil{' '}
+                                {formatPickupDurationLabel(settings.pickup_expiry_minutes)}
                               </p>
-                              {hpWindowNotice && (
+                              {settings.pickup_location_note && (
+                                <p className="text-[11px] font-medium text-[#595959]">
+                                  Lokasi ambil: {settings.pickup_location_note}
+                                </p>
+                              )}
+                              {(hpWindowNotice || !hpCheckoutEligibility.allowed) && (
                                 <div
                                   role="alert"
                                   className="rounded-[14px] border border-[#f5c2c7] bg-[#ffecef] p-2.5 text-[11px] font-semibold leading-relaxed text-alert-red"
                                 >
-                                  {hpWindowNotice}
+                                  {hpWindowNotice || hpCheckoutEligibility.message}
                                 </div>
                               )}
                               <button
                                 type="button"
-                                disabled={busy || !storeStatus.isOpen}
+                                disabled={
+                                  busy || !storeStatus.isOpen || !hpCheckoutEligibility.allowed
+                                }
                                 onClick={() => void handlePhoneCheckout()}
                                 className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-spirit bg-ember-orange text-xs font-bold text-paper-white disabled:opacity-45"
                               >
@@ -997,7 +1050,11 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                           <div className="space-y-2.5">
                             {myOrders.map((o) => {
                               const meta = getOrderStatusMeta(o.status);
-                              const cd = formatCountdown(o.expires_at);
+                              const cd = formatCountdown(
+                                o.expires_at,
+                                Date.now(),
+                                settings.pickup_expiry_minutes,
+                              );
                               return (
                                 <div
                                   key={o.id}
@@ -1019,7 +1076,11 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                       Total: {formatRupiah(o.total_harga)}
                                     </span>
                                     {meta.isActive && (
-                                      <span className="text-[11px] font-semibold text-[#595959] tabular-nums">
+                                      <span
+                                        className={`text-[11px] font-semibold tabular-nums ${
+                                          cd.urgent ? 'text-alert-red' : 'text-[#595959]'
+                                        }`}
+                                      >
                                         {cd.text}
                                       </span>
                                     )}

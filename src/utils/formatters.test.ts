@@ -23,11 +23,10 @@ import {
   getWaOutboxStatusMeta,
   groupOrderItemsByCategory,
   isWaBridgeOnline,
-  minutesToPickupHours,
   nikToInternalEmail,
   normalizeIndoPhone,
+  normalizePickupExpiryMinutes,
   partitionAdminOrdersByWitaMonth,
-  pickupHoursToMinutes,
   resolveNextPreviousPrice,
   selectPrimaryWaOutboxByOrder,
   sortAdminOrdersFifo,
@@ -952,15 +951,23 @@ describe('formatters', () => {
     expect(next.newlyExpired.map((o) => o.id)).toEqual(['ord-r']);
   });
 
-  it('converts and clamps pickup expiry settings between 1 and 12 hours', () => {
-    expect(minutesToPickupHours(120)).toBe(2);
-    expect(minutesToPickupHours(90)).toBe(2);
-    expect(minutesToPickupHours(15)).toBe(1);
-    expect(minutesToPickupHours(999)).toBe(12);
-    expect(pickupHoursToMinutes(1)).toBe(60);
-    expect(pickupHoursToMinutes(12)).toBe(720);
-    expect(pickupHoursToMinutes(20)).toBe(720);
+  it('normalizes pickup expiry minutes between 5 and 720 and formats dynamic labels and urgent thresholds', () => {
+    expect(normalizePickupExpiryMinutes(120)).toBe(120);
+    expect(normalizePickupExpiryMinutes(45)).toBe(45);
+    expect(normalizePickupExpiryMinutes(2)).toBe(5);
+    expect(normalizePickupExpiryMinutes(999)).toBe(720);
+    expect(normalizePickupExpiryMinutes(undefined)).toBe(120);
+    expect(formatPickupDurationLabel(15)).toBe('15 menit');
+    expect(formatPickupDurationLabel(45)).toBe('45 menit');
+    expect(formatPickupDurationLabel(90)).toBe('1 jam 30 menit');
     expect(formatPickupDurationLabel(180)).toBe('3 jam');
+
+    const nowMs = Date.UTC(2026, 4, 15, 2, 0, 0);
+    const in10MinIso = new Date(nowMs + 10 * 60_000).toISOString();
+    expect(formatCountdown(in10MinIso, nowMs, 30).urgent).toBe(false);
+    expect(formatCountdown(in10MinIso, nowMs, 120).urgent).toBe(true);
+    const in6MinIso = new Date(nowMs + 6 * 60_000).toISOString();
+    expect(formatCountdown(in6MinIso, nowMs, 30).urgent).toBe(true);
   });
 
   it('computes Hemat X% price-drop metadata and prioritizes discounted in-stock items only in ALL category default sort', () => {

@@ -50,15 +50,15 @@ begin
   end if;
 
   if v_clear_wa and not v_clear_tx then
-    delete from public.wa_outbox;
+    delete from public.wa_outbox where id is not null;
   end if;
 
   if coalesce(p_clear_activity_logs, false) then
-    delete from public.activity_logs;
+    delete from public.activity_logs where id is not null;
   end if;
 
   if coalesce(p_clear_stock_imports, false) then
-    delete from public.stock_imports;
+    delete from public.stock_imports where id is not null;
   end if;
 
   if coalesce(p_clear_wa_jid_cache, false) then
@@ -82,13 +82,13 @@ begin
       where p.kode_barang = agg.kode_barang;
     end if;
 
-    delete from public.order_items;
-    delete from public.orders;
-    delete from public.monthly_order_counters;
+    delete from public.order_items where id is not null;
+    delete from public.orders where id is not null;
+    delete from public.monthly_order_counters where period_ym is not null;
   end if;
 
   if v_clear_products then
-    delete from public.products;
+    delete from public.products where kode_barang is not null;
   else
     if coalesce(p_clear_price_drops, false) then
       update public.products

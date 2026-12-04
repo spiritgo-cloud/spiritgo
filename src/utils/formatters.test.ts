@@ -33,6 +33,7 @@ import {
   sortCatalogProducts,
   summarizeArchivedOrders,
   summarizeCatalogCategories,
+  validateAdminWaNumber,
   validateCheckoutWindow,
 } from './formatters';
 import { Order, Product } from '../types/spiritgo';
@@ -75,9 +76,15 @@ describe('formatters', () => {
     );
   });
 
-  it('normalizes Indonesian WhatsApp numbers and NIK emails', () => {
+  it('normalizes and validates Indonesian WhatsApp numbers and NIK emails', () => {
     expect(normalizeIndoPhone('0812-3456-7890')).toBe('6281234567890');
     expect(normalizeIndoPhone('+62 813 9988 1122')).toBe('6281399881122');
+    expect(validateAdminWaNumber('0812-3456-7890')).toEqual({
+      valid: true,
+      normalized: '6281234567890',
+    });
+    expect(validateAdminWaNumber('abc-123').valid).toBe(false);
+    expect(validateAdminWaNumber('08123').valid).toBe(false);
     expect(nikToInternalEmail(' 10293 ')).toBe('10293@spiritgo.internal');
   });
 

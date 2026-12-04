@@ -33,6 +33,7 @@ import {
   nikToInternalEmail,
   normalizeTime24,
   resolveNextPreviousPrice,
+  validateAdminWaNumber,
 } from '../utils/formatters';
 import {
   blobToDataUrl,
@@ -979,12 +980,28 @@ export async function toggleMemberActive(
 }
 
 export async function updateStoreSettings(patch: Partial<StoreSettings>): Promise<void> {
+  const sanitizedPatch: Partial<StoreSettings> = { ...patch };
+  if (sanitizedPatch.store_name !== undefined) {
+    const cleanName = sanitizedPatch.store_name.trim();
+    if (cleanName.length < 2) {
+      throw new Error('Nama koperasi / toko minimal 2 karakter dan tidak boleh kosong.');
+    }
+    sanitizedPatch.store_name = cleanName;
+  }
+  if (sanitizedPatch.admin_wa_number !== undefined) {
+    const waCheck = validateAdminWaNumber(sanitizedPatch.admin_wa_number);
+    if (!waCheck.valid) {
+      throw new Error(waCheck.error);
+    }
+    sanitizedPatch.admin_wa_number = waCheck.normalized;
+  }
+
   const sb = getSupabaseClient();
   if (!sb) {
     const state = loadSimState();
     state.settings = {
       ...state.settings,
-      ...patch,
+      ...sanitizedPatch,
       updated_at: new Date().toISOString(),
     };
     saveSimState(state);
@@ -992,7 +1009,7 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
   }
   const { error } = await sb
     .from('store_settings')
-    .update({ ...patch, updated_at: new Date().toISOString() })
+    .update({ ...sanitizedPatch, updated_at: new Date().toISOString() })
     .eq('id', 1);
   if (error) throw new Error(error.message);
 }

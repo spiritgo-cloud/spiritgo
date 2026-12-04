@@ -12,11 +12,13 @@ import { getProductImageUrl } from '../../utils/productArt';
 export function ProductDetailModal({
   product,
   category,
+  storeName,
   onClose,
   onAddToCart,
 }: {
   product: Product;
   category?: Category;
+  storeName?: string;
   onClose: () => void;
   onAddToCart: (kodeBarang: string, qty: number) => void;
 }) {
@@ -101,7 +103,7 @@ export function ProductDetailModal({
               </span>
             </div>
             <p className="pt-1 text-sm leading-relaxed text-[#595959]">
-              {getProductDetailDescription(product, 'web')}
+              {getProductDetailDescription(product, 'web', storeName)}
             </p>
           </div>
 

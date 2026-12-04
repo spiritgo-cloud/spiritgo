@@ -21,6 +21,7 @@ import {
   saveCategory,
   toggleMemberActive,
   updateMember,
+  updateStoreSettings,
 } from './spiritgoService';
 
 describe('spiritgoService auth, member & category boundaries', () => {
@@ -391,5 +392,18 @@ describe('spiritgoService auth, member & category boundaries', () => {
 
     const nextStatus = await requestWaBridgeLogout(kasir);
     expect(nextStatus.command).toBe('LOGOUT');
+  });
+
+  it('validates and normalizes store_name and admin_wa_number in updateStoreSettings', async () => {
+    await expect(updateStoreSettings({ store_name: '   ' })).rejects.toThrow(/minimal 2 karakter/i);
+    await expect(updateStoreSettings({ admin_wa_number: 'bukan-nomor' })).rejects.toThrow(/valid/i);
+
+    await updateStoreSettings({
+      store_name: '  Koperasi Spirit Sentosa  ',
+      admin_wa_number: '0819-7788-9900',
+    });
+    const saved = loadSimState().settings;
+    expect(saved.store_name).toBe('Koperasi Spirit Sentosa');
+    expect(saved.admin_wa_number).toBe('6281977889900');
   });
 });

@@ -151,7 +151,7 @@ export function CatalogView({
             <div className="flex flex-wrap items-center gap-2">
               <TwoToneHeading
                 accent="Belanja"
-                rest="Koperasi Spirit"
+                rest={settings.store_name || 'Koperasi Karyawan Spirit'}
                 accentTone="green"
                 as="h1"
                 className={forceMobileGrid ? 'text-base' : 'text-lg sm:text-xl'}
@@ -711,6 +711,7 @@ export function CatalogView({
         <ProductDetailModal
           product={detailProduct}
           category={categoryMap.get(detailProduct.category_id)}
+          storeName={settings.store_name}
           onClose={() => setDetailProduct(null)}
           onAddToCart={(code, qty) => addToCart(code, qty)}
         />

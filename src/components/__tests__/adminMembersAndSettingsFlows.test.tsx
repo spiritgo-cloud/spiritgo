@@ -267,14 +267,35 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
       await screen.findByText(/Jam akhir checkout minimal 30 menit setelah jam mulai checkout\./i),
     ).toBeInTheDocument();
 
-    // Set valid updated settings including custom Jam Checkout and verify live WITA preview + save
+    // Verify unsaved-changes guard + Reset + validation against whitespace name and invalid WA number
     const storeNameInput = screen.getByLabelText(/Nama Koperasi \/ Toko/i);
+    await user.clear(storeNameInput);
+    await user.type(storeNameInput, '   ');
+    expect(screen.getByText(/Ada perubahan belum disimpan/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Reset/i }));
+    expect(storeNameInput).toHaveValue('Koperasi Karyawan Spirit');
+
+    await user.clear(storeNameInput);
+    await user.type(storeNameInput, '   ');
+    await user.click(screen.getByRole('button', { name: /Simpan Pengaturan/i }));
+    expect(
+      await screen.findByText(/Nama koperasi \/ toko minimal 2 karakter dan tidak boleh kosong\./i),
+    ).toBeInTheDocument();
+
+    // Set valid updated settings including custom Jam Checkout and verify live WITA preview + save
     await user.clear(storeNameInput);
     await user.type(storeNameInput, 'Koperasi Spirit Sejahtera');
 
     const waInput = screen.getByLabelText(/Nomor WhatsApp Admin Kasir/i);
     await user.clear(waInput);
-    await user.type(waInput, '6281122334455');
+    await user.type(waInput, 'abc-08');
+    await user.click(screen.getByRole('button', { name: /Simpan Pengaturan/i }));
+    expect(
+      await screen.findByText(/Nomor WhatsApp Admin Kasir harus berupa nomor seluler/i),
+    ).toBeInTheDocument();
+
+    await user.clear(waInput);
+    await user.type(waInput, '0811-2233-4455');
 
     await user.selectOptions(checkoutStartHourSelect, '06');
     await user.selectOptions(checkoutStartMinuteSelect, '00');

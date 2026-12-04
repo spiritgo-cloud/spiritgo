@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, HardDrive, Save, Store, ToggleRight } from 'lucide-react';
+import { Clock, HardDrive, RotateCcw, Save, Store, ToggleRight } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import {
   PICKUP_EXPIRY_HOUR_OPTIONS,
@@ -8,6 +8,7 @@ import {
   normalizeTime24,
   pickupHoursToMinutes,
   time24ToMinutes,
+  validateAdminWaNumber,
 } from '../../utils/formatters';
 import { isAdminOnlyRole } from '../../utils/permissions';
 import { TwoToneHeading } from '../common/BrandMark';
@@ -152,8 +153,50 @@ export function SettingsView() {
     { label: 'Log Aktivitas', count: activityLogs.length },
   ];
 
+  const savedOpeningTime = normalizeTime24(settings.opening_time, '08:00');
+  const savedClosingTime = normalizeTime24(settings.closing_time, '17:00');
+  const savedFallbackCheckout = deriveFallbackCheckoutTimes(savedOpeningTime, savedClosingTime);
+  const savedCheckoutStartTime = settings.checkout_start_time
+    ? normalizeTime24(settings.checkout_start_time, savedFallbackCheckout.startHhmm)
+    : savedFallbackCheckout.startHhmm;
+  const savedCheckoutEndTime = settings.checkout_end_time
+    ? normalizeTime24(settings.checkout_end_time, savedFallbackCheckout.endHhmm)
+    : savedFallbackCheckout.endHhmm;
+  const savedExpiryHours = minutesToPickupHours(settings.pickup_expiry_minutes);
+
+  const hasUnsavedChanges =
+    storeName.trim() !== settings.store_name.trim() ||
+    waNumber.trim() !== settings.admin_wa_number.trim() ||
+    expiryHours !== savedExpiryHours ||
+    openingTime !== savedOpeningTime ||
+    closingTime !== savedClosingTime ||
+    checkoutStartTime !== savedCheckoutStartTime ||
+    checkoutEndTime !== savedCheckoutEndTime ||
+    isOpen !== settings.is_preorder_open;
+
+  function handleResetForm() {
+    setStoreName(settings.store_name);
+    setWaNumber(settings.admin_wa_number);
+    setExpiryHours(savedExpiryHours);
+    setOpeningTime(savedOpeningTime);
+    setClosingTime(savedClosingTime);
+    setCheckoutStartTime(savedCheckoutStartTime);
+    setCheckoutEndTime(savedCheckoutEndTime);
+    setIsOpen(settings.is_preorder_open);
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    const cleanStoreName = storeName.trim();
+    if (cleanStoreName.length < 2) {
+      notify('error', 'Nama koperasi / toko minimal 2 karakter dan tidak boleh kosong.');
+      return;
+    }
+    const waCheck = validateAdminWaNumber(waNumber);
+    if (!waCheck.valid) {
+      notify('error', waCheck.error || 'Nomor WhatsApp Admin Kasir tidak valid.');
+      return;
+    }
     if (time24ToMinutes(closingTime) - time24ToMinutes(openingTime) < 60) {
       notify('error', 'Jam tutup operasional minimal 1 jam setelah jam buka.');
       return;
@@ -165,8 +208,8 @@ export function SettingsView() {
     setSaving(true);
     try {
       await saveSettings({
-        store_name: storeName.trim(),
-        admin_wa_number: waNumber.trim(),
+        store_name: cleanStoreName,
+        admin_wa_number: waCheck.normalized,
         pickup_expiry_minutes: pickupHoursToMinutes(expiryHours),
         opening_time: openingTime,
         closing_time: closingTime,
@@ -419,15 +462,35 @@ export function SettingsView() {
               </label>
             </section>
 
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-graphite px-6 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-charcoal disabled:opacity-60"
-              >
-                <Save className="h-4 w-4" />
-                <span>{saving ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {hasUnsavedChanges ? (
+                <span className="rounded-lg border border-[#f5dca8] bg-[#fff6e5] px-3 py-1.5 text-xs font-semibold text-[#945300]">
+                  Ada perubahan belum disimpan
+                </span>
+              ) : (
+                <span />
+              )}
+              <div className="flex items-center gap-2">
+                {hasUnsavedChanges && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleResetForm}
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-hairline bg-paper-white px-4 py-2.5 text-sm font-semibold text-graphite transition-colors hover:bg-fog disabled:opacity-60"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Reset</span>
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-graphite px-6 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-charcoal disabled:opacity-60"
+                >
+                  <Save className="h-4 w-4" />
+                  <span>{saving ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
+                </button>
+              </div>
             </div>
           </form>
 

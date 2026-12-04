@@ -160,6 +160,23 @@ export function normalizeIndoPhone(phone: string): string {
   return digits;
 }
 
+export function validateAdminWaNumber(phone: string): {
+  valid: boolean;
+  normalized: string;
+  error?: string;
+} {
+  const normalized = normalizeIndoPhone(phone);
+  if (!/^628\d{7,13}$/.test(normalized)) {
+    return {
+      valid: false,
+      normalized,
+      error:
+        'Nomor WhatsApp Admin Kasir harus berupa nomor seluler Indonesia yang valid (contoh: 0812... atau 62812..., 10–15 digit).',
+    };
+  }
+  return { valid: true, normalized };
+}
+
 export function formatCountdown(
   expiresAtIso: string,
   nowMs: number = Date.now(),
@@ -396,18 +413,20 @@ export function getStockStatusMeta(stock: number): {
 export function getProductDetailDescription(
   product: Pick<Product, 'deskripsi' | 'stok_tersedia'>,
   variant: 'web' | 'mobile' = 'web',
+  storeName = 'Koperasi Karyawan Spirit',
 ): string {
+  const cleanStore = storeName.trim() || 'Koperasi Karyawan Spirit';
   const customDesc = product.deskripsi.trim();
   if (product.stok_tersedia <= 0) {
     if (customDesc && !/^produk tersedia di koperasi karyawan spirit\.?$/i.test(customDesc)) {
       return customDesc;
     }
-    return 'Stok sedang habis di Koperasi Karyawan Spirit.';
+    return `Stok sedang habis di ${cleanStore}.`;
   }
   if (customDesc) return customDesc;
   return variant === 'web'
-    ? 'Produk resmi Koperasi Karyawan Spirit. Pengambilan dilakukan langsung di loket koperasi dengan menunjukkan kode order.'
-    : 'Produk tersedia di Koperasi Karyawan Spirit.';
+    ? `Produk resmi ${cleanStore}. Pengambilan dilakukan langsung di loket koperasi dengan menunjukkan kode order.`
+    : `Produk tersedia di ${cleanStore}.`;
 }
 
 export function groupOrderItemsByCategory(

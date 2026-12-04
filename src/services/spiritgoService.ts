@@ -855,7 +855,14 @@ export async function updateMember(
 
     state.users = state.users.map((u) =>
       u.id === input.userId
-        ? { ...u, nik: cleanNik, nama_lengkap: cleanName, no_wa: cleanWa, role: input.role }
+        ? {
+            ...u,
+            nik: cleanNik,
+            nama_lengkap: cleanName,
+            no_wa: cleanWa,
+            role: input.role,
+            wa_jid: u.no_wa.trim() !== cleanWa ? null : u.wa_jid,
+          }
         : u,
     );
     state.orders = state.orders.map((o) =>

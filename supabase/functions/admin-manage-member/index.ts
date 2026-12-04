@@ -158,13 +158,14 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
+      const { data: existingTarget } = await adminClient
+        .from('users')
+        .select('role, no_wa')
+        .eq('id', user_id)
+        .maybeSingle();
+
       if (!callerIsAdmin && user_id !== callerAuth.user.id) {
-        const { data: targetProfile } = await adminClient
-          .from('users')
-          .select('role')
-          .eq('id', user_id)
-          .maybeSingle();
-        if (targetProfile?.role !== 'anggota' || role !== 'anggota') {
+        if (existingTarget?.role !== 'anggota' || role !== 'anggota') {
           return new Response(
             JSON.stringify({
               error: 'Kasir hanya dapat mengedit data Anggota (bukan Admin atau Kasir lain).',
@@ -201,9 +202,16 @@ Deno.serve(async (req) => {
         });
       }
 
+      const phoneChanged = (existingTarget?.no_wa ?? '').trim() !== cleanWa;
       const { data, error } = await adminClient
         .from('users')
-        .update({ nik: cleanNik, nama_lengkap: cleanName, no_wa: cleanWa, role })
+        .update({
+          nik: cleanNik,
+          nama_lengkap: cleanName,
+          no_wa: cleanWa,
+          role,
+          ...(phoneChanged ? { wa_jid: null } : {}),
+        })
         .eq('id', user_id)
         .select()
         .single();

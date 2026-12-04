@@ -29,6 +29,7 @@ import {
   partitionAdminOrdersByWitaMonth,
   pickupHoursToMinutes,
   resolveNextPreviousPrice,
+  selectPrimaryWaOutboxByOrder,
   sortAdminOrdersFifo,
   sortCatalogProducts,
   summarizeArchivedOrders,
@@ -37,7 +38,7 @@ import {
   validateCheckoutEligibility,
   validateCheckoutWindow,
 } from './formatters';
-import { Order, Product } from '../types/spiritgo';
+import { Order, Product, WaOutboxItem } from '../types/spiritgo';
 
 describe('formatters', () => {
   it('formats Rupiah cleanly', () => {
@@ -190,6 +191,32 @@ describe('formatters', () => {
     expect(failMeta.canRetry).toBe(true);
     expect(failMeta.pillClass).toContain('bg-paper-white');
     expect(getWaOutboxStatusMeta({ status: 'SKIPPED' }).canRetry).toBe(false);
+
+    const mkOutbox = (
+      id: string,
+      order_id: string,
+      event_type: WaOutboxItem['event_type'],
+      status: WaOutboxItem['status'],
+      created_at: string,
+    ): WaOutboxItem => ({
+      id,
+      order_id,
+      event_type,
+      target_user_id: null,
+      target_phone: '6281234567890',
+      payload: {},
+      status,
+      attempts: 0,
+      max_attempts: 3,
+      scheduled_at: created_at,
+      created_at,
+    });
+    const selected = selectPrimaryWaOutboxByOrder([
+      mkOutbox('ob-checkout', 'ord-1', 'CHECKOUT_NOTIFY_ADMIN', 'SENT', '2026-12-04T09:00:00Z'),
+      mkOutbox('ob-ready', 'ord-1', 'READY_NOTIFY_MEMBER', 'SKIPPED', '2026-12-04T09:05:00Z'),
+      mkOutbox('ob-cancel', 'ord-1', 'CANCELLED_NOTIFY_MEMBER', 'FAILED', '2026-12-04T09:10:00Z'),
+    ]);
+    expect(selected.get('ord-1')?.id).toBe('ob-cancel');
   });
 
   it('sinks out-of-stock products to the bottom across default and price-asc catalog sorts', () => {

@@ -171,21 +171,26 @@ export function OrderQueueRow({
                 </>
               )}
 
-              {waMeta?.canRetry && meta.isActive && waOutboxItem && onRetryWa && (
-                <button
-                  type="button"
-                  disabled={busy || retryingWa}
-                  onClick={() => {
-                    setRetryingWa(true);
-                    void onRetryWa(waOutboxItem.id).finally(() => setRetryingWa(false));
-                  }}
-                  aria-label={`Kirim Ulang WA ${order.order_code}`}
-                  className="inline-flex min-h-[36px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#f3b6bf] bg-paper-white px-3 py-1.5 text-xs font-semibold text-[#d90429] transition-colors hover:bg-[#ffecef] disabled:opacity-50"
-                >
-                  <RotateCcw className="h-3.5 w-3.5 shrink-0" />
-                  <span>{retryingWa ? 'Mengantre...' : 'Kirim Ulang'}</span>
-                </button>
-              )}
+              {waMeta?.canRetry &&
+                (meta.isActive ||
+                  waOutboxItem?.event_type === 'CANCELLED_NOTIFY_MEMBER' ||
+                  waOutboxItem?.event_type === 'EXPIRED_NOTIFY_MEMBER') &&
+                waOutboxItem &&
+                onRetryWa && (
+                  <button
+                    type="button"
+                    disabled={busy || retryingWa}
+                    onClick={() => {
+                      setRetryingWa(true);
+                      void onRetryWa(waOutboxItem.id).finally(() => setRetryingWa(false));
+                    }}
+                    aria-label={`Kirim Ulang WA ${order.order_code}`}
+                    className="inline-flex min-h-[36px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#f3b6bf] bg-paper-white px-3 py-1.5 text-xs font-semibold text-[#d90429] transition-colors hover:bg-[#ffecef] disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                    <span>{retryingWa ? 'Mengantre...' : 'Kirim Ulang'}</span>
+                  </button>
+                )}
 
               {(order.status === 'PENDING' || order.status === 'SIAP_DIAMBIL') && (
                 <button

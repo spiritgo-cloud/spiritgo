@@ -763,6 +763,36 @@ export function getWaOutboxStatusMeta(
   }
 }
 
+const WA_EVENT_DISPLAY_PRIORITY: Record<WaOutboxItem['event_type'], number> = {
+  CHECKOUT_NOTIFY_ADMIN: 1,
+  READY_NOTIFY_MEMBER: 2,
+  CANCELLED_NOTIFY_MEMBER: 3,
+  EXPIRED_NOTIFY_MEMBER: 3,
+};
+
+/** Memilih item outbox WA paling relevan per order (event final > siap diambil > checkout). */
+export function selectPrimaryWaOutboxByOrder(outbox: WaOutboxItem[]): Map<string, WaOutboxItem> {
+  const map = new Map<string, WaOutboxItem>();
+  for (const item of outbox) {
+    const existing = map.get(item.order_id);
+    if (!existing) {
+      map.set(item.order_id, item);
+      continue;
+    }
+    const candidateRank = WA_EVENT_DISPLAY_PRIORITY[item.event_type] ?? 0;
+    const existingRank = WA_EVENT_DISPLAY_PRIORITY[existing.event_type] ?? 0;
+    const candidateTs = Date.parse(item.created_at) || 0;
+    const existingTs = Date.parse(existing.created_at) || 0;
+    if (
+      candidateRank > existingRank ||
+      (candidateRank === existingRank && candidateTs > existingTs)
+    ) {
+      map.set(item.order_id, item);
+    }
+  }
+  return map;
+}
+
 export function formatDateTimeShort(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '-';

@@ -10,7 +10,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
-import { OrderStatus, WaOutboxItem } from '../../types/spiritgo';
+import { OrderStatus } from '../../types/spiritgo';
 import {
   exportArchiveOrdersToExcel,
   filterArchivedOrders,
@@ -22,6 +22,7 @@ import {
   getWaBridgeConnectionMeta,
   getWitaDateParts,
   partitionAdminOrdersByWitaMonth,
+  selectPrimaryWaOutboxByOrder,
   summarizeArchivedOrders,
 } from '../../utils/formatters';
 import { TwoToneHeading } from '../common/BrandMark';
@@ -174,16 +175,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
   const selectedArchivePeriodLabel = formatWitaPeriodLabel(effectiveYear, effectiveMonth);
   const waConnMeta = getWaBridgeConnectionMeta(waBridgeStatus, nowMs);
 
-  const outboxByOrderId = useMemo(() => {
-    const map = new Map<string, WaOutboxItem>();
-    for (const item of waOutbox) {
-      const existing = map.get(item.order_id);
-      if (!existing || item.event_type === 'READY_NOTIFY_MEMBER') {
-        map.set(item.order_id, item);
-      }
-    }
-    return map;
-  }, [waOutbox]);
+  const outboxByOrderId = useMemo(() => selectPrimaryWaOutboxByOrder(waOutbox), [waOutbox]);
 
   async function handleAction(orderId: string, nextStatus: OrderStatus) {
     setBusyId(orderId);

@@ -256,4 +256,32 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
       __resetSoundStateForTests();
     }
   });
+
+  it('prioritizes CANCELLED_NOTIFY_MEMBER over earlier WA events and allows retrying failed cancellation WA from OrderQueueRow', async () => {
+    const seeded = createDemoSimulationState(TEST_OPEN_WITA_MS);
+    seeded.settings.wa_auto_cancelled_member = true;
+    const pendingOrder = seeded.orders.find((o) => o.status === 'PENDING')!;
+    // Member lacks phone so CANCELLED_NOTIFY_MEMBER fails immediately while CHECKOUT_NOTIFY_ADMIN is older
+    pendingOrder.member_wa = '';
+    const member = seeded.users.find((u) => u.id === pendingOrder.user_id)!;
+    member.no_wa = '';
+    saveSimState(seeded);
+
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+
+    const pendingCardEl = (await screen.findByText(pendingOrder.order_code)).closest('article')!;
+    await user.click(within(pendingCardEl).getByRole('button', { name: /Batalkan/i }));
+
+    await waitFor(() => {
+      const updatedCard = screen.getByText(pendingOrder.order_code).closest('article')!;
+      expect(within(updatedCard).getByText('WA Gagal')).toBeInTheDocument();
+      expect(
+        within(updatedCard).getByRole('button', {
+          name: new RegExp(`Kirim Ulang WA ${pendingOrder.order_code}`, 'i'),
+        }),
+      ).toBeEnabled();
+    });
+  });
 });

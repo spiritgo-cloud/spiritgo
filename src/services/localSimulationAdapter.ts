@@ -25,11 +25,11 @@ import {
 } from '../utils/officialCategories';
 import {
   computePickupExpiryIso,
-  deriveFallbackCheckoutTimes,
   formatMonthlyOrderCode,
   getWitaDateParts,
-  normalizeTime24,
+  normalizeStoreSettings,
   resolveNextPreviousPrice,
+  validateCheckoutEligibility,
   validateCheckoutWindow,
 } from '../utils/formatters';
 
@@ -68,15 +68,21 @@ function createDefaultWaBridgeStatus(nowIso: string): WaBridgeStatus {
   };
 }
 
-function createOrderOutboxPayload(order: Order, storeName: string): Record<string, unknown> {
+function createOrderOutboxPayload(
+  order: Order,
+  storeName: string,
+  pickupLocation = 'Loket Koperasi',
+): Record<string, unknown> {
   return {
     order_code: order.order_code,
     store_name: storeName,
+    pickup_location: pickupLocation,
     member_name: order.member_name ?? 'Anggota',
     member_nik: order.member_nik ?? '-',
     total_harga: order.total_harga,
     notes: order.notes ?? '',
     expires_at: order.expires_at,
+    cancelled_by: order.cancelled_by ?? undefined,
     item_count: order.items.reduce((sum, item) => sum + item.qty, 0),
     items: order.items.map((item) => ({
       nama: item.nama_barang_snapshot,
@@ -92,6 +98,7 @@ function appendSimOutboxIfAbsent(
   params: {
     order: Order;
     storeName: string;
+    pickupLocation?: string;
     eventType: WaEventType;
     targetUserId: string | null;
     targetPhone: string;
@@ -112,7 +119,7 @@ function appendSimOutboxIfAbsent(
     event_type: params.eventType,
     target_user_id: params.targetUserId,
     target_phone: phone,
-    payload: createOrderOutboxPayload(params.order, params.storeName),
+    payload: createOrderOutboxPayload(params.order, params.storeName, params.pickupLocation),
     message_body: null,
     status: hasPhone ? 'PENDING' : 'FAILED',
     attempts: hasPhone ? 0 : 3,
@@ -134,7 +141,9 @@ function skipPendingOutboxForOrder(
 ): WaOutboxItem[] {
   if (orderIds.size === 0) return outbox;
   return outbox.map((item) =>
-    orderIds.has(item.order_id) && (item.status === 'PENDING' || item.status === 'FAILED')
+    orderIds.has(item.order_id) &&
+    (item.event_type === 'CHECKOUT_NOTIFY_ADMIN' || item.event_type === 'READY_NOTIFY_MEMBER') &&
+    (item.status === 'PENDING' || item.status === 'FAILED')
       ? { ...item, status: 'SKIPPED', last_error: reason, updated_at: nowIso }
       : item,
   );
@@ -448,21 +457,10 @@ export function createDemoSimulationState(nowMs: number = Date.now()): Simulatio
     },
   ];
 
-  const settings: StoreSettings = {
+  const settings: StoreSettings = normalizeStoreSettings({
     id: 1,
-    store_name: 'Koperasi Karyawan Spirit',
-    admin_wa_number: '6287771998277',
-    pickup_expiry_minutes: 120,
-    opening_time: '08:00',
-    closing_time: '17:00',
-    checkout_start_time: '07:00',
-    checkout_end_time: '16:30',
-    is_preorder_open: true,
-    wa_auto_checkout_kasir: true,
-    wa_auto_ready_member: true,
-    wa_speed_preset: 'NORMAL',
     updated_at: now.toISOString(),
-  };
+  });
 
   const stockImports: StockImportLog[] = [
     {
@@ -592,25 +590,12 @@ export function loadSimState(): SimulationState {
         return p;
       });
     }
-    if (parsed.settings && !parsed.settings.opening_time) {
-      parsed.settings.opening_time = '08:00';
-      mutated = true;
-    }
-    if (
-      parsed.settings &&
-      (!parsed.settings.checkout_start_time || !parsed.settings.checkout_end_time)
-    ) {
-      const fallbackCheckout = deriveFallbackCheckoutTimes(
-        parsed.settings.opening_time ?? '08:00',
-        parsed.settings.closing_time ?? '17:00',
-      );
-      parsed.settings.checkout_start_time = parsed.settings.checkout_start_time
-        ? normalizeTime24(parsed.settings.checkout_start_time, fallbackCheckout.startHhmm)
-        : fallbackCheckout.startHhmm;
-      parsed.settings.checkout_end_time = parsed.settings.checkout_end_time
-        ? normalizeTime24(parsed.settings.checkout_end_time, fallbackCheckout.endHhmm)
-        : fallbackCheckout.endHhmm;
-      mutated = true;
+    if (parsed.settings) {
+      const normalized = normalizeStoreSettings(parsed.settings);
+      if (JSON.stringify(normalized) !== JSON.stringify(parsed.settings)) {
+        parsed.settings = normalized;
+        mutated = true;
+      }
     }
     if (!parsed.orderPeriodYm) {
       const currentPeriod = getWitaDateParts().periodYm;
@@ -914,12 +899,29 @@ export function simExpireOverdueOrders(
   });
 
   if (expiredCount === 0) return { state, expiredCount: 0 };
-  const waOutbox = skipPendingOutboxForOrder(
+  let waOutbox = skipPendingOutboxForOrder(
     state.waOutbox ?? [],
     expiredOrderIds,
     'Pesanan otomatis kadaluarsa.',
     nowIso,
   );
+  if (state.settings.wa_auto_expired_member) {
+    for (const order of orders) {
+      if (!expiredOrderIds.has(order.id)) continue;
+      const member = state.users.find((u) => u.id === order.user_id);
+      const phone = order.member_wa ?? member?.no_wa ?? '';
+      waOutbox = appendSimOutboxIfAbsent(waOutbox, {
+        order,
+        storeName: state.settings.store_name,
+        pickupLocation: state.settings.pickup_location_note,
+        eventType: 'EXPIRED_NOTIFY_MEMBER',
+        targetUserId: order.user_id,
+        targetPhone: phone,
+        emptyPhoneError: 'Nomor WA anggota belum diisi di Data Anggota.',
+        nowIso,
+      });
+    }
+  }
   const next = { ...state, products, orders, waOutbox };
   saveSimState(next);
   return { state: next, expiredCount };
@@ -941,6 +943,21 @@ export function simCheckoutOrder(
   }
   if (cartItems.length === 0) {
     throw new Error('Keranjang belanja masih kosong.');
+  }
+
+  const activeMemberOrdersCount = state.orders.filter(
+    (o) => o.user_id === user.id && (o.status === 'PENDING' || o.status === 'SIAP_DIAMBIL'),
+  ).length;
+  const activeLimitCheck = validateCheckoutEligibility(
+    {
+      max_active_orders_per_member: state.settings.max_active_orders_per_member,
+      min_order_amount: 0,
+    },
+    activeMemberOrdersCount,
+    0,
+  );
+  if (!activeLimitCheck.allowed) {
+    throw new Error(activeLimitCheck.message);
   }
 
   const products = state.products.map((p) => ({ ...p }));
@@ -983,6 +1000,18 @@ export function simCheckoutOrder(
     });
   }
 
+  const minAmountCheck = validateCheckoutEligibility(
+    {
+      max_active_orders_per_member: 0,
+      min_order_amount: state.settings.min_order_amount,
+    },
+    0,
+    totalHarga,
+  );
+  if (!minAmountCheck.allowed) {
+    throw new Error(minAmountCheck.message);
+  }
+
   const expiresAtIso = computePickupExpiryIso(
     nowMs,
     state.settings.pickup_expiry_minutes,
@@ -1011,6 +1040,7 @@ export function simCheckoutOrder(
       ? appendSimOutboxIfAbsent(state.waOutbox ?? [], {
           order: newOrder,
           storeName: state.settings.store_name,
+          pickupLocation: state.settings.pickup_location_note,
           eventType: 'CHECKOUT_NOTIFY_ADMIN',
           targetUserId: null,
           targetPhone: state.settings.admin_wa_number,
@@ -1090,7 +1120,26 @@ export function simUpdateOrderStatus(
     waOutbox = appendSimOutboxIfAbsent(waOutbox, {
       order: updatedOrder,
       storeName: state.settings.store_name,
+      pickupLocation: state.settings.pickup_location_note,
       eventType: 'READY_NOTIFY_MEMBER',
+      targetUserId: updatedOrder.user_id,
+      targetPhone: phone,
+      emptyPhoneError: 'Nomor WA anggota belum diisi di Data Anggota.',
+      nowIso,
+    });
+  }
+  if (
+    newStatus === 'DIBATALKAN' &&
+    isStaffRole(actor.role) &&
+    state.settings.wa_auto_cancelled_member
+  ) {
+    const member = state.users.find((u) => u.id === updatedOrder.user_id);
+    const phone = updatedOrder.member_wa ?? member?.no_wa ?? '';
+    waOutbox = appendSimOutboxIfAbsent(waOutbox, {
+      order: updatedOrder,
+      storeName: state.settings.store_name,
+      pickupLocation: state.settings.pickup_location_note,
+      eventType: 'CANCELLED_NOTIFY_MEMBER',
       targetUserId: updatedOrder.user_id,
       targetPhone: phone,
       emptyPhoneError: 'Nomor WA anggota belum diisi di Data Anggota.',
@@ -1116,8 +1165,19 @@ export function simRetryWaOutboxItem(
   if (!existing) throw new Error('Data antrean WhatsApp tidak ditemukan.');
 
   const order = state.orders.find((o) => o.id === existing.order_id);
-  if (order && ['SELESAI', 'DIBATALKAN', 'KADALUARSA'].includes(order.status)) {
+  if (
+    order &&
+    (existing.event_type === 'CHECKOUT_NOTIFY_ADMIN' ||
+      existing.event_type === 'READY_NOTIFY_MEMBER') &&
+    ['SELESAI', 'DIBATALKAN', 'KADALUARSA'].includes(order.status)
+  ) {
     throw new Error(`Pesanan sudah berstatus final (${order.status}). Tidak dapat dikirim ulang.`);
+  }
+  if (order && existing.event_type === 'CANCELLED_NOTIFY_MEMBER' && order.status !== 'DIBATALKAN') {
+    throw new Error(`Status pesanan tidak lagi Dibatalkan (${order.status}).`);
+  }
+  if (order && existing.event_type === 'EXPIRED_NOTIFY_MEMBER' && order.status !== 'KADALUARSA') {
+    throw new Error(`Status pesanan tidak lagi Kadaluarsa (${order.status}).`);
   }
 
   const freshPhone =

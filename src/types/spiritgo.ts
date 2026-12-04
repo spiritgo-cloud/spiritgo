@@ -85,22 +85,32 @@ export interface Order {
   items: OrderItem[];
 }
 
-export type WaEventType = 'CHECKOUT_NOTIFY_ADMIN' | 'READY_NOTIFY_MEMBER';
+export type WaEventType =
+  | 'CHECKOUT_NOTIFY_ADMIN'
+  | 'READY_NOTIFY_MEMBER'
+  | 'CANCELLED_NOTIFY_MEMBER'
+  | 'EXPIRED_NOTIFY_MEMBER';
 
 export type WaOutboxStatus = 'PENDING' | 'PROCESSING' | 'SENT' | 'FAILED' | 'SKIPPED';
 
 export type WaSpeedPreset = 'NORMAL' | 'SANTAI';
+
+export type StockDisplayMode = 'exact' | 'safe_status';
+
+export type PosPriceRoundingStep = 0 | 100 | 500 | 1000;
 
 export type WaBridgeConnectionState = 'CONNECTED' | 'WAITING_QR' | 'DISCONNECTED';
 
 export interface OrderOutboxPayload {
   order_code?: string;
   store_name?: string;
+  pickup_location?: string;
   member_name?: string;
   member_nik?: string;
   total_harga?: number;
   notes?: string;
   expires_at?: string;
+  cancelled_by?: string;
   item_count?: number;
   items?: Array<{ nama: string; kategori?: string; qty: number; harga?: number }>;
 }
@@ -144,9 +154,27 @@ export interface StoreSettings {
   checkout_start_time?: string;
   checkout_end_time?: string;
   is_preorder_open: boolean;
+  operating_days?: number[];
+  holiday_message?: string;
+  preorder_closed_message?: string;
+  store_announcement?: string;
+  max_active_orders_per_member?: number;
+  min_order_amount?: number;
+  low_stock_threshold?: number;
+  pos_default_cost_margin_percent?: number;
+  pos_preserve_existing_price?: boolean;
+  pos_price_rounding_step?: PosPriceRoundingStep;
+  min_promo_discount_percent?: number;
+  stock_display_mode?: StockDisplayMode;
   wa_auto_checkout_kasir?: boolean;
   wa_auto_ready_member?: boolean;
+  wa_auto_cancelled_member?: boolean;
+  wa_auto_expired_member?: boolean;
+  wa_inbound_autoreply_enabled?: boolean;
+  wa_inbound_cooldown_hours?: number;
   wa_speed_preset?: WaSpeedPreset;
+  pickup_location_note?: string;
+  webapp_origin_url?: string;
   updated_at: string;
 }
 

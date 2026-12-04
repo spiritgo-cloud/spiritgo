@@ -94,6 +94,10 @@ export function CatalogView({
 
   const cartQtyMap = useMemo(() => new Map(cart.map((c) => [c.kode_barang, c.qty])), [cart]);
 
+  const lowStockThreshold = Math.max(1, settings.low_stock_threshold ?? 5);
+  const minPromoDiscountPercent = Math.max(1, settings.min_promo_discount_percent ?? 1);
+  const stockDisplayMode = settings.stock_display_mode ?? 'exact';
+
   const filteredProducts = useMemo(
     () =>
       filterAndSortCatalogProducts(products, {
@@ -103,8 +107,19 @@ export function CatalogView({
         categoryMap,
         includeOutOfStock: showOutOfStockProducts,
         prioritizePriceDrops: selectedCategoryId === 'ALL',
+        lowStockThreshold,
+        minPromoDiscountPercent,
       }),
-    [categoryMap, products, searchQuery, selectedCategoryId, showOutOfStockProducts, sortMode],
+    [
+      categoryMap,
+      lowStockThreshold,
+      minPromoDiscountPercent,
+      products,
+      searchQuery,
+      selectedCategoryId,
+      showOutOfStockProducts,
+      sortMode,
+    ],
   );
 
   const hiddenOutOfStockSearchCount = useMemo(() => {
@@ -182,6 +197,15 @@ export function CatalogView({
           </button>
         )}
       </section>
+
+      {settings.store_announcement?.trim() && (
+        <div
+          role="status"
+          className="rounded-xl border border-[#f5dca8] bg-[#fff6e5] px-4 py-2.5 text-xs font-medium text-[#945300]"
+        >
+          {settings.store_announcement.trim()}
+        </div>
+      )}
 
       {/* Freeze Panes Toolbar: Search + Sort + Mobile Category Sheet Trigger */}
       <div className="sticky top-[60px] z-20 -mx-4 space-y-2 border-b border-hairline bg-paper-white px-4 py-2.5 sm:-mx-5 sm:px-5">
@@ -470,8 +494,11 @@ export function CatalogView({
             >
               {filteredProducts.map((prod) => {
                 const cat = categoryMap.get(prod.category_id);
-                const stockMeta = getStockStatusMeta(prod.stok_tersedia);
-                const priceDropMeta = getProductPriceDropMeta(prod);
+                const stockMeta = getStockStatusMeta(prod.stok_tersedia, {
+                  lowStockThreshold,
+                  displayMode: stockDisplayMode,
+                });
+                const priceDropMeta = getProductPriceDropMeta(prod, minPromoDiscountPercent);
                 const qtyInCart = cartQtyMap.get(prod.kode_barang) ?? 0;
 
                 return (
@@ -712,6 +739,9 @@ export function CatalogView({
           product={detailProduct}
           category={categoryMap.get(detailProduct.category_id)}
           storeName={settings.store_name}
+          lowStockThreshold={lowStockThreshold}
+          stockDisplayMode={stockDisplayMode}
+          minPromoDiscountPercent={minPromoDiscountPercent}
           onClose={() => setDetailProduct(null)}
           onAddToCart={(code, qty) => addToCart(code, qty)}
         />

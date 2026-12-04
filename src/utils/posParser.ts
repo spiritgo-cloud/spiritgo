@@ -1,4 +1,10 @@
-import { PosImportPreviewRow, PosPriceSource, PosRawRow, Product } from '../types/spiritgo';
+import {
+  PosImportPreviewRow,
+  PosPriceRoundingStep,
+  PosPriceSource,
+  PosRawRow,
+  Product,
+} from '../types/spiritgo';
 
 const CODE_KEYS = [
   'kode_barang',
@@ -232,11 +238,21 @@ export function buildPosPreviewRows(
  */
 export function applyPosPricingPolicy(
   rows: PosImportPreviewRow[],
-  options: { preserveExistingSellingPrice: boolean; costMarginPercent: number },
+  options: {
+    preserveExistingSellingPrice: boolean;
+    costMarginPercent: number;
+    priceRoundingStep?: PosPriceRoundingStep;
+  },
 ): PosImportPreviewRow[] {
   const safeMargin = Number.isFinite(options.costMarginPercent)
     ? Math.max(0, options.costMarginPercent)
     : 0;
+  const roundingStep =
+    options.priceRoundingStep === 100 ||
+    options.priceRoundingStep === 500 ||
+    options.priceRoundingStep === 1000
+      ? options.priceRoundingStep
+      : 0;
 
   return rows.map((row) => {
     if (row.action === 'invalid' || row.priceSource !== 'cost') {
@@ -252,9 +268,12 @@ export function applyPosPricingPolicy(
       return { ...row, harga_satuan: row.prevHarga };
     }
 
+    const markedUp = baseCost * (1 + safeMargin / 100);
+    const harga_satuan =
+      roundingStep > 0 ? Math.ceil(markedUp / roundingStep) * roundingStep : Math.round(markedUp);
     return {
       ...row,
-      harga_satuan: Math.round(baseCost * (1 + safeMargin / 100)),
+      harga_satuan,
     };
   });
 }

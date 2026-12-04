@@ -217,12 +217,17 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     await user.click(within(adminNav).getByRole('button', { name: /Pengaturan Toko/i }));
 
     expect(
-      await screen.findByRole('heading', { name: /Identitas & Kontak WhatsApp/i }),
+      await screen.findByRole('heading', { name: /Identitas, Kontak & Loket Pengambilan/i }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: /Jam Operasional WITA & Batas Pengambilan/i }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Status Layanan Pre-Order/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /Status Layanan Pre-Order & Batas Checkout/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /Katalog, Tampilan Stok & Default Import POS/i }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: /Volume Suara Notifikasi Kasir/i }),
     ).toBeInTheDocument();
@@ -303,24 +308,32 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     await user.selectOptions(checkoutEndMinuteSelect, '30');
     expect(screen.getByText(/06:00–18:30 WITA/i)).toBeInTheDocument();
 
-    const expirySelect = screen.getByLabelText(
-      /Batas Waktu Pengambilan \(Jam\)/i,
-    ) as HTMLSelectElement;
+    const expirySelect = screen.getByLabelText(/Batas Waktu Pengambilan/i) as HTMLSelectElement;
     expect(Array.from(expirySelect.options).map((o) => o.value)).toEqual([
-      '1',
-      '2',
-      '3',
-      '4',
-      '5',
-      '6',
-      '7',
-      '8',
-      '9',
-      '10',
-      '11',
-      '12',
+      '30',
+      '60',
+      '90',
+      '120',
+      '180',
+      '240',
+      '300',
+      '360',
+      '420',
+      '480',
+      '540',
+      '600',
+      '660',
+      '720',
     ]);
-    await user.selectOptions(expirySelect, '3');
+    await user.selectOptions(expirySelect, '90');
+
+    const lowStockInput = screen.getByLabelText(/Ambang Batas Stok Menipis/i);
+    await user.clear(lowStockInput);
+    await user.type(lowStockInput, '8');
+
+    const pickupLocInput = screen.getByLabelText(/Lokasi Loket & Info Pengambilan/i);
+    await user.clear(pickupLocInput);
+    await user.type(pickupLocInput, 'Loket Koperasi Lt. 2');
 
     const preorderCheckbox = screen.getByRole('checkbox', { name: /Status Layanan Pre-Order/i });
     expect(preorderCheckbox).toBeChecked();
@@ -337,7 +350,11 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
       'Koperasi Spirit Sejahtera',
     );
     expect(screen.getByLabelText(/Nomor WhatsApp Admin Kasir/i)).toHaveValue('6281122334455');
-    expect(screen.getByLabelText(/Batas Waktu Pengambilan \(Jam\)/i)).toHaveValue('3');
+    expect(screen.getByLabelText(/Lokasi Loket & Info Pengambilan/i)).toHaveValue(
+      'Loket Koperasi Lt. 2',
+    );
+    expect(screen.getByLabelText(/Batas Waktu Pengambilan/i)).toHaveValue('90');
+    expect(screen.getByLabelText(/Ambang Batas Stok Menipis/i)).toHaveValue(8);
     expect(screen.getByLabelText(/Jam Mulai Checkout \(WITA, 24 Jam\) \(Jam 24h\)/i)).toHaveValue(
       '06',
     );
@@ -348,7 +365,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
       '30',
     );
     expect(screen.getByRole('checkbox', { name: /Status Layanan Pre-Order/i })).not.toBeChecked();
-  });
+  }, 15_000);
 
   it('shows active storage mode, live record counts, and updates counts on maintenance actions in Pengaturan Database', async () => {
     const user = userEvent.setup();
@@ -492,13 +509,17 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     await user.click(await screen.findByRole('button', { name: /Kasir · NIK 90002/i }));
     const staffNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
 
-    // 1. Kasir cannot access Pengaturan Database sub-tab, but CAN access WhatsApp Otomatis tab
+    // 1. Kasir cannot access Pengaturan Database, Admin-only identity inputs are locked, but operational settings CAN be saved
     await user.click(within(staffNav).getByRole('button', { name: /Pengaturan Toko/i }));
     expect(screen.queryByRole('tab', { name: /Pengaturan Database/i })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /WhatsApp Otomatis/i })).toBeInTheDocument();
-    const nameInput = screen.getByLabelText(/Nama Koperasi \/ Toko/i);
-    await user.clear(nameInput);
-    await user.type(nameInput, 'Koperasi Spirit Kasir');
+    expect(screen.getByLabelText(/Nama Koperasi \/ Toko/i)).toBeDisabled();
+    expect(screen.getByLabelText(/Nomor WhatsApp Admin Kasir/i)).toBeDisabled();
+    expect(screen.getByLabelText(/URL Domain Web Kasir/i)).toBeDisabled();
+
+    const pickupLocInput = screen.getByLabelText(/Lokasi Loket & Info Pengambilan/i);
+    await user.clear(pickupLocInput);
+    await user.type(pickupLocInput, 'Loket Samping Gudang');
     await user.click(screen.getByRole('button', { name: /Simpan Pengaturan/i }));
     expect(await screen.findByText(/Pengaturan toko disimpan\./i)).toBeInTheDocument();
 
@@ -591,8 +612,14 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     ).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText(/Preset Kecepatan Pengiriman/i), 'SANTAI');
+    const cancelledToggle = screen.getByLabelText(/Notif Dibatalkan Kasir ke Anggota/i);
+    expect(cancelledToggle).not.toBeChecked();
+    await user.click(cancelledToggle);
+    await user.selectOptions(screen.getByLabelText(/Cooldown Auto-Reply per Pengirim/i), '12');
     await user.click(screen.getByRole('button', { name: /Simpan Pengaturan WhatsApp/i }));
     expect(loadSimState().settings.wa_speed_preset).toBe('SANTAI');
+    expect(loadSimState().settings.wa_auto_cancelled_member).toBe(true);
+    expect(loadSimState().settings.wa_inbound_cooldown_hours).toBe(12);
 
     // Retry failed outbox item resets attempts to 0 and status to PENDING
     const logRegion = screen.getByRole('region', { name: /Log Antrean WhatsApp Terakhir/i });
@@ -612,5 +639,24 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     await waitFor(() => {
       expect(loadSimState().waBridgeStatus.command).toBe('LOGOUT');
     });
+  });
+
+  it('reflects store_name, store_announcement banner, and safe_status stock display on Member Catalog', async () => {
+    const seeded = loadSimState();
+    seeded.settings.store_name = 'Koperasi Maju Jaya';
+    seeded.settings.store_announcement = 'Promo gajian: diskon minyak goreng minggu ini!';
+    seeded.settings.stock_display_mode = 'safe_status';
+    seeded.settings.low_stock_threshold = 5;
+    saveSimState(seeded);
+
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+
+    expect(
+      await screen.findByRole('heading', { name: /Belanja Koperasi Maju Jaya/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Promo gajian: diskon minyak goreng minggu ini!/i)).toBeInTheDocument();
+    expect(screen.getAllByText('Tersedia').length).toBeGreaterThanOrEqual(1);
   });
 });

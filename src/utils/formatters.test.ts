@@ -34,6 +34,7 @@ import {
   summarizeArchivedOrders,
   summarizeCatalogCategories,
   validateAdminWaNumber,
+  validateCheckoutEligibility,
   validateCheckoutWindow,
 } from './formatters';
 import { Order, Product } from '../types/spiritgo';
@@ -376,6 +377,71 @@ describe('formatters', () => {
     expect(
       validateCheckoutWindow(customSettings, Date.parse('2026-11-28T21:16:00+08:00')).allowed,
     ).toBe(false);
+
+    // Operating days holiday guard (2026-11-28 is Saturday dow=6)
+    const holidayCheck = validateCheckoutWindow(
+      {
+        ...customSettings,
+        operating_days: [1, 2, 3, 4, 5],
+        holiday_message: 'Tutup hari Sabtu & Minggu.',
+      },
+      Date.parse('2026-11-28T10:00:00+08:00'),
+    );
+    expect(holidayCheck.allowed).toBe(false);
+    expect(holidayCheck.reason).toBe('HOLIDAY');
+    expect(holidayCheck.message).toBe('Tutup hari Sabtu & Minggu.');
+
+    // Custom closed message, pickup duration formatting, stock threshold/mode, promo min %, & eligibility
+    const closedCheck = validateCheckoutWindow(
+      {
+        ...customSettings,
+        is_preorder_open: false,
+        preorder_closed_message: 'Sedang stock opname.',
+      },
+      Date.parse('2026-11-28T10:00:00+08:00'),
+    );
+    expect(closedCheck.message).toBe('Sedang stock opname.');
+
+    expect(formatPickupDurationLabel(30)).toBe('30 menit');
+    expect(formatPickupDurationLabel(90)).toBe('1 jam 30 menit');
+
+    expect(
+      getStockStatusMeta(10, { lowStockThreshold: 12, displayMode: 'safe_status' }).label,
+    ).toBe('Sisa 10');
+    expect(getStockStatusMeta(20, { lowStockThreshold: 5, displayMode: 'safe_status' }).label).toBe(
+      'Tersedia',
+    );
+
+    expect(
+      getProductPriceDropMeta({ harga_satuan: 9600, harga_sebelumnya: 10000, stok_tersedia: 5 }, 10)
+        .hasPriceDrop,
+    ).toBe(false);
+    expect(
+      getProductPriceDropMeta({ harga_satuan: 8500, harga_sebelumnya: 10000, stok_tersedia: 5 }, 10)
+        .discountPercent,
+    ).toBe(15);
+
+    expect(
+      validateCheckoutEligibility(
+        { max_active_orders_per_member: 2, min_order_amount: 20000 },
+        2,
+        50000,
+      ).allowed,
+    ).toBe(false);
+    expect(
+      validateCheckoutEligibility(
+        { max_active_orders_per_member: 2, min_order_amount: 20000 },
+        1,
+        15000,
+      ).allowed,
+    ).toBe(false);
+    expect(
+      validateCheckoutEligibility(
+        { max_active_orders_per_member: 2, min_order_amount: 20000 },
+        1,
+        25000,
+      ).allowed,
+    ).toBe(true);
   });
 
   it('sorts admin queue FIFO for active orders (oldest first) and newest first for completed/closed history', () => {

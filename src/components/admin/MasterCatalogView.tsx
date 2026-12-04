@@ -104,6 +104,7 @@ export function MasterCatalogView() {
     user,
     categories,
     products,
+    settings,
     saveProductItem,
     bulkUploadPhotos,
     bulkAssignProducts,
@@ -274,6 +275,9 @@ export function MasterCatalogView() {
     }
   }
 
+  const lowStockThreshold = Math.max(1, settings.low_stock_threshold ?? 5);
+  const minPromoDiscountPercent = Math.max(1, settings.min_promo_discount_percent ?? 1);
+
   const filteredProducts = useMemo(
     () =>
       filterAndSortCatalogProducts(products, {
@@ -282,8 +286,10 @@ export function MasterCatalogView() {
         stockFilter,
         categoryMap: catMap,
         includeInactive: true,
+        lowStockThreshold,
+        minPromoDiscountPercent,
       }),
-    [catFilter, catMap, products, search, stockFilter],
+    [catFilter, catMap, lowStockThreshold, minPromoDiscountPercent, products, search, stockFilter],
   );
 
   const stockCounts = useMemo(() => {
@@ -295,7 +301,7 @@ export function MasterCatalogView() {
         outOfStock += 1;
       } else {
         available += 1;
-        if (p.stok_tersedia <= 5) {
+        if (p.stok_tersedia <= lowStockThreshold) {
           low += 1;
         }
       }
@@ -306,7 +312,7 @@ export function MasterCatalogView() {
       low,
       outOfStock,
     };
-  }, [products]);
+  }, [lowStockThreshold, products]);
 
   const productCountByCat = useMemo(() => {
     const counts = new Map<string, number>();
@@ -498,7 +504,9 @@ export function MasterCatalogView() {
               >
                 <option value="all">Semua Stok ({stockCounts.all})</option>
                 <option value="available">Tersedia (&gt; 0) ({stockCounts.available})</option>
-                <option value="low">Menipis (1–5) ({stockCounts.low})</option>
+                <option value="low">
+                  Menipis (1–{lowStockThreshold}) ({stockCounts.low})
+                </option>
                 <option value="out_of_stock">Stok 0 (Habis) ({stockCounts.outOfStock})</option>
               </select>
             </div>
@@ -615,8 +623,10 @@ export function MasterCatalogView() {
                 )}
                 {filteredProducts.map((prod) => {
                   const cat = catMap.get(prod.category_id);
-                  const stockMeta = getStockStatusMeta(prod.stok_tersedia);
-                  const priceDropMeta = getProductPriceDropMeta(prod);
+                  const stockMeta = getStockStatusMeta(prod.stok_tersedia, {
+                    lowStockThreshold,
+                  });
+                  const priceDropMeta = getProductPriceDropMeta(prod, minPromoDiscountPercent);
                   const checked = selectedCodes.includes(prod.kode_barang);
 
                   return (

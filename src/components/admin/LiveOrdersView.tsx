@@ -40,6 +40,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
   const {
     orders,
     products,
+    settings,
     waOutbox,
     waBridgeStatus,
     loadingData,
@@ -96,17 +97,21 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
     }
   }, [highlightedOrderCode, partition.archivedOrders, partition.liveItems]);
 
+  const lowStockThreshold = Math.max(1, settings.low_stock_threshold ?? 5);
+
   const stats = useMemo(() => {
     const pending = partition.liveItems.filter((item) => item.order.status === 'PENDING').length;
     const ready = partition.liveItems.filter((item) => item.order.status === 'SIAP_DIAMBIL').length;
-    const lowStock = products.filter((p) => p.is_active && p.stok_tersedia <= 5).length;
+    const lowStock = products.filter(
+      (p) => p.is_active && p.stok_tersedia <= lowStockThreshold,
+    ).length;
     return {
       pending,
       ready,
       done: partition.currentMonthDoneCount,
       lowStock,
     };
-  }, [partition.currentMonthDoneCount, partition.liveItems, products]);
+  }, [lowStockThreshold, partition.currentMonthDoneCount, partition.liveItems, products]);
 
   const filteredLiveItems = useMemo(() => {
     return partition.liveItems.filter(({ order }) => {

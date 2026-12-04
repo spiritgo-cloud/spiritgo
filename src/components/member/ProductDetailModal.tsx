@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Minus, Plus, ShoppingCart, X } from 'lucide-react';
-import { Category, Product } from '../../types/spiritgo';
+import { Category, Product, StockDisplayMode } from '../../types/spiritgo';
 import {
   formatRupiah,
   getProductDetailDescription,
@@ -13,19 +13,28 @@ export function ProductDetailModal({
   product,
   category,
   storeName,
+  lowStockThreshold,
+  stockDisplayMode,
+  minPromoDiscountPercent,
   onClose,
   onAddToCart,
 }: {
   product: Product;
   category?: Category;
   storeName?: string;
+  lowStockThreshold?: number;
+  stockDisplayMode?: StockDisplayMode;
+  minPromoDiscountPercent?: number;
   onClose: () => void;
   onAddToCart: (kodeBarang: string, qty: number) => void;
 }) {
   const [qty, setQty] = useState(1);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
-  const stockMeta = getStockStatusMeta(product.stok_tersedia);
-  const priceDropMeta = getProductPriceDropMeta(product);
+  const stockMeta = getStockStatusMeta(product.stok_tersedia, {
+    lowStockThreshold,
+    displayMode: stockDisplayMode,
+  });
+  const priceDropMeta = getProductPriceDropMeta(product, minPromoDiscountPercent);
 
   useEffect(() => {
     closeBtnRef.current?.focus();

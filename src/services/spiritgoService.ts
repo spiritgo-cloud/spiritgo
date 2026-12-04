@@ -29,9 +29,11 @@ import {
   isStaffRole,
 } from '../utils/permissions';
 import {
-  deriveFallbackCheckoutTimes,
   nikToInternalEmail,
-  normalizeTime24,
+  normalizeLowStockThreshold,
+  normalizeMinPromoDiscountPercent,
+  normalizeOperatingDays,
+  normalizeStoreSettings,
   resolveNextPreviousPrice,
   validateAdminWaNumber,
 } from '../utils/formatters';
@@ -263,28 +265,7 @@ export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayloa
   });
 
   const rawSettings = settingsRes.data as Partial<StoreSettings> | null;
-  const openingTime = normalizeTime24(rawSettings?.opening_time, '08:00');
-  const closingTime = normalizeTime24(rawSettings?.closing_time, '17:00');
-  const fallbackCheckout = deriveFallbackCheckoutTimes(openingTime, closingTime);
-  const normalizedSettings: StoreSettings = {
-    id: rawSettings?.id ?? 1,
-    store_name: rawSettings?.store_name ?? 'Koperasi Karyawan Spirit',
-    admin_wa_number: rawSettings?.admin_wa_number ?? '6287771998277',
-    pickup_expiry_minutes: rawSettings?.pickup_expiry_minutes ?? 120,
-    opening_time: openingTime,
-    closing_time: closingTime,
-    checkout_start_time: rawSettings?.checkout_start_time
-      ? normalizeTime24(rawSettings.checkout_start_time, fallbackCheckout.startHhmm)
-      : fallbackCheckout.startHhmm,
-    checkout_end_time: rawSettings?.checkout_end_time
-      ? normalizeTime24(rawSettings.checkout_end_time, fallbackCheckout.endHhmm)
-      : fallbackCheckout.endHhmm,
-    is_preorder_open: rawSettings?.is_preorder_open ?? true,
-    wa_auto_checkout_kasir: rawSettings?.wa_auto_checkout_kasir ?? true,
-    wa_auto_ready_member: rawSettings?.wa_auto_ready_member ?? true,
-    wa_speed_preset: rawSettings?.wa_speed_preset ?? 'NORMAL',
-    updated_at: rawSettings?.updated_at ?? new Date().toISOString(),
-  };
+  const normalizedSettings = normalizeStoreSettings(rawSettings);
 
   return {
     categories: upgradeLegacyCategoryOrder((catRes.data ?? []) as Category[]).categories,
@@ -979,7 +960,22 @@ export async function toggleMemberActive(
   );
 }
 
-export async function updateStoreSettings(patch: Partial<StoreSettings>): Promise<void> {
+export async function updateStoreSettings(
+  patch: Partial<StoreSettings>,
+  actorRole?: UserRole,
+): Promise<void> {
+  if (actorRole !== undefined && !isAdminOnlyRole(actorRole)) {
+    if (
+      patch.store_name !== undefined ||
+      patch.admin_wa_number !== undefined ||
+      patch.webapp_origin_url !== undefined
+    ) {
+      throw new Error(
+        'Hanya Admin yang dapat mengubah nama toko, nomor WA kasir, atau domain aplikasi.',
+      );
+    }
+  }
+
   const sanitizedPatch: Partial<StoreSettings> = { ...patch };
   if (sanitizedPatch.store_name !== undefined) {
     const cleanName = sanitizedPatch.store_name.trim();
@@ -995,15 +991,45 @@ export async function updateStoreSettings(patch: Partial<StoreSettings>): Promis
     }
     sanitizedPatch.admin_wa_number = waCheck.normalized;
   }
+  if (sanitizedPatch.webapp_origin_url !== undefined) {
+    const rawOrigin = sanitizedPatch.webapp_origin_url.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(rawOrigin)) {
+      throw new Error('URL Domain WebApp harus diawali http:// atau https:// dan valid.');
+    }
+    sanitizedPatch.webapp_origin_url = rawOrigin;
+  }
+  if (sanitizedPatch.operating_days !== undefined) {
+    if (
+      !Array.isArray(sanitizedPatch.operating_days) ||
+      sanitizedPatch.operating_days.length === 0
+    ) {
+      throw new Error('Pilih minimal 1 hari operasional dalam seminggu.');
+    }
+    sanitizedPatch.operating_days = normalizeOperatingDays(sanitizedPatch.operating_days);
+  }
+  if (sanitizedPatch.low_stock_threshold !== undefined) {
+    sanitizedPatch.low_stock_threshold = normalizeLowStockThreshold(
+      sanitizedPatch.low_stock_threshold,
+    );
+  }
+  if (sanitizedPatch.min_promo_discount_percent !== undefined) {
+    sanitizedPatch.min_promo_discount_percent = normalizeMinPromoDiscountPercent(
+      sanitizedPatch.min_promo_discount_percent,
+    );
+  }
+  if (sanitizedPatch.pickup_location_note !== undefined) {
+    sanitizedPatch.pickup_location_note =
+      sanitizedPatch.pickup_location_note.trim() || 'Loket Koperasi';
+  }
 
   const sb = getSupabaseClient();
   if (!sb) {
     const state = loadSimState();
-    state.settings = {
+    state.settings = normalizeStoreSettings({
       ...state.settings,
       ...sanitizedPatch,
       updated_at: new Date().toISOString(),
-    };
+    });
     saveSimState(state);
     return;
   }

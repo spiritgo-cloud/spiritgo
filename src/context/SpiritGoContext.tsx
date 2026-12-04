@@ -33,6 +33,7 @@ import {
   detectAdminOrderTransitions,
   detectMemberOrderTransitions,
   formatPickupDurationLabel,
+  normalizeStoreSettings,
 } from '../utils/formatters';
 import { extractCreatableMembers } from '../utils/memberParser';
 import {
@@ -167,21 +168,9 @@ interface SpiritGoContextValue {
   resetDemo: (includeDemoData?: boolean) => Promise<void>;
 }
 
-const DEFAULT_SETTINGS: StoreSettings = {
+const DEFAULT_SETTINGS: StoreSettings = normalizeStoreSettings({
   id: 1,
-  store_name: 'Koperasi Karyawan Spirit',
-  admin_wa_number: '6287771998277',
-  pickup_expiry_minutes: 120,
-  opening_time: '08:00',
-  closing_time: '17:00',
-  checkout_start_time: '07:00',
-  checkout_end_time: '16:30',
-  is_preorder_open: true,
-  wa_auto_checkout_kasir: true,
-  wa_auto_ready_member: true,
-  wa_speed_preset: 'NORMAL',
-  updated_at: new Date().toISOString(),
-};
+});
 
 const SpiritGoContext = createContext<SpiritGoContextValue | null>(null);
 
@@ -968,7 +957,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
 
   const saveSettings = useCallback(
     async (patch: Partial<StoreSettings>) => {
-      await svc.updateStoreSettings(patch);
+      await svc.updateStoreSettings(patch, user?.role);
       if (user) {
         const changes: string[] = [];
         if (patch.store_name && patch.store_name !== settings.store_name) {
@@ -976,6 +965,21 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
         }
         if (patch.admin_wa_number && patch.admin_wa_number !== settings.admin_wa_number) {
           changes.push(`WA kasir -> ${patch.admin_wa_number}`);
+        }
+        if (patch.webapp_origin_url && patch.webapp_origin_url !== settings.webapp_origin_url) {
+          changes.push(`domain webapp -> ${patch.webapp_origin_url}`);
+        }
+        if (
+          patch.pickup_location_note !== undefined &&
+          patch.pickup_location_note !== settings.pickup_location_note
+        ) {
+          changes.push(`lokasi loket -> "${patch.pickup_location_note}"`);
+        }
+        if (
+          patch.operating_days !== undefined &&
+          JSON.stringify(patch.operating_days) !== JSON.stringify(settings.operating_days)
+        ) {
+          changes.push(`hari buka diperbarui (${patch.operating_days.length} hari)`);
         }
         if (patch.opening_time !== undefined && patch.opening_time !== settings.opening_time) {
           changes.push(`jam buka -> ${patch.opening_time}`);
@@ -1008,6 +1012,42 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
           changes.push(patch.is_preorder_open ? 'Pre-Order dibuka' : 'Pre-Order ditutup');
         }
         if (
+          patch.max_active_orders_per_member !== undefined &&
+          patch.max_active_orders_per_member !== settings.max_active_orders_per_member
+        ) {
+          changes.push(`kuota order aktif -> ${patch.max_active_orders_per_member}`);
+        }
+        if (
+          patch.min_order_amount !== undefined &&
+          patch.min_order_amount !== settings.min_order_amount
+        ) {
+          changes.push(`min checkout -> Rp ${patch.min_order_amount}`);
+        }
+        if (
+          patch.low_stock_threshold !== undefined &&
+          patch.low_stock_threshold !== settings.low_stock_threshold
+        ) {
+          changes.push(`ambang stok menipis -> ${patch.low_stock_threshold}`);
+        }
+        if (
+          patch.stock_display_mode !== undefined &&
+          patch.stock_display_mode !== settings.stock_display_mode
+        ) {
+          changes.push(`mode tampil stok -> ${patch.stock_display_mode}`);
+        }
+        if (
+          patch.min_promo_discount_percent !== undefined &&
+          patch.min_promo_discount_percent !== settings.min_promo_discount_percent
+        ) {
+          changes.push(`min diskon promo -> ${patch.min_promo_discount_percent}%`);
+        }
+        if (
+          patch.pos_default_cost_margin_percent !== undefined &&
+          patch.pos_default_cost_margin_percent !== settings.pos_default_cost_margin_percent
+        ) {
+          changes.push(`margin HPP POS -> ${patch.pos_default_cost_margin_percent}%`);
+        }
+        if (
           patch.wa_auto_checkout_kasir !== undefined &&
           patch.wa_auto_checkout_kasir !== settings.wa_auto_checkout_kasir
         ) {
@@ -1018,6 +1058,32 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
           patch.wa_auto_ready_member !== settings.wa_auto_ready_member
         ) {
           changes.push(`WA siap diambil -> ${patch.wa_auto_ready_member ? 'ON' : 'OFF'}`);
+        }
+        if (
+          patch.wa_auto_cancelled_member !== undefined &&
+          patch.wa_auto_cancelled_member !== settings.wa_auto_cancelled_member
+        ) {
+          changes.push(`WA dibatalkan -> ${patch.wa_auto_cancelled_member ? 'ON' : 'OFF'}`);
+        }
+        if (
+          patch.wa_auto_expired_member !== undefined &&
+          patch.wa_auto_expired_member !== settings.wa_auto_expired_member
+        ) {
+          changes.push(`WA kadaluarsa -> ${patch.wa_auto_expired_member ? 'ON' : 'OFF'}`);
+        }
+        if (
+          patch.wa_inbound_autoreply_enabled !== undefined &&
+          patch.wa_inbound_autoreply_enabled !== settings.wa_inbound_autoreply_enabled
+        ) {
+          changes.push(
+            `auto-reply WA masuk -> ${patch.wa_inbound_autoreply_enabled ? 'ON' : 'OFF'}`,
+          );
+        }
+        if (
+          patch.wa_inbound_cooldown_hours !== undefined &&
+          patch.wa_inbound_cooldown_hours !== settings.wa_inbound_cooldown_hours
+        ) {
+          changes.push(`cooldown WA masuk -> ${patch.wa_inbound_cooldown_hours} jam`);
         }
         if (
           patch.wa_speed_preset !== undefined &&

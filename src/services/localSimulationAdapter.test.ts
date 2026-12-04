@@ -437,4 +437,49 @@ describe('localSimulationAdapter transactional integrity', () => {
     expect(selective.products[0].harga_sebelumnya).toBeNull();
     expect(isCustomProductImageUrl(selective.products[0].image_url)).toBe(false);
   });
+
+  it('enforces max_active_orders_per_member, min_order_amount, and optional WA cancel/expire triggers', () => {
+    const morningMs = Date.parse('2026-11-28T10:00:00+08:00');
+    const state0 = createDemoSimulationState(morningMs);
+    const member = stripPassword(state0.users[0]); // Budi already has active orders in demo state
+    const admin = stripPassword(state0.users.find((u) => u.role === 'admin')!);
+
+    state0.settings.max_active_orders_per_member = 1;
+    expect(() =>
+      simCheckoutOrder(state0, member, [{ kode_barang: 'SMB-001', qty: 1 }], '', morningMs),
+    ).toThrow(/pesanan aktif/i);
+
+    state0.settings.max_active_orders_per_member = 0;
+    state0.settings.min_order_amount = 100000;
+    expect(() =>
+      simCheckoutOrder(state0, member, [{ kode_barang: 'SMB-001', qty: 1 }], '', morningMs),
+    ).toThrow(/Minimal total belanja/i);
+
+    state0.settings.min_order_amount = 0;
+    state0.settings.wa_auto_cancelled_member = true;
+    state0.settings.wa_auto_expired_member = true;
+
+    const pendingOrder = state0.orders.find((o) => o.status === 'PENDING')!;
+    const { state: afterCancel } = simUpdateOrderStatus(
+      state0,
+      pendingOrder.id,
+      'DIBATALKAN',
+      admin,
+      morningMs,
+    );
+    expect(
+      afterCancel.waOutbox.some(
+        (q) => q.order_id === pendingOrder.id && q.event_type === 'CANCELLED_NOTIFY_MEMBER',
+      ),
+    ).toBe(true);
+
+    const readyOrder = afterCancel.orders.find((o) => o.status === 'SIAP_DIAMBIL')!;
+    const futureMs = new Date(readyOrder.expires_at).getTime() + 60_000;
+    const { state: afterExpire } = simExpireOverdueOrders(afterCancel, futureMs);
+    expect(
+      afterExpire.waOutbox.some(
+        (q) => q.order_id === readyOrder.id && q.event_type === 'EXPIRED_NOTIFY_MEMBER',
+      ),
+    ).toBe(true);
+  });
 });

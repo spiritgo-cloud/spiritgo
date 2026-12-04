@@ -34,6 +34,18 @@ export function WhatsAppBotPanel() {
     settings.wa_auto_checkout_kasir ?? true,
   );
   const [autoReadyMember, setAutoReadyMember] = useState(settings.wa_auto_ready_member ?? true);
+  const [autoCancelledMember, setAutoCancelledMember] = useState(
+    settings.wa_auto_cancelled_member ?? false,
+  );
+  const [autoExpiredMember, setAutoExpiredMember] = useState(
+    settings.wa_auto_expired_member ?? false,
+  );
+  const [inboundAutoReply, setInboundAutoReply] = useState(
+    settings.wa_inbound_autoreply_enabled ?? true,
+  );
+  const [inboundCooldownHours, setInboundCooldownHours] = useState(
+    settings.wa_inbound_cooldown_hours ?? 6,
+  );
   const [speedPreset, setSpeedPreset] = useState<WaSpeedPreset>(
     settings.wa_speed_preset ?? 'NORMAL',
   );
@@ -46,8 +58,20 @@ export function WhatsAppBotPanel() {
   useEffect(() => {
     setAutoCheckoutKasir(settings.wa_auto_checkout_kasir ?? true);
     setAutoReadyMember(settings.wa_auto_ready_member ?? true);
+    setAutoCancelledMember(settings.wa_auto_cancelled_member ?? false);
+    setAutoExpiredMember(settings.wa_auto_expired_member ?? false);
+    setInboundAutoReply(settings.wa_inbound_autoreply_enabled ?? true);
+    setInboundCooldownHours(settings.wa_inbound_cooldown_hours ?? 6);
     setSpeedPreset(settings.wa_speed_preset ?? 'NORMAL');
-  }, [settings.wa_auto_checkout_kasir, settings.wa_auto_ready_member, settings.wa_speed_preset]);
+  }, [
+    settings.wa_auto_cancelled_member,
+    settings.wa_auto_checkout_kasir,
+    settings.wa_auto_expired_member,
+    settings.wa_auto_ready_member,
+    settings.wa_inbound_autoreply_enabled,
+    settings.wa_inbound_cooldown_hours,
+    settings.wa_speed_preset,
+  ]);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
@@ -103,6 +127,10 @@ export function WhatsAppBotPanel() {
       await saveSettings({
         wa_auto_checkout_kasir: autoCheckoutKasir,
         wa_auto_ready_member: autoReadyMember,
+        wa_auto_cancelled_member: autoCancelledMember,
+        wa_auto_expired_member: autoExpiredMember,
+        wa_inbound_autoreply_enabled: inboundAutoReply,
+        wa_inbound_cooldown_hours: inboundCooldownHours,
         wa_speed_preset: speedPreset,
       });
     } catch (err) {
@@ -275,6 +303,91 @@ export function WhatsAppBotPanel() {
               />
             </label>
 
+            <label
+              htmlFor="wa-auto-cancelled"
+              className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-fog px-4 py-3"
+            >
+              <div>
+                <div className="text-xs font-semibold text-graphite">
+                  Notif Dibatalkan Kasir ke Anggota
+                </div>
+                <div className="text-[11px] text-[#595959]">
+                  Opsional (default OFF agar lebih aman dari limit spam WA).
+                </div>
+              </div>
+              <input
+                id="wa-auto-cancelled"
+                type="checkbox"
+                checked={autoCancelledMember}
+                onChange={(e) => setAutoCancelledMember(e.target.checked)}
+                className="h-5 w-5 shrink-0 accent-verdant-green"
+              />
+            </label>
+
+            <label
+              htmlFor="wa-auto-expired"
+              className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-fog px-4 py-3"
+            >
+              <div>
+                <div className="text-xs font-semibold text-graphite">
+                  Notif Kadaluarsa Otomatis ke Anggota
+                </div>
+                <div className="text-[11px] text-[#595959]">
+                  Opsional (default OFF); kirim info jika batas ambil terlewati.
+                </div>
+              </div>
+              <input
+                id="wa-auto-expired"
+                type="checkbox"
+                checked={autoExpiredMember}
+                onChange={(e) => setAutoExpiredMember(e.target.checked)}
+                className="h-5 w-5 shrink-0 accent-verdant-green"
+              />
+            </label>
+
+            <label
+              htmlFor="wa-inbound-autoreply"
+              className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-fog px-4 py-3"
+            >
+              <div>
+                <div className="text-xs font-semibold text-graphite">
+                  Auto-Reply Pesan Masuk (Bot)
+                </div>
+                <div className="text-[11px] text-[#595959]">
+                  Arahkan otomatis chat yang masuk ke nomor WA Admin Kasir.
+                </div>
+              </div>
+              <input
+                id="wa-inbound-autoreply"
+                type="checkbox"
+                checked={inboundAutoReply}
+                onChange={(e) => setInboundAutoReply(e.target.checked)}
+                className="h-5 w-5 shrink-0 accent-verdant-green"
+              />
+            </label>
+
+            <div>
+              <label
+                htmlFor="wa-inbound-cooldown"
+                className="mb-1.5 block text-xs font-semibold text-graphite"
+              >
+                Cooldown Auto-Reply per Pengirim
+              </label>
+              <select
+                id="wa-inbound-cooldown"
+                disabled={!inboundAutoReply}
+                value={inboundCooldownHours}
+                onChange={(e) => setInboundCooldownHours(Number(e.target.value))}
+                className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none disabled:opacity-50"
+              >
+                <option value={1}>Setiap 1 jam</option>
+                <option value={3}>Setiap 3 jam</option>
+                <option value={6}>Setiap 6 jam (bawaan)</option>
+                <option value={12}>Setiap 12 jam</option>
+                <option value={24}>Setiap 24 jam</option>
+              </select>
+            </div>
+
             <div>
               <label
                 htmlFor="wa-speed-preset"
@@ -361,11 +474,19 @@ export function WhatsAppBotPanel() {
                 const orderIsFinal =
                   linkedOrder !== undefined &&
                   ['SELESAI', 'DIBATALKAN', 'KADALUARSA'].includes(linkedOrder.status);
-                const canRetryRow = statusMeta.canRetry && !orderIsFinal;
+                const canRetryRow =
+                  statusMeta.canRetry &&
+                  (!orderIsFinal ||
+                    item.event_type === 'CANCELLED_NOTIFY_MEMBER' ||
+                    item.event_type === 'EXPIRED_NOTIFY_MEMBER');
                 const eventLabel =
                   item.event_type === 'CHECKOUT_NOTIFY_ADMIN'
                     ? 'Checkout → WA Kasir'
-                    : 'Siap Diambil → WA Anggota';
+                    : item.event_type === 'CANCELLED_NOTIFY_MEMBER'
+                      ? 'Dibatalkan → WA Anggota'
+                      : item.event_type === 'EXPIRED_NOTIFY_MEMBER'
+                        ? 'Kadaluarsa → WA Anggota'
+                        : 'Siap Diambil → WA Anggota';
 
                 return (
                   <div

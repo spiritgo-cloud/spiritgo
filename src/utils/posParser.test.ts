@@ -226,6 +226,13 @@ describe('posParser', () => {
       harga_satuan: 5940, // 5400 + 10%
       stok_akhir: 102,
     });
+
+    const pricedRounded500 = applyPosPricingPolicy(parsed, {
+      preserveExistingSellingPrice: true,
+      costMarginPercent: 10,
+      priceRoundingStep: 500,
+    });
+    expect(pricedRounded500[1].harga_satuan).toBe(6000); // ceil(5940 / 500) * 500
     expect(pricedSafe[2]).toMatchObject({
       kode_barang: 'BM12092026',
       kategori: 'Lainnya', // NEVER guesses category when blank in Excel

@@ -138,11 +138,12 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
               <div className="text-xs sm:text-sm">
                 <p className="font-semibold text-graphite">
                   {readyOrders.length === 1
-                    ? `Pesanan ${readyOrders[0].order_code} sudah SIAP DIAMBIL di loket koperasi!`
-                    : `${readyOrders.length} pesanan (${readyOrders.map((o) => o.order_code).join(', ')}) sudah SIAP DIAMBIL di loket koperasi!`}
+                    ? `Pesanan ${readyOrders[0].order_code} sudah SIAP DIAMBIL di ${settings.pickup_location_note || 'Loket Koperasi'}!`
+                    : `${readyOrders.length} pesanan (${readyOrders.map((o) => o.order_code).join(', ')}) sudah SIAP DIAMBIL di ${settings.pickup_location_note || 'Loket Koperasi'}!`}
                 </p>
                 <p className="mt-0.5 text-xs font-normal text-[#595959]">
-                  Silakan datang ke loket koperasi dengan menyebutkan kode pesanan Anda.
+                  Silakan datang ke {settings.pickup_location_note || 'loket koperasi'} dengan
+                  menyebutkan kode pesanan Anda.
                 </p>
               </div>
             </div>

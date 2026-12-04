@@ -6,10 +6,12 @@ import { OrderItemsSummary } from '../common/OrderItemsSummary';
 
 export function OrderSuccessModal({
   order,
+  pickupLocationNote,
   onClose,
   onViewOrders,
 }: {
   order: Order;
+  pickupLocationNote?: string;
   onClose: () => void;
   onViewOrders: () => void;
 }) {
@@ -43,7 +45,8 @@ export function OrderSuccessModal({
                 Pesanan Berhasil Dicatat
               </h2>
               <p className="text-xs font-medium text-[#595959]">
-                Tunjukkan kode ini saat mengambil barang di kasir koperasi.
+                Tunjukkan kode ini saat mengambil barang di{' '}
+                {pickupLocationNote?.trim() || 'kasir koperasi'}.
               </p>
             </div>
           </div>

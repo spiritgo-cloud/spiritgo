@@ -394,9 +394,22 @@ describe('spiritgoService auth, member & category boundaries', () => {
     expect(nextStatus.command).toBe('LOGOUT');
   });
 
-  it('validates and normalizes store_name and admin_wa_number in updateStoreSettings', async () => {
+  it('validates and normalizes store_name and admin_wa_number in updateStoreSettings and restricts Kasir governance fields', async () => {
     await expect(updateStoreSettings({ store_name: '   ' })).rejects.toThrow(/minimal 2 karakter/i);
     await expect(updateStoreSettings({ admin_wa_number: 'bukan-nomor' })).rejects.toThrow(/valid/i);
+    await expect(updateStoreSettings({ store_name: 'Diubah Kasir' }, 'kasir')).rejects.toThrow(
+      /Hanya Admin/i,
+    );
+    await expect(updateStoreSettings({ admin_wa_number: '081977889900' }, 'kasir')).rejects.toThrow(
+      /Hanya Admin/i,
+    );
+    await expect(
+      updateStoreSettings({ webapp_origin_url: 'https://other.example' }, 'kasir'),
+    ).rejects.toThrow(/Hanya Admin/i);
+
+    await updateStoreSettings({ low_stock_threshold: 8, operating_days: [1, 2, 3, 4, 5] }, 'kasir');
+    expect(loadSimState().settings.low_stock_threshold).toBe(8);
+    expect(loadSimState().settings.operating_days).toEqual([1, 2, 3, 4, 5]);
 
     await updateStoreSettings({
       store_name: '  Koperasi Spirit Sentosa  ',

@@ -3,7 +3,9 @@ import {
   Order,
   OrderItem,
   OrderStatus,
+  PosPriceRoundingStep,
   Product,
+  StockDisplayMode,
   StoreSettings,
   WaBridgeStatus,
   WaOutboxItem,
@@ -11,6 +13,124 @@ import {
 
 export const ORDER_CODE_PREFIX = 'SPG-';
 export const WITA_TIMEZONE = 'Asia/Makassar';
+
+export const WITA_DAY_OPTIONS = [
+  { dow: 1, short: 'Sen', full: 'Senin' },
+  { dow: 2, short: 'Sel', full: 'Selasa' },
+  { dow: 3, short: 'Rab', full: 'Rabu' },
+  { dow: 4, short: 'Kam', full: 'Kamis' },
+  { dow: 5, short: 'Jum', full: 'Jumat' },
+  { dow: 6, short: 'Sab', full: 'Sabtu' },
+  { dow: 0, short: 'Min', full: 'Minggu' },
+] as const;
+
+export const DEFAULT_OPERATING_DAYS: number[] = [1, 2, 3, 4, 5, 6, 0];
+
+export function normalizeOperatingDays(days: unknown): number[] {
+  if (!Array.isArray(days)) return [...DEFAULT_OPERATING_DAYS];
+  const valid = new Set<number>();
+  for (const item of days) {
+    const n = Number(item);
+    if (Number.isInteger(n) && n >= 0 && n <= 6) {
+      valid.add(n);
+    }
+  }
+  if (valid.size === 0) return [...DEFAULT_OPERATING_DAYS];
+  return WITA_DAY_OPTIONS.map((d) => d.dow).filter((dow) => valid.has(dow));
+}
+
+export function getWitaDayOfWeek(nowMs: number = Date.now()): number {
+  const { year, month, day } = getWitaDateParts(nowMs);
+  const utcDay = Date.parse(`${year}-${month}-${day}T12:00:00Z`);
+  return new Date(utcDay).getUTCDay();
+}
+
+export function normalizeLowStockThreshold(threshold: unknown): number {
+  const n = Number(threshold);
+  if (!Number.isFinite(n)) return 5;
+  return Math.max(1, Math.min(100, Math.round(n)));
+}
+
+export function normalizeMinPromoDiscountPercent(pct: unknown): number {
+  const n = Number(pct);
+  if (!Number.isFinite(n)) return 1;
+  return Math.max(1, Math.min(90, Math.round(n)));
+}
+
+export function normalizePosRoundingStep(step: unknown): PosPriceRoundingStep {
+  const n = Number(step);
+  if (n === 100 || n === 500 || n === 1000) return n;
+  return 0;
+}
+
+export function normalizeWaCooldownHours(hours: unknown): number {
+  const n = Number(hours);
+  if (n === 1 || n === 3 || n === 6 || n === 12 || n === 24) return n;
+  return 6;
+}
+
+export function normalizeStoreSettings(
+  raw: Partial<StoreSettings> | null | undefined,
+): StoreSettings {
+  const openingTime = normalizeTime24(raw?.opening_time, '08:00');
+  const closingTime = normalizeTime24(raw?.closing_time, '17:00');
+  const fallbackCheckout = deriveFallbackCheckoutTimes(openingTime, closingTime);
+  const rawOrigin = (raw?.webapp_origin_url ?? 'https://spiritgo.my.id').trim();
+  const safeOrigin = /^https?:\/\//i.test(rawOrigin)
+    ? rawOrigin.replace(/\/+$/, '')
+    : 'https://spiritgo.my.id';
+  const rawPickupNote = (raw?.pickup_location_note ?? 'Loket Koperasi').trim();
+
+  return {
+    id: raw?.id ?? 1,
+    store_name:
+      (raw?.store_name ?? 'Koperasi Karyawan Spirit').trim() || 'Koperasi Karyawan Spirit',
+    admin_wa_number: (raw?.admin_wa_number ?? '6287771998277').trim() || '6287771998277',
+    pickup_expiry_minutes:
+      typeof raw?.pickup_expiry_minutes === 'number' &&
+      Number.isFinite(raw.pickup_expiry_minutes) &&
+      raw.pickup_expiry_minutes > 0
+        ? Math.round(raw.pickup_expiry_minutes)
+        : 120,
+    opening_time: openingTime,
+    closing_time: closingTime,
+    checkout_start_time: raw?.checkout_start_time
+      ? normalizeTime24(raw.checkout_start_time, fallbackCheckout.startHhmm)
+      : fallbackCheckout.startHhmm,
+    checkout_end_time: raw?.checkout_end_time
+      ? normalizeTime24(raw.checkout_end_time, fallbackCheckout.endHhmm)
+      : fallbackCheckout.endHhmm,
+    is_preorder_open: raw?.is_preorder_open ?? true,
+    operating_days: normalizeOperatingDays(raw?.operating_days),
+    holiday_message: (raw?.holiday_message ?? '').trim(),
+    preorder_closed_message: (raw?.preorder_closed_message ?? '').trim(),
+    store_announcement: (raw?.store_announcement ?? '').trim(),
+    max_active_orders_per_member: Math.max(
+      0,
+      Math.floor(Number(raw?.max_active_orders_per_member ?? 0) || 0),
+    ),
+    min_order_amount: Math.max(0, Math.floor(Number(raw?.min_order_amount ?? 0) || 0)),
+    low_stock_threshold: normalizeLowStockThreshold(raw?.low_stock_threshold),
+    pos_default_cost_margin_percent: Math.max(
+      0,
+      Math.min(500, Math.round(Number(raw?.pos_default_cost_margin_percent ?? 0) || 0)),
+    ),
+    pos_preserve_existing_price: raw?.pos_preserve_existing_price ?? true,
+    pos_price_rounding_step: normalizePosRoundingStep(raw?.pos_price_rounding_step),
+    min_promo_discount_percent: normalizeMinPromoDiscountPercent(raw?.min_promo_discount_percent),
+    stock_display_mode: raw?.stock_display_mode === 'safe_status' ? 'safe_status' : 'exact',
+    wa_auto_checkout_kasir: raw?.wa_auto_checkout_kasir ?? true,
+    wa_auto_ready_member: raw?.wa_auto_ready_member ?? true,
+    wa_auto_cancelled_member: raw?.wa_auto_cancelled_member ?? false,
+    wa_auto_expired_member: raw?.wa_auto_expired_member ?? false,
+    wa_inbound_autoreply_enabled: raw?.wa_inbound_autoreply_enabled ?? true,
+    wa_inbound_cooldown_hours: normalizeWaCooldownHours(raw?.wa_inbound_cooldown_hours),
+    wa_speed_preset: raw?.wa_speed_preset === 'SANTAI' ? 'SANTAI' : 'NORMAL',
+    pickup_location_note: rawPickupNote || 'Loket Koperasi',
+    webapp_origin_url: safeOrigin,
+    updated_at: raw?.updated_at ?? new Date().toISOString(),
+  };
+}
 
 export function getWitaDateParts(nowMs: number = Date.now()): {
   year: string;
@@ -98,6 +218,25 @@ export function formatMonthlyOrderCode(
 
 export const PICKUP_EXPIRY_HOUR_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
+export const PICKUP_EXPIRY_MINUTE_OPTIONS = [
+  30, 60, 90, 120, 180, 240, 300, 360, 420, 480, 540, 600, 660, 720,
+] as const;
+
+export function normalizePickupExpiryMinutes(minutes: unknown): number {
+  const n = Number(minutes);
+  if (!Number.isFinite(n) || n <= 0) return 120;
+  let closest: number = PICKUP_EXPIRY_MINUTE_OPTIONS[0];
+  let bestDiff = Math.abs(n - closest);
+  for (const opt of PICKUP_EXPIRY_MINUTE_OPTIONS) {
+    const diff = Math.abs(n - opt);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      closest = opt;
+    }
+  }
+  return closest;
+}
+
 export function minutesToPickupHours(minutes: number): number {
   if (!Number.isFinite(minutes) || minutes <= 0) return 2;
   return Math.max(1, Math.min(12, Math.round(minutes / 60) || 1));
@@ -109,7 +248,11 @@ export function pickupHoursToMinutes(hours: number): number {
 }
 
 export function formatPickupDurationLabel(minutes: number): string {
-  return `${minutesToPickupHours(minutes)} jam`;
+  const safe = !Number.isFinite(minutes) || minutes <= 0 ? 120 : Math.round(minutes);
+  if (safe < 60) return `${safe} menit`;
+  const hrs = Math.floor(safe / 60);
+  const rem = safe % 60;
+  return rem > 0 ? `${hrs} jam ${rem} menit` : `${hrs} jam`;
 }
 
 export function computePickupExpiryIso(
@@ -300,7 +443,7 @@ export function getStoreOpenStatusMeta(
 
 export interface CheckoutWindowValidation {
   allowed: boolean;
-  reason?: 'CLOSED_MANUAL' | 'BEFORE_OPEN_WINDOW' | 'AFTER_CLOSE_WINDOW';
+  reason?: 'CLOSED_MANUAL' | 'HOLIDAY' | 'BEFORE_OPEN_WINDOW' | 'AFTER_CLOSE_WINDOW';
   message?: string;
   openingHhmm: string;
   closingHhmm: string;
@@ -310,7 +453,7 @@ export interface CheckoutWindowValidation {
 
 /**
  * Validasi aturan Jam Checkout koperasi (WITA 24-jam) berdasarkan pengaturan admin:
- * menggunakan `checkout_start_time` dan `checkout_end_time` (dengan fallback ke -1j / -30m bila kosong).
+ * mengecek toggle Pre-Order, hari operasional WITA, dan `checkout_start_time`–`checkout_end_time`.
  */
 export function validateCheckoutWindow(
   settings: Pick<
@@ -320,6 +463,9 @@ export function validateCheckoutWindow(
     | 'closing_time'
     | 'checkout_start_time'
     | 'checkout_end_time'
+    | 'operating_days'
+    | 'holiday_message'
+    | 'preorder_closed_message'
   >,
   nowMs: number = Date.now(),
 ): CheckoutWindowValidation {
@@ -329,16 +475,35 @@ export function validateCheckoutWindow(
   const earliestHhmm = normalizeTime24(settings.checkout_start_time, fallback.startHhmm);
   const latestHhmm = normalizeTime24(settings.checkout_end_time, fallback.endHhmm);
   const { year, month, day } = getWitaDateParts(nowMs);
+  const operatingDays = normalizeOperatingDays(settings.operating_days);
+  const todayDow = getWitaDayOfWeek(nowMs);
 
   const earliestMs = Date.parse(`${year}-${month}-${day}T${earliestHhmm}:00+08:00`);
   const latestMs = Date.parse(`${year}-${month}-${day}T${latestHhmm}:00+08:00`);
 
   if (!settings.is_preorder_open) {
+    const customClosedMsg = settings.preorder_closed_message?.trim();
     return {
       allowed: false,
       reason: 'CLOSED_MANUAL',
       message:
+        customClosedMsg ||
         'Mohon maaf, layanan pre-order koperasi sedang ditutup sementara oleh kasir. Silakan coba beberapa saat lagi ya.',
+      openingHhmm,
+      closingHhmm,
+      earliestHhmm,
+      latestHhmm,
+    };
+  }
+
+  if (!operatingDays.includes(todayDow)) {
+    const customHolidayMsg = settings.holiday_message?.trim();
+    return {
+      allowed: false,
+      reason: 'HOLIDAY',
+      message:
+        customHolidayMsg ||
+        'Mohon maaf, koperasi sedang libur operasional hari ini. Silakan checkout kembali pada hari buka berikutnya ya!',
       openingHhmm,
       closingHhmm,
       earliestHhmm,
@@ -379,12 +544,41 @@ export function validateCheckoutWindow(
   };
 }
 
-export function getStockStatusMeta(stock: number): {
+export function validateCheckoutEligibility(
+  settings: Pick<StoreSettings, 'max_active_orders_per_member' | 'min_order_amount'>,
+  activeMemberOrdersCount: number,
+  cartTotal: number,
+): { allowed: boolean; message?: string } {
+  const maxActive = Math.max(0, Math.floor(settings.max_active_orders_per_member ?? 0));
+  if (maxActive > 0 && activeMemberOrdersCount >= maxActive) {
+    return {
+      allowed: false,
+      message: `Anda sudah memiliki ${activeMemberOrdersCount} pesanan aktif (batas maksimal ${maxActive} pesanan sekaligus). Silakan ambil atau selesaikan pesanan aktif terlebih dahulu.`,
+    };
+  }
+  const minAmount = Math.max(0, Math.floor(settings.min_order_amount ?? 0));
+  if (minAmount > 0 && cartTotal < minAmount) {
+    return {
+      allowed: false,
+      message: `Minimal total belanja checkout adalah ${formatRupiah(minAmount)}. Silakan tambah item lagi ya.`,
+    };
+  }
+  return { allowed: true };
+}
+
+export function getStockStatusMeta(
+  stock: number,
+  options?: { lowStockThreshold?: number; displayMode?: StockDisplayMode },
+): {
   label: string;
   detailLabel: string;
   colorClass: string;
   available: boolean;
 } {
+  const lowThreshold = normalizeLowStockThreshold(options?.lowStockThreshold);
+  const displayMode: StockDisplayMode =
+    options?.displayMode === 'safe_status' ? 'safe_status' : 'exact';
+
   if (stock <= 0) {
     return {
       label: 'Habis',
@@ -393,11 +587,19 @@ export function getStockStatusMeta(stock: number): {
       available: false,
     };
   }
-  if (stock <= 5) {
+  if (stock <= lowThreshold) {
     return {
       label: `Sisa ${stock}`,
       detailLabel: `Sisa ${stock} tersedia`,
       colorClass: 'text-amber',
+      available: true,
+    };
+  }
+  if (displayMode === 'safe_status') {
+    return {
+      label: 'Tersedia',
+      detailLabel: 'Stok Tersedia',
+      colorClass: 'text-verdant-green',
       available: true,
     };
   }
@@ -603,10 +805,12 @@ export interface ProductPriceDropMeta {
   badgeLabel: string;
 }
 
-/** Menghitung meta penurunan harga ("Hemat X%"). Hanya aktif bila stok tersedia (> 0) & harga turun. */
+/** Menghitung meta penurunan harga ("Hemat X%"). Hanya aktif bila stok tersedia (> 0) & memenuhi ambang % diskon minimal. */
 export function getProductPriceDropMeta(
   product: Pick<Product, 'harga_satuan' | 'harga_sebelumnya' | 'stok_tersedia'>,
+  minDiscountPercent = 1,
 ): ProductPriceDropMeta {
+  const minPct = normalizeMinPromoDiscountPercent(minDiscountPercent);
   const prev = product.harga_sebelumnya;
   if (
     product.stok_tersedia <= 0 ||
@@ -624,6 +828,14 @@ export function getProductPriceDropMeta(
   }
   const rawPct = Math.round(((prev - product.harga_satuan) / prev) * 100);
   const discountPercent = Math.max(1, Math.min(99, rawPct));
+  if (discountPercent < minPct) {
+    return {
+      hasPriceDrop: false,
+      previousPrice: null,
+      discountPercent: 0,
+      badgeLabel: '',
+    };
+  }
   return {
     hasPriceDrop: true,
     previousPrice: prev,
@@ -660,17 +872,18 @@ export function resolveNextPreviousPrice(
 export function sortCatalogProducts(
   items: Product[],
   sortMode: CatalogSortMode = 'default',
-  options?: { prioritizePriceDrops?: boolean },
+  options?: { prioritizePriceDrops?: boolean; minPromoDiscountPercent?: number },
 ): Product[] {
   const prioritizePriceDrops = Boolean(options?.prioritizePriceDrops) && sortMode === 'default';
+  const minPromoPct = options?.minPromoDiscountPercent ?? 1;
   return [...items].sort((a, b) => {
     const aOut = a.stok_tersedia > 0 ? 0 : 1;
     const bOut = b.stok_tersedia > 0 ? 0 : 1;
     if (aOut !== bOut) return aOut - bOut;
 
     if (prioritizePriceDrops && aOut === 0) {
-      const aDrop = getProductPriceDropMeta(a);
-      const bDrop = getProductPriceDropMeta(b);
+      const aDrop = getProductPriceDropMeta(a, minPromoPct);
+      const bDrop = getProductPriceDropMeta(b, minPromoPct);
       if (aDrop.hasPriceDrop !== bDrop.hasPriceDrop) {
         return aDrop.hasPriceDrop ? -1 : 1;
       }
@@ -689,9 +902,14 @@ export function sortCatalogProducts(
   });
 }
 
-function matchesStockFilter(stok: number, stockFilter: CatalogStockFilter): boolean {
+function matchesStockFilter(
+  stok: number,
+  stockFilter: CatalogStockFilter,
+  lowStockThreshold = 5,
+): boolean {
   if (stockFilter === 'available') return stok > 0;
-  if (stockFilter === 'low') return stok > 0 && stok <= 5;
+  if (stockFilter === 'low')
+    return stok > 0 && stok <= normalizeLowStockThreshold(lowStockThreshold);
   if (stockFilter === 'out_of_stock') return stok <= 0;
   return true;
 }
@@ -707,12 +925,15 @@ export function filterAndSortCatalogProducts(
     includeInactive?: boolean;
     includeOutOfStock?: boolean;
     prioritizePriceDrops?: boolean;
+    lowStockThreshold?: number;
+    minPromoDiscountPercent?: number;
   },
 ): Product[] {
   const q = options.searchQuery.trim().toLowerCase();
   const sortMode = options.sortMode ?? 'default';
   const stockFilter = options.stockFilter ?? 'all';
   const includeOutOfStock = options.includeOutOfStock ?? true;
+  const lowThreshold = options.lowStockThreshold ?? 5;
   const prioritizePriceDrops =
     Boolean(options.prioritizePriceDrops) &&
     options.selectedCategoryId === 'ALL' &&
@@ -729,7 +950,7 @@ export function filterAndSortCatalogProducts(
     ) {
       return false;
     }
-    if (!matchesStockFilter(p.stok_tersedia, stockFilter)) return false;
+    if (!matchesStockFilter(p.stok_tersedia, stockFilter, lowThreshold)) return false;
     if (sortMode === 'available' && p.stok_tersedia <= 0) return false;
     if (!q) return true;
     const catName = options.categoryMap?.get(p.category_id)?.nama_kategori.toLowerCase() ?? '';
@@ -740,7 +961,10 @@ export function filterAndSortCatalogProducts(
     );
   });
 
-  return sortCatalogProducts(filtered, sortMode, { prioritizePriceDrops });
+  return sortCatalogProducts(filtered, sortMode, {
+    prioritizePriceDrops,
+    minPromoDiscountPercent: options.minPromoDiscountPercent,
+  });
 }
 
 export interface CatalogCategorySummary {

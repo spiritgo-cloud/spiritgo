@@ -5,6 +5,7 @@ import { Order } from '../../types/spiritgo';
 import {
   formatPickupDurationLabel,
   formatRupiah,
+  validateCheckoutEligibility,
   validateCheckoutWindow,
 } from '../../utils/formatters';
 import { getProductImageUrl } from '../../utils/productArt';
@@ -38,6 +39,13 @@ export function CartView({
   const [windowNotice, setWindowNotice] = useState<string | null>(null);
   const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
   const checkoutWindow = validateCheckoutWindow(settings);
+  const activeMemberOrdersCount = useMemo(
+    () =>
+      orders.filter(
+        (o) => o.user_id === user?.id && (o.status === 'PENDING' || o.status === 'SIAP_DIAMBIL'),
+      ).length,
+    [orders, user?.id],
+  );
 
   const productMap = useMemo(() => new Map(products.map((p) => [p.kode_barang, p])), [products]);
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
@@ -57,6 +65,17 @@ export function CartView({
     const windowCheck = validateCheckoutWindow(settings, Date.now());
     if (!windowCheck.allowed) {
       const msg = windowCheck.message || 'Layanan pre-order koperasi sedang ditutup.';
+      setWindowNotice(msg);
+      notify('error', msg);
+      return;
+    }
+    const eligibilityCheck = validateCheckoutEligibility(
+      settings,
+      activeMemberOrdersCount,
+      cartTotal,
+    );
+    if (!eligibilityCheck.allowed) {
+      const msg = eligibilityCheck.message || 'Checkout belum memenuhi syarat toko.';
       setWindowNotice(msg);
       notify('error', msg);
       return;
@@ -233,8 +252,11 @@ export function CartView({
 
             <div className="space-y-1.5 rounded-xl bg-paper-white p-3.5 text-xs leading-relaxed text-[#595959]">
               <p>
-                Pembayaran resmi tetap dicatat di POS Kasir saat Anda mengambil barang. Batas waktu
-                pengambilan{' '}
+                Pembayaran resmi tetap dicatat di POS Kasir saat Anda mengambil barang di{' '}
+                <strong className="font-semibold text-graphite">
+                  {settings.pickup_location_note || 'Loket Koperasi'}
+                </strong>
+                . Batas waktu pengambilan{' '}
                 <strong className="font-semibold text-graphite tabular-nums">
                   {formatPickupDurationLabel(settings.pickup_expiry_minutes)}
                 </strong>{' '}
@@ -255,6 +277,17 @@ export function CartView({
                   (buka {checkoutWindow.openingHhmm}–{checkoutWindow.closingHhmm} WITA)
                 </span>
               </p>
+              {((settings.min_order_amount ?? 0) > 0 ||
+                (settings.max_active_orders_per_member ?? 0) > 0) && (
+                <p className="text-[11px] text-[#595959] tabular-nums">
+                  {(settings.min_order_amount ?? 0) > 0
+                    ? `Min. checkout ${formatRupiah(settings.min_order_amount ?? 0)}. `
+                    : ''}
+                  {(settings.max_active_orders_per_member ?? 0) > 0
+                    ? `Maks. ${settings.max_active_orders_per_member} order aktif (${activeMemberOrdersCount} sedang aktif).`
+                    : ''}
+                </p>
+              )}
             </div>
 
             {windowNotice && (
@@ -291,6 +324,7 @@ export function CartView({
       {createdOrder && user && (
         <OrderSuccessModal
           order={orders.find((o) => o.id === createdOrder.id) ?? createdOrder}
+          pickupLocationNote={settings.pickup_location_note}
           onClose={() => {
             setCreatedOrder(null);
             onOrderCreated();

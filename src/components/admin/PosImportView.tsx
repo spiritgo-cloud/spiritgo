@@ -10,7 +10,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
-import { PosImportPreviewRow } from '../../types/spiritgo';
+import { PosImportPreviewRow, PosPriceRoundingStep } from '../../types/spiritgo';
 import { formatDateTimeShort, formatRupiah } from '../../utils/formatters';
 import {
   applyPosCategoryOverrides,
@@ -27,15 +27,22 @@ type PreviewFilter = 'all' | 'update' | 'insert' | 'unchanged' | 'uncategorized'
 type ImportSubTab = 'import' | 'history';
 
 export function PosImportView() {
-  const { products, categories, stockImports, importPosRows, notify } = useSpiritGo();
+  const { products, categories, stockImports, settings, importPosRows, notify } = useSpiritGo();
   const [subTab, setSubTab] = useState<ImportSubTab>('import');
   const [fileName, setFileName] = useState('');
   const [rawPreviewRows, setRawPreviewRows] = useState<PosImportPreviewRow[]>([]);
   const [categoryOverrides, setCategoryOverrides] = useState<Record<number, string>>({});
   const [selectedRowIndices, setSelectedRowIndices] = useState<number[]>([]);
   const [bulkCategory, setBulkCategory] = useState('');
-  const [preserveExistingPrice, setPreserveExistingPrice] = useState(true);
-  const [costMarginPercent, setCostMarginPercent] = useState(0);
+  const [preserveExistingPrice, setPreserveExistingPrice] = useState(
+    () => settings.pos_preserve_existing_price ?? true,
+  );
+  const [costMarginPercent, setCostMarginPercent] = useState(
+    () => settings.pos_default_cost_margin_percent ?? 0,
+  );
+  const [priceRoundingStep, setPriceRoundingStep] = useState<PosPriceRoundingStep>(
+    () => settings.pos_price_rounding_step ?? 0,
+  );
   const [previewFilter, setPreviewFilter] = useState<PreviewFilter>('all');
   const [previewQuery, setPreviewQuery] = useState('');
   const [parsing, setParsing] = useState(false);
@@ -71,6 +78,7 @@ export function PosImportView() {
     const priced = applyPosPricingPolicy(rawPreviewRows, {
       preserveExistingSellingPrice: preserveExistingPrice,
       costMarginPercent,
+      priceRoundingStep,
     });
     const overridden = applyPosCategoryOverrides(priced, categoryOverrides);
     return reconcilePosPreviewStatuses(overridden, products, catNameById);
@@ -79,6 +87,7 @@ export function PosImportView() {
     categoryOverrides,
     costMarginPercent,
     preserveExistingPrice,
+    priceRoundingStep,
     products,
     rawPreviewRows,
   ]);
@@ -345,19 +354,41 @@ export function PosImportView() {
                   </span>
                 </label>
 
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="pos-cost-margin" className="block font-semibold text-graphite">
-                    Margin produk baru (%):
-                  </label>
-                  <input
-                    id="pos-cost-margin"
-                    type="number"
-                    min={0}
-                    max={200}
-                    value={costMarginPercent}
-                    onChange={(e) => setCostMarginPercent(Math.max(0, Number(e.target.value) || 0))}
-                    className="min-h-[40px] w-full rounded-lg border border-hairline bg-paper-white px-4 font-semibold text-graphite tabular-nums focus:border-ember-orange focus:outline-none sm:w-36"
-                  />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="pos-cost-margin" className="block font-semibold text-graphite">
+                      Margin produk baru (%):
+                    </label>
+                    <input
+                      id="pos-cost-margin"
+                      type="number"
+                      min={0}
+                      max={200}
+                      value={costMarginPercent}
+                      onChange={(e) =>
+                        setCostMarginPercent(Math.max(0, Number(e.target.value) || 0))
+                      }
+                      className="min-h-[40px] w-full rounded-lg border border-hairline bg-paper-white px-4 font-semibold text-graphite tabular-nums focus:border-ember-orange focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="pos-price-round" className="block font-semibold text-graphite">
+                      Pembulatan Harga Jual:
+                    </label>
+                    <select
+                      id="pos-price-round"
+                      value={priceRoundingStep}
+                      onChange={(e) =>
+                        setPriceRoundingStep(Number(e.target.value) as PosPriceRoundingStep)
+                      }
+                      className="min-h-[40px] w-full rounded-lg border border-hairline bg-paper-white px-3 font-semibold text-graphite tabular-nums focus:border-ember-orange focus:outline-none"
+                    >
+                      <option value={0}>Tanpa pembulatan (Rp 1)</option>
+                      <option value={100}>Ke atas kelipatan Rp 100</option>
+                      <option value={500}>Ke atas kelipatan Rp 500</option>
+                      <option value={1000}>Ke atas kelipatan Rp 1.000</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 

@@ -52,6 +52,13 @@ describe('imageOptimizer', () => {
     expect(res.matched.map((m) => m.product.kode_barang)).toEqual(['8992761136017', 'SMB-002']);
     expect(res.unmatched).toHaveLength(1);
     expect(res.unmatched[0].extractedCode).toBe('TIDAK-ADA');
+
+    const svgFile = new File(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'], 'SMB-002.svg', {
+      type: 'image/svg+xml',
+    });
+    const svgFiltered = matchBulkPhotoFiles([svgFile], products);
+    expect(svgFiltered.matched).toHaveLength(0);
+    expect(svgFiltered.unmatched).toHaveLength(0);
   });
 
   it('invokes lazy background removal only when removeBackground option is enabled', async () => {
@@ -71,5 +78,23 @@ describe('imageOptimizer', () => {
 
     const badFile = new File(['abc'], 'notes.txt', { type: 'text/plain' });
     await expect(compressProductImage(badFile)).rejects.toThrow(/bukan gambar/i);
+  });
+
+  it('rejects SVG uploads, empty files, and files exceeding 10 MB', async () => {
+    const svgExtFile = new File(['<svg><script>alert(1)</script></svg>'], 'SMB-001.svg', {
+      type: 'image/svg+xml',
+    });
+    await expect(compressProductImage(svgExtFile)).rejects.toThrow(/SVG|bukan gambar/i);
+
+    const spoofedMimeFile = new File(['<svg/>'], 'SMB-001.png', { type: 'image/svg+xml' });
+    await expect(compressProductImage(spoofedMimeFile)).rejects.toThrow(/SVG|bukan gambar/i);
+
+    const emptyFile = new File([], 'SMB-001.jpg', { type: 'image/jpeg' });
+    await expect(compressProductImage(emptyFile)).rejects.toThrow(/kosong/i);
+
+    const oversizedFile = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'huge.png', {
+      type: 'image/png',
+    });
+    await expect(compressProductImage(oversizedFile)).rejects.toThrow(/10 MB/i);
   });
 });

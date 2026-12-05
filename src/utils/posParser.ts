@@ -5,6 +5,7 @@ import {
   PosRawRow,
   Product,
 } from '../types/spiritgo';
+import { readValidatedSpreadsheetBuffer } from './formatters';
 
 const CODE_KEYS = [
   'kode_barang',
@@ -94,18 +95,6 @@ function isPosInstructionOrEmptyRow(
   return (
     combined.includes('perubahan data akan diabaikan') || combined.includes('abaikan kolom ini')
   );
-}
-
-async function readFileBuffer(file: File): Promise<ArrayBuffer> {
-  if (typeof file.arrayBuffer === 'function') {
-    return file.arrayBuffer();
-  }
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = () => reject(new Error('Gagal membaca file spreadsheet.'));
-    reader.readAsArrayBuffer(file);
-  });
 }
 
 /**
@@ -346,8 +335,8 @@ export async function parsePosSpreadsheetFile(
   file: File,
   existingProducts: Product[],
 ): Promise<PosImportPreviewRow[]> {
+  const buffer = await readValidatedSpreadsheetBuffer(file);
   const XLSX = await import('xlsx');
-  const buffer = await readFileBuffer(file);
   const workbook = XLSX.read(buffer, { type: 'array' });
   const preferredSheet =
     workbook.SheetNames.find((name) => name.trim().toLowerCase() === 'upload') ??

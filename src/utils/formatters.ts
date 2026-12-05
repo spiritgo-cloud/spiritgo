@@ -1265,18 +1265,53 @@ export interface ArchiveExcelRow {
   'Total (Rp)': number;
 }
 
+export function sanitizeSpreadsheetCell(raw: string): string {
+  if (!raw || raw.trim() === '-') return raw;
+  if (/^[=+@\t\r]|^-(?!\s*$)/.test(raw)) {
+    return `'${raw}`;
+  }
+  return raw;
+}
+
+const MAX_SPREADSHEET_FILE_BYTES = 5 * 1024 * 1024;
+const SPREADSHEET_EXT_REGEX = /\.(xlsx|xls|csv)$/i;
+
+/** Memvalidasi ekstensi (.xlsx/.xls/.csv), ukuran maksimal 5 MB, lalu membaca bytes file spreadsheet. */
+export async function readValidatedSpreadsheetBuffer(file: File): Promise<ArrayBuffer> {
+  if (!SPREADSHEET_EXT_REGEX.test(file.name)) {
+    throw new Error(
+      `Format file "${file.name}" tidak didukung. Gunakan file .xlsx, .xls, atau .csv.`,
+    );
+  }
+  if (file.size <= 0) {
+    throw new Error(`File "${file.name}" kosong.`);
+  }
+  if (file.size > MAX_SPREADSHEET_FILE_BYTES) {
+    throw new Error(`Ukuran file "${file.name}" melebihi batas maksimal 5 MB.`);
+  }
+  if (typeof file.arrayBuffer === 'function') {
+    return file.arrayBuffer();
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(new Error('Gagal membaca file spreadsheet.'));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
 export function buildArchiveExportRows(orders: Order[]): ArchiveExcelRow[] {
   return orders.map((order) => ({
-    'Kode Order': order.order_code,
+    'Kode Order': sanitizeSpreadsheetCell(order.order_code),
     'Tanggal Masuk (WITA)': formatDateTimeFullWita(order.created_at),
     'Bulan Periode': getOrderWitaPeriodYm(order.created_at),
-    'Nama Anggota': order.member_name ?? 'Anggota',
-    NIK: order.member_nik ?? '-',
-    Status: getOrderStatusMeta(order.status).label,
-    'Daftar Barang': order.items
-      .map((item) => `${item.qty}x ${item.nama_barang_snapshot}`)
-      .join('; '),
-    Catatan: order.notes ?? '',
+    'Nama Anggota': sanitizeSpreadsheetCell(order.member_name ?? 'Anggota'),
+    NIK: sanitizeSpreadsheetCell(order.member_nik ?? '-'),
+    Status: sanitizeSpreadsheetCell(getOrderStatusMeta(order.status).label),
+    'Daftar Barang': sanitizeSpreadsheetCell(
+      order.items.map((item) => `${item.qty}x ${item.nama_barang_snapshot}`).join('; '),
+    ),
+    Catatan: sanitizeSpreadsheetCell(order.notes ?? ''),
     'Total (Rp)': order.total_harga,
   }));
 }

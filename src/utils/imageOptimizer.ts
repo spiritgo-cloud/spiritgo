@@ -6,7 +6,16 @@ export interface CompressedImageResult {
   mimeType: string;
 }
 
-const IMAGE_EXT_REGEX = /\.(jpe?g|png|webp|gif|bmp|avif|svg)$/i;
+const IMAGE_EXT_REGEX = /\.(jpe?g|png|webp|gif|bmp|avif)$/i;
+const MAX_IMAGE_FILE_BYTES = 10 * 1024 * 1024;
+
+function isAllowedRasterImageFile(file: File): boolean {
+  const normalizedMime = file.type.trim().toLowerCase();
+  if (/\.svg$/i.test(file.name.trim()) || normalizedMime.includes('svg')) {
+    return false;
+  }
+  return normalizedMime.startsWith('image/') || IMAGE_EXT_REGEX.test(file.name);
+}
 
 /** Menghitung dimensi baru secara proporsional tanpa memperbesar gambar kecil. */
 export function computeResizedDimensions(
@@ -45,16 +54,12 @@ export interface BulkPhotoMatchResult {
 
 /** Mencocokkan banyak file foto sekaligus dengan katalog produk berdasarkan nama file = kode_barang. */
 export function matchBulkPhotoFiles(files: File[], products: Product[]): BulkPhotoMatchResult {
-  const productByCode = new Map(
-    products.map((p) => [p.kode_barang.trim().toLowerCase(), p]),
-  );
+  const productByCode = new Map(products.map((p) => [p.kode_barang.trim().toLowerCase(), p]));
   const matched: Array<{ file: File; product: Product }> = [];
   const unmatched: Array<{ file: File; extractedCode: string }> = [];
 
   for (const file of files) {
-    const isImage =
-      file.type.startsWith('image/') || IMAGE_EXT_REGEX.test(file.name);
-    if (!isImage) continue;
+    if (!isAllowedRasterImageFile(file)) continue;
 
     const extractedCode = extractProductCodeFromFileName(file.name);
     const prod = productByCode.get(extractedCode.toLowerCase());
@@ -77,7 +82,11 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-function canvasToBlob(canvas: HTMLCanvasElement, mimeType: string, quality: number): Promise<Blob | null> {
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  mimeType: string,
+  quality: number,
+): Promise<Blob | null> {
   return new Promise((resolve) => {
     if (typeof canvas.toBlob !== 'function') {
       resolve(null);
@@ -108,14 +117,23 @@ export async function compressProductImage(
   const maxDimension = options.maxDimension ?? 600;
   const maxBytes = options.maxBytes ?? 80 * 1024;
 
-  const isImage = file.type.startsWith('image/') || IMAGE_EXT_REGEX.test(file.name);
-  if (!isImage) {
-    throw new Error(`File "${file.name}" bukan gambar yang valid.`);
+  if (!isAllowedRasterImageFile(file)) {
+    throw new Error(`File "${file.name}" bukan gambar raster yang valid (SVG tidak diizinkan).`);
+  }
+  if (file.size <= 0) {
+    throw new Error(`File "${file.name}" kosong.`);
+  }
+  if (file.size > MAX_IMAGE_FILE_BYTES) {
+    throw new Error(`Ukuran foto "${file.name}" melebihi batas maksimal 10 MB.`);
   }
 
   const workingBlob: Blob = options.removeBackground ? await removeImageBackground(file) : file;
 
-  if (typeof document === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+  if (
+    typeof document === 'undefined' ||
+    typeof URL === 'undefined' ||
+    typeof URL.createObjectURL !== 'function'
+  ) {
     return {
       blob: workingBlob,
       ext: workingBlob.type === 'image/png' ? 'png' : 'jpg',
@@ -132,17 +150,17 @@ export async function compressProductImage(
       el.src = objectUrl;
     });
 
-    const target = computeResizedDimensions(img.naturalWidth || img.width, img.naturalHeight || img.height, maxDimension);
+    const target = computeResizedDimensions(
+      img.naturalWidth || img.width,
+      img.naturalHeight || img.height,
+      maxDimension,
+    );
     const canvas = document.createElement('canvas');
     canvas.width = target.width;
     canvas.height = target.height;
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-      return {
-        blob: file,
-        ext: file.type === 'image/png' ? 'png' : 'jpg',
-        mimeType: file.type || 'image/jpeg',
-      };
+      throw new Error(`Browser gagal memproses gambar "${file.name}".`);
     }
 
     ctx.fillStyle = '#ffffff';
@@ -153,7 +171,10 @@ export async function compressProductImage(
       let bestBlob: Blob | null = null;
       for (const quality of [0.82, 0.72, 0.6, 0.48]) {
         const candidate = await canvasToBlob(canvas, mime, quality);
-        if (!candidate || (mime === 'image/webp' && candidate.type && candidate.type !== 'image/webp')) {
+        if (
+          !candidate ||
+          (mime === 'image/webp' && candidate.type && candidate.type !== 'image/webp')
+        ) {
           bestBlob = null;
           break;
         }
@@ -175,11 +196,7 @@ export async function compressProductImage(
       }
     }
 
-    return {
-      blob: file,
-      ext: file.type === 'image/png' ? 'png' : 'jpg',
-      mimeType: file.type || 'image/jpeg',
-    };
+    throw new Error(`Gagal mengompres gambar "${file.name}" di browser.`);
   } finally {
     URL.revokeObjectURL(objectUrl);
   }

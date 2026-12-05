@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
 import {
   buildArchiveExcelWorkbook,
+  buildArchiveExportRows,
   computePickupExpiryIso,
   detectAdminOrderTransitions,
   detectMemberOrderTransitions,
@@ -31,6 +32,7 @@ import {
   partitionAdminOrdersByWitaMonth,
   resolveNextPreviousPrice,
   resolveUpdatedCartQty,
+  sanitizeSpreadsheetCell,
   selectPrimaryWaOutboxByOrder,
   sortAdminOrdersFifo,
   sortCatalogProducts,
@@ -1121,5 +1123,49 @@ describe('formatters', () => {
       },
     ]);
     expect(formatCartStockIssueSummary(issues)).toContain('tersisa 4 pcs');
+  });
+
+  it('neutralizes CSV/Excel formula injection payloads on archive export rows', () => {
+    expect(sanitizeSpreadsheetCell('=CMD|"/C calc"!A0')).toBe('\'=CMD|"/C calc"!A0');
+    expect(sanitizeSpreadsheetCell('+1+1')).toBe("'+1+1");
+    expect(sanitizeSpreadsheetCell('@SUM(A1:A2)')).toBe("'@SUM(A1:A2)");
+    expect(sanitizeSpreadsheetCell('-10+20')).toBe("'-10+20");
+    expect(sanitizeSpreadsheetCell('\t=2+2')).toBe("'\t=2+2");
+    expect(sanitizeSpreadsheetCell('-')).toBe('-');
+    expect(sanitizeSpreadsheetCell('  -  ')).toBe('  -  ');
+    expect(sanitizeSpreadsheetCell('Budi Santoso')).toBe('Budi Santoso');
+    expect(sanitizeSpreadsheetCell('')).toBe('');
+
+    const dangerousOrder: Order = {
+      id: 'ord-sec-1',
+      order_code: 'SPG-1200009',
+      user_id: 'usr-1',
+      member_name: '=HYPERLINK("https://evil.example","Klik")',
+      member_nik: undefined,
+      total_harga: 15000,
+      status: 'SELESAI',
+      notes: '@SUM(1,2) titip ambil',
+      created_at: '2026-12-04T09:00:00+08:00',
+      expires_at: '2026-12-04T13:00:00+08:00',
+      ready_at: null,
+      completed_at: '2026-12-04T10:00:00+08:00',
+      items: [
+        {
+          id: 'oi-1',
+          order_id: 'ord-sec-1',
+          kode_barang: 'A1',
+          nama_barang_snapshot: '+CMD|calc',
+          kategori_snapshot: 'Snack',
+          qty: 2,
+          harga_saat_pesan: 7500,
+        },
+      ],
+    };
+
+    const [row] = buildArchiveExportRows([dangerousOrder]);
+    expect(row['Nama Anggota']).toBe('\'=HYPERLINK("https://evil.example","Klik")');
+    expect(row.NIK).toBe('-');
+    expect(row.Catatan).toBe("'@SUM(1,2) titip ambil");
+    expect(row['Daftar Barang']).toBe('2x +CMD|calc');
   });
 });

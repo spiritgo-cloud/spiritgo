@@ -346,4 +346,17 @@ describe('posParser', () => {
     // ABSENT-1 is active in catalog but missing from the POS file
     expect(countMissingCatalogProductsInPos(reconciled, catalog)).toBe(1);
   });
+
+  it('rejects invalid extensions, empty files, and oversized POS spreadsheets above 5 MB', async () => {
+    const badExt = new File(['kode,nama\nA,B'], 'stok.pdf', { type: 'application/pdf' });
+    await expect(parsePosSpreadsheetFile(badExt, [])).rejects.toThrow(/xlsx|xls|csv/i);
+
+    const emptyFile = new File([], 'stok.csv', { type: 'text/csv' });
+    await expect(parsePosSpreadsheetFile(emptyFile, [])).rejects.toThrow(/kosong/i);
+
+    const oversized = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'huge.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    await expect(parsePosSpreadsheetFile(oversized, [])).rejects.toThrow(/5 MB/i);
+  });
 });

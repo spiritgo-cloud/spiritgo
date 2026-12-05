@@ -248,4 +248,19 @@ describe('memberParser', () => {
     expect(preview.length).toBeGreaterThanOrEqual(2);
     expect(preview.every((r) => r.action === 'create')).toBe(true);
   });
+
+  it('rejects invalid extensions, empty files, and oversized member spreadsheets above 5 MB', async () => {
+    const badExt = new File(['nik,nama\n101,Ali'], 'anggota.txt', { type: 'text/plain' });
+    await expect(parseMemberSpreadsheetFile(badExt, existingUsers)).rejects.toThrow(
+      /xlsx|xls|csv/i,
+    );
+
+    const emptyFile = new File([], 'anggota.csv', { type: 'text/csv' });
+    await expect(parseMemberSpreadsheetFile(emptyFile, existingUsers)).rejects.toThrow(/kosong/i);
+
+    const oversized = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'anggota_besar.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    await expect(parseMemberSpreadsheetFile(oversized, existingUsers)).rejects.toThrow(/5 MB/i);
+  });
 });

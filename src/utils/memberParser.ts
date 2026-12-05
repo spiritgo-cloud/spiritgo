@@ -1,5 +1,5 @@
 import { AppUser, MemberBulkRow, MemberImportPreviewRow, UserRole } from '../types/spiritgo';
-import { normalizeIndoPhone } from './formatters';
+import { normalizeIndoPhone, readValidatedSpreadsheetBuffer } from './formatters';
 
 const NIK_KEYS = ['nik', 'no_anggota', 'nomor_anggota', 'id_anggota', 'employee_id'];
 const NAME_KEYS = ['nama_lengkap', 'nama', 'nama_anggota', 'nama_karyawan', 'full_name', 'name'];
@@ -168,18 +168,6 @@ export function extractCreatableMembers(previewRows: MemberImportPreviewRow[]): 
     }));
 }
 
-async function readFileBuffer(file: File): Promise<ArrayBuffer> {
-  if (typeof file.arrayBuffer === 'function') {
-    return file.arrayBuffer();
-  }
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = () => reject(new Error('Gagal membaca file spreadsheet.'));
-    reader.readAsArrayBuffer(file);
-  });
-}
-
 /**
  * Reads an uploaded .xlsx, .xls, or .csv member file and classifies rows against existing users.
  */
@@ -187,8 +175,8 @@ export async function parseMemberSpreadsheetFile(
   file: File,
   existingUsers: AppUser[],
 ): Promise<MemberImportPreviewRow[]> {
+  const buffer = await readValidatedSpreadsheetBuffer(file);
   const XLSX = await import('xlsx');
-  const buffer = await readFileBuffer(file);
   const workbook = XLSX.read(buffer, { type: 'array' });
   const firstSheetName = workbook.SheetNames[0];
   if (!firstSheetName) {

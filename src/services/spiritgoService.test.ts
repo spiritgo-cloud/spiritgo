@@ -3,6 +3,7 @@ import { createDemoSimulationState, loadSimState, saveSimState } from './localSi
 import {
   bulkAssignCategory,
   changeOwnPassword,
+  completeOwnWhatsapp,
   clearCatalogAndTransactions,
   clearSelectedDatabaseData,
   clearTransactionsOnly,
@@ -21,6 +22,7 @@ import {
   saveCategory,
   toggleMemberActive,
   updateMember,
+  updateOwnWhatsapp,
   updateStoreSettings,
 } from './spiritgoService';
 
@@ -443,5 +445,135 @@ describe('spiritgoService auth, member & category boundaries', () => {
     const saved = loadSimState().settings;
     expect(saved.store_name).toBe('Koperasi Spirit Sentosa');
     expect(saved.admin_wa_number).toBe('6281977889900');
+  });
+
+  it('enforces onboarding WhatsApp completion, unique 628 format, active-order block, password check, and 30-day cooldown on self-service WA updates', async () => {
+    const admin = await loginWithNik('90001', 'admin123');
+
+    // createMember normalizes non-empty no_wa to 628... and rejects malformed non-empty no_wa
+    await expect(
+      createMember(
+        {
+          nik: '10888',
+          nama_lengkap: 'Siti Invalid WA',
+          no_wa: '0812',
+          role: 'anggota',
+          password: 'Password@1',
+        },
+        admin,
+      ),
+    ).rejects.toThrow(/valid/i);
+
+    await createMember(
+      {
+        nik: '10889',
+        nama_lengkap: 'Anggota Baru Tanpa WA',
+        no_wa: '',
+        role: 'anggota',
+        password: 'Password@1',
+      },
+      admin,
+    );
+
+    // createMember enforces active-only 1 WA = 1 NIK and ignores deactivated duplicates
+    await expect(
+      createMember(
+        {
+          nik: '10890',
+          nama_lengkap: 'WA Duplikat Rina',
+          no_wa: '0813-7778-8899',
+          role: 'anggota',
+          password: 'Password@1',
+        },
+        admin,
+      ),
+    ).rejects.toThrow(/sudah digunakan/i);
+
+    const deactivatedSim = loadSimState();
+    deactivatedSim.users.push({
+      id: 'user-nonaktif-wa',
+      nik: '10891',
+      nama_lengkap: 'Eks Karyawan',
+      no_wa: '6281911112222',
+      role: 'anggota',
+      is_active: false,
+      password: 'Password@1',
+      created_at: new Date().toISOString(),
+    });
+    saveSimState(deactivatedSim);
+
+    await createMember(
+      {
+        nik: '10892',
+        nama_lengkap: 'Karyawan Pakai Ulang',
+        no_wa: '081911112222',
+        role: 'anggota',
+        password: 'Password@1',
+      },
+      admin,
+    );
+
+    const newcomer = await loginWithNik('10889', 'Password@1');
+    expect(newcomer.no_wa).toBe('');
+
+    // Onboarding rejects invalid & duplicate numbers, accepts 08... and stores 628... without burning cooldown
+    await expect(completeOwnWhatsapp(newcomer.id, '0812')).rejects.toThrow(/valid/i);
+    await expect(completeOwnWhatsapp(newcomer.id, '081377788899')).rejects.toThrow(
+      /sudah digunakan/i,
+    );
+
+    const onboarded = await completeOwnWhatsapp(newcomer.id, '0819-5555-6666');
+    expect(onboarded.no_wa).toBe('6281955556666');
+    expect(onboarded.wa_jid).toBeNull();
+    expect(onboarded.wa_updated_at ?? null).toBeNull();
+
+    // Calling onboarding again once valid is rejected
+    await expect(completeOwnWhatsapp(newcomer.id, '081977778888')).rejects.toThrow(
+      /sudah terdaftar/i,
+    );
+
+    // Self-service update rejects wrong password, identical number, and duplicate number
+    await expect(updateOwnWhatsapp(onboarded, '081988889999', 'Salah@123')).rejects.toThrow(
+      /salah/i,
+    );
+    await expect(updateOwnWhatsapp(onboarded, '6281955556666', 'Password@1')).rejects.toThrow(
+      /sama dengan/i,
+    );
+    await expect(updateOwnWhatsapp(onboarded, '081377788899', 'Password@1')).rejects.toThrow(
+      /sudah digunakan/i,
+    );
+
+    // Budi (10293) still has active seeded orders -> blocked from self-service WA change
+    const budi = await loginWithNik('10293', '123456');
+    await expect(updateOwnWhatsapp(budi, '081912345678', '123456')).rejects.toThrow(
+      /pesanan aktif/i,
+    );
+
+    // Complete/cancel Budi's active orders, then Budi can change WA once -> enters 30-day cooldown
+    const sim = loadSimState();
+    sim.orders = sim.orders.map((o) =>
+      o.user_id === budi.id && (o.status === 'PENDING' || o.status === 'SIAP_DIAMBIL')
+        ? { ...o, status: 'SELESAI' }
+        : o,
+    );
+    saveSimState(sim);
+
+    const budiUpdated = await updateOwnWhatsapp(budi, '0819-1234-5678', '123456');
+    expect(budiUpdated.no_wa).toBe('6281912345678');
+    expect(budiUpdated.wa_updated_at).toBeTruthy();
+
+    // Second change immediately hits 30-day cooldown
+    await expect(updateOwnWhatsapp(budiUpdated, '0819-9999-0000', '123456')).rejects.toThrow(
+      /hari lagi|batas waktu|30 hari/i,
+    );
+
+    // Simulate 31 days passing -> allowed again
+    const simAfter31Days = loadSimState();
+    const targetBudi = simAfter31Days.users.find((u) => u.id === budi.id)!;
+    targetBudi.wa_updated_at = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString();
+    saveSimState(simAfter31Days);
+
+    const budiAgain = await updateOwnWhatsapp(targetBudi, '0819-9999-0000', '123456');
+    expect(budiAgain.no_wa).toBe('6281999990000');
   });
 });

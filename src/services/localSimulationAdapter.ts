@@ -26,11 +26,15 @@ import {
 import {
   computePickupExpiryIso,
   formatMonthlyOrderCode,
+  getOrderStatusMeta,
+  getWaChangeEligibility,
   getWitaDateParts,
+  normalizeIndoPhone,
   normalizeStoreSettings,
   resolveNextPreviousPrice,
   validateCheckoutEligibility,
   validateCheckoutWindow,
+  validateIndoWaNumber,
 } from '../utils/formatters';
 
 export const SIM_STORAGE_KEY = 'spiritgo_sim_state_v3';
@@ -1348,4 +1352,117 @@ export function simAppendActivityLog(
   };
   saveSimState(next);
   return next;
+}
+
+export function assertUniqueActiveSimWa(
+  state: SimulationState,
+  normalizedWa: string,
+  excludeUserId?: string,
+): void {
+  if (!normalizedWa) return;
+  const duplicate = state.users.some(
+    (u) => u.id !== excludeUserId && u.is_active && normalizeIndoPhone(u.no_wa) === normalizedWa,
+  );
+  if (duplicate) {
+    throw new Error(`Nomor WhatsApp ${normalizedWa} sudah digunakan oleh akun anggota aktif lain.`);
+  }
+}
+
+function getActiveSimUser(state: SimulationState, userId: string): SimUserRecord {
+  const target = state.users.find((u) => u.id === userId);
+  if (!target || !target.is_active) {
+    throw new Error('Profil akun tidak ditemukan atau sedang dinonaktifkan.');
+  }
+  return target;
+}
+
+function applySimUserWhatsappChange(
+  state: SimulationState,
+  userId: string,
+  normalizedWa: string,
+  waUpdatedAtIso: string | null,
+  persist: boolean,
+): { state: SimulationState; user: AppUser } {
+  let updatedRecord: SimUserRecord | null = null;
+  const users = state.users.map((u) => {
+    if (u.id !== userId) return u;
+    updatedRecord = {
+      ...u,
+      no_wa: normalizedWa,
+      wa_jid: null,
+      ...(waUpdatedAtIso ? { wa_updated_at: waUpdatedAtIso } : {}),
+    };
+    return updatedRecord;
+  });
+  if (!updatedRecord) {
+    throw new Error('Profil akun tidak ditemukan.');
+  }
+  const orders = state.orders.map((o) =>
+    o.user_id === userId ? { ...o, member_wa: normalizedWa } : o,
+  );
+  const next: SimulationState = { ...state, users, orders };
+  if (persist) saveSimState(next);
+  return { state: next, user: stripPassword(updatedRecord) };
+}
+
+/** Mengisi nomor WhatsApp perdana pada onboarding login (tidak membakar jatah cooldown). */
+export function simCompleteOwnWhatsapp(
+  state: SimulationState,
+  userId: string,
+  waNumber: string,
+  persist = true,
+): { state: SimulationState; user: AppUser } {
+  const waCheck = validateIndoWaNumber(waNumber, 'Nomor WhatsApp');
+  if (!waCheck.valid) {
+    throw new Error(waCheck.error ?? 'Nomor WhatsApp tidak valid.');
+  }
+
+  const target = getActiveSimUser(state, userId);
+  if (validateIndoWaNumber(target.no_wa).valid) {
+    throw new Error('Nomor WhatsApp Anda sudah terdaftar. Silakan ubah melalui menu Profil.');
+  }
+  assertUniqueActiveSimWa(state, waCheck.normalized, userId);
+
+  return applySimUserWhatsappChange(state, userId, waCheck.normalized, null, persist);
+}
+
+/** Mengubah nomor WhatsApp mandiri dari menu Profil dengan batasan pesanan aktif & cooldown 30 hari. */
+export function simUpdateOwnWhatsapp(
+  state: SimulationState,
+  userId: string,
+  newWaNumber: string,
+  nowMs = Date.now(),
+  persist = true,
+): { state: SimulationState; user: AppUser } {
+  const waCheck = validateIndoWaNumber(newWaNumber, 'Nomor WhatsApp Baru');
+  if (!waCheck.valid) {
+    throw new Error(waCheck.error ?? 'Nomor WhatsApp Baru tidak valid.');
+  }
+
+  const target = getActiveSimUser(state, userId);
+  if (normalizeIndoPhone(target.no_wa) === waCheck.normalized) {
+    throw new Error('Nomor WhatsApp baru tidak boleh sama dengan nomor yang sedang terdaftar.');
+  }
+
+  const activeOrderCount = state.orders.filter(
+    (o) => o.user_id === userId && getOrderStatusMeta(o.status).isActive,
+  ).length;
+  const eligibility = getWaChangeEligibility({
+    waUpdatedAt: target.wa_updated_at ?? null,
+    activeOrderCount,
+    nowMs,
+  });
+  if (!eligibility.allowed) {
+    throw new Error(eligibility.reason ?? 'Perubahan nomor WhatsApp belum diizinkan saat ini.');
+  }
+
+  assertUniqueActiveSimWa(state, waCheck.normalized, userId);
+
+  return applySimUserWhatsappChange(
+    state,
+    userId,
+    waCheck.normalized,
+    new Date(nowMs).toISOString(),
+    persist,
+  );
 }

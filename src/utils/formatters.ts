@@ -327,6 +327,9 @@ export function validatePasswordPolicy(rawPassword: string): PasswordPolicyResul
   return { valid: true, password, error: null };
 }
 
+export const WA_CHANGE_COOLDOWN_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export function normalizeIndoPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   if (!digits) return '';
@@ -335,7 +338,41 @@ export function normalizeIndoPhone(phone: string): string {
   return digits;
 }
 
-export function validateAdminWaNumber(phone: string): {
+/**
+ * Menjaga input nomor WhatsApp selalu memakai awalan `62` secara otomatis,
+ * membersihkan karakter non-angka serta awalan ganda (`0`, `+62`, `620`, `6262...`)
+ * sekaligus melindungi awalan `62` saat mengetik atau mengedit digit.
+ */
+export function formatAuto62PhoneInput(raw: string, prevValue = ''): string {
+  let digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) {
+    digits = digits.replace(/^0+/, '');
+    if (digits.startsWith('62')) {
+      return `62${digits.slice(2).replace(/^(?:62|0)+/, '')}`.slice(0, 15);
+    }
+    return (digits ? `62${digits}` : '62').slice(0, 15);
+  }
+  if (prevValue.startsWith('62') && digits.length < prevValue.length) {
+    if (digits.startsWith('2') && !digits.startsWith('62')) {
+      digits = `6${digits}`;
+    } else if (digits.startsWith('6') && !digits.startsWith('62') && digits.length > 1) {
+      digits = `62${digits.slice(1)}`;
+    }
+  }
+  if (digits === '6') return '6';
+  if (digits.startsWith('62')) {
+    digits = `62${digits.slice(2).replace(/^(?:62|0)+/, '')}`;
+  } else {
+    digits = `62${digits}`;
+  }
+  return digits.slice(0, 15);
+}
+
+export function validateIndoWaNumber(
+  phone: string,
+  fieldLabel = 'Nomor WhatsApp',
+): {
   valid: boolean;
   normalized: string;
   error?: string;
@@ -345,11 +382,82 @@ export function validateAdminWaNumber(phone: string): {
     return {
       valid: false,
       normalized,
-      error:
-        'Nomor WhatsApp Admin Kasir harus berupa nomor seluler Indonesia yang valid (contoh: 0812... atau 62812..., 10–15 digit).',
+      error: `${fieldLabel} harus berupa nomor seluler Indonesia yang valid (contoh: 62812... atau 0812..., 10–15 digit).`,
     };
   }
   return { valid: true, normalized };
+}
+
+/** Validasi & normalisasi kolom WA opsional (input kosong atau hanya `62` dianggap kosong `""`). */
+export function validateOptionalIndoWaNumber(rawWa: string, fieldLabel = 'Nomor WhatsApp'): string {
+  const trimmed = rawWa.trim();
+  if (!trimmed || trimmed === '62') return '';
+  const waCheck = validateIndoWaNumber(trimmed, fieldLabel);
+  if (!waCheck.valid) {
+    throw new Error(waCheck.error ?? `${fieldLabel} tidak valid.`);
+  }
+  return waCheck.normalized;
+}
+
+export function validateAdminWaNumber(phone: string): {
+  valid: boolean;
+  normalized: string;
+  error?: string;
+} {
+  return validateIndoWaNumber(phone, 'Nomor WhatsApp Admin Kasir');
+}
+
+export interface WaChangeEligibilityResult {
+  allowed: boolean;
+  hasActiveOrders: boolean;
+  cooldownRemainingDays: number;
+  reason: string | null;
+}
+
+export function getWaChangeEligibility(params: {
+  waUpdatedAt?: string | null;
+  activeOrderCount: number;
+  nowMs?: number;
+}): WaChangeEligibilityResult {
+  const nowMs = params.nowMs ?? Date.now();
+  if (params.activeOrderCount > 0) {
+    return {
+      allowed: false,
+      hasActiveOrders: true,
+      cooldownRemainingDays: 0,
+      reason:
+        'Tidak dapat mengubah nomor WhatsApp saat masih ada pesanan aktif (Menunggu Disiapkan atau Siap Diambil). Selesaikan atau batalkan pesanan terlebih dahulu.',
+    };
+  }
+
+  if (params.waUpdatedAt) {
+    const updatedMs = Date.parse(params.waUpdatedAt);
+    if (!Number.isNaN(updatedMs)) {
+      const nextAllowedMs = updatedMs + WA_CHANGE_COOLDOWN_DAYS * DAY_MS;
+      if (nowMs < nextAllowedMs) {
+        const remainingDays = Math.max(1, Math.ceil((nextAllowedMs - nowMs) / DAY_MS));
+        const formattedDate = new Date(nextAllowedMs).toLocaleDateString('id-ID', {
+          timeZone: WITA_TIMEZONE,
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        });
+        return {
+          allowed: false,
+          hasActiveOrders: false,
+          cooldownRemainingDays: remainingDays,
+          reason: `Perubahan nomor WhatsApp dibatasi 1x setiap ${WA_CHANGE_COOLDOWN_DAYS} hari. Anda dapat mengubah lagi dalam ${remainingDays} hari (${formattedDate}), atau hubungi Admin Koperasi bila darurat.`,
+        };
+      }
+    }
+  }
+
+  return {
+    allowed: true,
+    hasActiveOrders: false,
+    cooldownRemainingDays: 0,
+    reason: null,
+  };
 }
 
 export function formatCountdown(

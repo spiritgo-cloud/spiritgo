@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-import { ArrowRight, Clock, Eye, EyeOff, Lock, ShieldCheck, UserCheck } from 'lucide-react';
+import { ArrowRight, Clock, Lock, ShieldCheck, UserCheck } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { BrandMark, TwoToneHeading } from '../common/BrandMark';
+import { PasswordInput } from '../common/PasswordInput';
 
 export function LoginPage() {
   const { login, backendMode, settings, notify } = useSpiritGo();
   const [nik, setNik] = useState('');
   const [password, setPassword] = useState('');
-  const [showPass, setShowPass] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -155,26 +155,16 @@ export function LoginPage() {
                 >
                   Password / PIN
                 </label>
-                <div className="relative">
-                  <input
-                    id="login-password"
-                    type={showPass ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Masukkan PIN atau password"
-                    className="min-h-[44px] w-full rounded-lg border border-hairline bg-fog px-4 py-2.5 pr-11 text-sm font-medium text-graphite placeholder:text-[#737373] focus:border-ember-orange focus:bg-paper-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPass((v) => !v)}
-                    aria-label={showPass ? 'Sembunyikan password' : 'Tampilkan password'}
-                    className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[#595959] hover:bg-paper-white"
-                  >
-                    {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
+                <PasswordInput
+                  id="login-password"
+                  toggleLabelPrefix="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={setPassword}
+                  placeholder="Masukkan PIN atau password"
+                  className="min-h-[44px] w-full rounded-lg border border-hairline bg-fog px-4 py-2.5 pr-11 text-sm font-medium text-graphite placeholder:text-[#737373] focus:border-ember-orange focus:bg-paper-white"
+                />
               </div>
 
               <button

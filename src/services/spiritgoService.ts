@@ -30,12 +30,15 @@ import {
 } from '../utils/permissions';
 import {
   nikToInternalEmail,
+  normalizeIndoPhone,
   normalizeLowStockThreshold,
   normalizeMinPromoDiscountPercent,
   normalizeOperatingDays,
   normalizeStoreSettings,
   resolveNextPreviousPrice,
   validateAdminWaNumber,
+  validateIndoWaNumber,
+  validateOptionalIndoWaNumber,
   validatePasswordPolicy,
 } from '../utils/formatters';
 import {
@@ -53,16 +56,19 @@ import {
 } from './supabaseClient';
 import {
   SIM_STORAGE_KEY,
+  assertUniqueActiveSimWa,
   loadSimState,
   resetSimState,
   saveSimState,
   simAppendActivityLog,
   simCheckoutOrder,
   simClearSelectedData,
+  simCompleteOwnWhatsapp,
   simExpireOverdueOrders,
   simRequestWaBridgeLogout,
   simRetryWaOutboxItem,
   simUpdateOrderStatus,
+  simUpdateOwnWhatsapp,
   simUpsertPosStock,
   simVerifyUserPassword,
   stripPassword,
@@ -199,6 +205,60 @@ export async function changeOwnPassword(
   const { error } = await sb.auth.updateUser({ password: cleanNew });
   if (error) throw new Error(error.message);
   await sb.auth.signOut({ scope: 'others' }).catch(() => {});
+}
+
+export async function completeOwnWhatsapp(userId: string, waNumber: string): Promise<AppUser> {
+  const waCheck = validateIndoWaNumber(waNumber, 'Nomor WhatsApp');
+  if (!waCheck.valid) {
+    throw new Error(waCheck.error ?? 'Nomor WhatsApp tidak valid.');
+  }
+
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const res = simCompleteOwnWhatsapp(loadSimState(), userId, waCheck.normalized, true);
+    return res.user;
+  }
+
+  const { data, error } = await sb.rpc('complete_own_whatsapp', {
+    p_wa: waCheck.normalized,
+  });
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error('Gagal menyimpan nomor WhatsApp.');
+  return data as AppUser;
+}
+
+export async function updateOwnWhatsapp(
+  actor: AppUser,
+  newWaNumber: string,
+  currentPassword: string,
+): Promise<AppUser> {
+  const waCheck = validateIndoWaNumber(newWaNumber, 'Nomor WhatsApp Baru');
+  if (!waCheck.valid) {
+    throw new Error(waCheck.error ?? 'Nomor WhatsApp Baru tidak valid.');
+  }
+  if (normalizeIndoPhone(actor.no_wa) === waCheck.normalized) {
+    throw new Error('Nomor WhatsApp baru tidak boleh sama dengan nomor yang sedang terdaftar.');
+  }
+  await verifyCurrentUserPassword(actor, currentPassword);
+
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const res = simUpdateOwnWhatsapp(
+      loadSimState(),
+      actor.id,
+      waCheck.normalized,
+      Date.now(),
+      true,
+    );
+    return res.user;
+  }
+
+  const { data, error } = await sb.rpc('update_own_whatsapp', {
+    p_new_wa: waCheck.normalized,
+  });
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error('Gagal memperbarui nomor WhatsApp.');
+  return data as AppUser;
 }
 
 export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayload> {
@@ -800,12 +860,15 @@ export async function createMember(
     throw new Error('Kasir hanya dapat membuat akun dengan peran Anggota.');
   }
 
+  const normalizedWa = validateOptionalIndoWaNumber(input.no_wa, 'Nomor WhatsApp');
+
   const sb = getSupabaseClient();
   if (!sb) {
     const state = loadSimState();
     if (state.users.some((u) => u.nik.toLowerCase() === cleanNik.toLowerCase())) {
       throw new Error(`NIK ${cleanNik} sudah terdaftar.`);
     }
+    assertUniqueActiveSimWa(state, normalizedWa);
     const uid =
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? `user-${crypto.randomUUID()}`
@@ -814,7 +877,7 @@ export async function createMember(
       id: uid,
       nik: cleanNik,
       nama_lengkap: cleanName,
-      no_wa: input.no_wa.trim(),
+      no_wa: normalizedWa,
       role: input.role,
       is_active: true,
       password: cleanPass,
@@ -831,6 +894,7 @@ export async function createMember(
       ...input,
       nik: cleanNik,
       nama_lengkap: cleanName,
+      no_wa: normalizedWa,
       password: cleanPass,
     },
     'Gagal menambah anggota.',
@@ -849,12 +913,13 @@ export async function updateMember(
 ): Promise<void> {
   const cleanNik = input.nik.trim();
   const cleanName = input.nama_lengkap.trim();
-  const cleanWa = input.no_wa.trim();
   if (!cleanNik) throw new Error('NIK anggota wajib diisi.');
   if (!cleanName) throw new Error('Nama lengkap anggota wajib diisi.');
   if (actor && input.userId === actor.id && input.role !== actor.role) {
     throw new Error('Tidak dapat mengubah peran akun sendiri.');
   }
+
+  const cleanWa = validateOptionalIndoWaNumber(input.no_wa, 'Nomor WhatsApp');
 
   const sb = getSupabaseClient();
   if (!sb) {
@@ -877,6 +942,7 @@ export async function updateMember(
     ) {
       throw new Error(`NIK ${cleanNik} sudah dipakai anggota lain.`);
     }
+    assertUniqueActiveSimWa(state, cleanWa, input.userId);
 
     state.users = state.users.map((u) =>
       u.id === input.userId

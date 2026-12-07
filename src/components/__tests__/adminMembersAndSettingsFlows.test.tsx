@@ -131,7 +131,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
       {
         nik: '10302',
         nama_lengkap: 'Andi Kasir',
-        no_wa: '81398765432',
+        no_wa: '81398765499',
         role: 'admin',
         password: 'Password@88',
       },

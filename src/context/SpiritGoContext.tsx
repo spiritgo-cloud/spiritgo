@@ -35,6 +35,7 @@ import {
   formatPickupDurationLabel,
   normalizeStoreSettings,
   resolveUpdatedCartQty,
+  validateOptionalIndoWaNumber,
 } from '../utils/formatters';
 import { extractCreatableMembers } from '../utils/memberParser';
 import {
@@ -161,6 +162,8 @@ interface SpiritGoContextValue {
   setMemberActive: (userId: string, isActive: boolean) => Promise<void>;
   saveSettings: (patch: Partial<StoreSettings>) => Promise<void>;
   updateOwnPin: (newPassword: string, currentPassword: string) => Promise<void>;
+  completeOwnWhatsapp: (waNumber: string) => Promise<void>;
+  updateOwnWhatsapp: (newWaNumber: string, currentPassword: string) => Promise<void>;
   clearSelectedDatabaseData: (
     selection: DatabaseCleanupSelection,
     adminPassword: string,
@@ -291,19 +294,26 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     async (activeUser: AppUser) => {
       setLoadingData(true);
       try {
-        if (svc.getBackendMode() === 'supabase') {
-          const freshSessionUser = await svc.getCurrentSessionUser();
-          if (!freshSessionUser || !freshSessionUser.is_active) {
-            setUser(null);
-            setOrders([]);
-            setActivityLogs([]);
-            setWaOutbox([]);
-            setWaBridgeStatus(null);
-            notify('error', 'Sesi Anda telah berakhir atau dinonaktifkan.');
-            return;
-          }
+        const liveUser = await svc.getCurrentSessionUser();
+        if (!liveUser || !liveUser.is_active) {
+          setUser(null);
+          setOrders([]);
+          setActivityLogs([]);
+          setWaOutbox([]);
+          setWaBridgeStatus(null);
+          notify('error', 'Sesi Anda telah berakhir atau dinonaktifkan.');
+          return;
         }
-        const data = await svc.fetchBootstrapData(activeUser);
+        if (
+          liveUser.no_wa !== activeUser.no_wa ||
+          liveUser.wa_updated_at !== activeUser.wa_updated_at ||
+          liveUser.nama_lengkap !== activeUser.nama_lengkap ||
+          liveUser.nik !== activeUser.nik ||
+          liveUser.role !== activeUser.role
+        ) {
+          setUser(liveUser);
+        }
+        const data = await svc.fetchBootstrapData(liveUser);
         setCategories(data.categories);
         setProducts(data.products);
         setOrders(data.orders);
@@ -933,13 +943,14 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
           targetId: input.nik.trim(),
           summary: `Mengedit akun ${input.nama_lengkap.trim()} (NIK ${input.nik.trim()}, peran ${input.role}).`,
         });
+        const normalizedWa = validateOptionalIndoWaNumber(input.no_wa, 'Nomor WhatsApp');
         const updatedUser =
           user.id === input.userId
             ? {
                 ...user,
                 nik: input.nik.trim(),
                 nama_lengkap: input.nama_lengkap.trim(),
-                no_wa: input.no_wa.trim(),
+                no_wa: normalizedWa,
                 role: input.role,
               }
             : user;
@@ -1148,6 +1159,28 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     [notify, user],
   );
 
+  const completeOwnWhatsapp = useCallback(
+    async (waNumber: string) => {
+      if (!user) return;
+      const updatedUser = await svc.completeOwnWhatsapp(user.id, waNumber);
+      setUser(updatedUser);
+      await loadDataForUser(updatedUser);
+      notify('success', `Nomor WhatsApp ${updatedUser.no_wa} berhasil disimpan.`);
+    },
+    [loadDataForUser, notify, user],
+  );
+
+  const updateOwnWhatsapp = useCallback(
+    async (newWaNumber: string, currentPassword: string) => {
+      if (!user) return;
+      const updatedUser = await svc.updateOwnWhatsapp(user, newWaNumber, currentPassword);
+      setUser(updatedUser);
+      await loadDataForUser(updatedUser);
+      notify('success', `Nomor WhatsApp berhasil diperbarui menjadi ${updatedUser.no_wa}.`);
+    },
+    [loadDataForUser, notify, user],
+  );
+
   const clearSelectedDatabaseData = useCallback(
     async (
       selection: DatabaseCleanupSelection,
@@ -1279,6 +1312,8 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     setMemberActive,
     saveSettings,
     updateOwnPin,
+    completeOwnWhatsapp,
+    updateOwnWhatsapp,
     clearSelectedDatabaseData,
     resetDemo,
   };

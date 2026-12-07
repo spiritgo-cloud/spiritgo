@@ -714,4 +714,106 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     await user.click(screen.getByRole('button', { name: /Checkout Sekarang/i }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
+
+  it('requires WhatsApp onboarding after login when no_wa is empty, enforces auto-62 input, and supports eye toggles & guarded WA change in redesigned Profile', async () => {
+    const seed = loadSimState();
+    const budi = seed.users.find((u) => u.nik === '10293')!;
+    budi.no_wa = '';
+    saveSimState(seed);
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+
+    // Blocked at WhatsApp onboarding gate (catalog must not render yet)
+    expect(
+      await screen.findByRole('heading', { name: /Lengkapi Nomor WhatsApp Aktif/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Cari produk koperasi/i)).not.toBeInTheDocument();
+
+    const waInput = screen.getByLabelText(/^Nomor WhatsApp Aktif$/i);
+    const confirmWaInput = screen.getByLabelText(/Konfirmasi Nomor WhatsApp/i);
+
+    await user.type(waInput, '0815-1122-3344');
+    expect(waInput).toHaveValue('6281511223344');
+
+    // Mismatch confirmation rejected
+    await user.type(confirmWaInput, '0815-1122-9999');
+    await user.click(screen.getByRole('button', { name: /Simpan & Masuk/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/tidak cocok/i);
+
+    await user.clear(confirmWaInput);
+    await user.type(confirmWaInput, '0815-1122-3344');
+    expect(confirmWaInput).toHaveValue('6281511223344');
+
+    await user.click(screen.getByRole('button', { name: /Simpan & Masuk/i }));
+
+    // Unlocks Catalog after valid WA saved
+    expect(await screen.findByLabelText(/Cari produk koperasi/i)).toBeInTheDocument();
+
+    // Open redesigned Profile
+    const desktopNav = screen.getByRole('navigation', { name: /Navigasi anggota/i });
+    await user.click(within(desktopNav).getByRole('button', { name: /Profil/i }));
+
+    expect(await screen.findByText('6281511223344')).toBeInTheDocument();
+
+    // Expand Security / Password section and verify independent eye toggles
+    const toggleSecBtn = screen.getByRole('button', { name: /Ubah Password \/ PIN/i });
+    await user.click(toggleSecBtn);
+
+    const currentPinInput = await screen.findByLabelText(/Password \/ PIN Saat Ini/i);
+    const newPinInput = screen.getByLabelText(/^Password \/ PIN Baru$/i);
+    const confirmPinInput = screen.getByLabelText(/Ulangi Password \/ PIN Baru/i);
+
+    expect(currentPinInput).toHaveAttribute('type', 'password');
+    expect(newPinInput).toHaveAttribute('type', 'password');
+    expect(confirmPinInput).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getByRole('button', { name: /Tampilkan password saat ini/i }));
+    expect(currentPinInput).toHaveAttribute('type', 'text');
+    expect(newPinInput).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getByRole('button', { name: /Tampilkan password baru$/i }));
+    expect(newPinInput).toHaveAttribute('type', 'text');
+    expect(confirmPinInput).toHaveAttribute('type', 'password');
+
+    // Clicking Ubah WA while Budi has active seeded orders shows block reason in dialog / control
+    await user.click(screen.getByRole('button', { name: /Ubah Nomor WA/i }));
+    const waDialog = await screen.findByRole('dialog', { name: /Ubah Nomor WhatsApp/i });
+    expect(within(waDialog).getByText(/pesanan aktif/i)).toBeInTheDocument();
+
+    // Complete Budi's active orders, then open modal & change WA with password + cooldown check
+    await user.click(within(waDialog).getByRole('button', { name: /^Tutup$/i }));
+    const stateAfter = loadSimState();
+    stateAfter.orders = stateAfter.orders.map((o) =>
+      o.user_id === budi.id && (o.status === 'PENDING' || o.status === 'SIAP_DIAMBIL')
+        ? { ...o, status: 'SELESAI' }
+        : o,
+    );
+    saveSimState(stateAfter);
+    window.dispatchEvent(new StorageEvent('storage', { key: SIM_STORAGE_KEY }));
+
+    await user.click(screen.getByRole('button', { name: /Ubah Nomor WA/i }));
+    const openWaDialog = await screen.findByRole('dialog', { name: /Ubah Nomor WhatsApp/i });
+    const newWaField = within(openWaDialog).getByLabelText(/Nomor WhatsApp Baru/i);
+    const passCheckField = within(openWaDialog).getByLabelText(/Konfirmasi Password Saat Ini/i);
+
+    await user.type(newWaField, '0819-4444-5555');
+    expect(newWaField).toHaveValue('6281944445555');
+    await user.type(passCheckField, '123456');
+    await user.click(within(openWaDialog).getByRole('button', { name: /Simpan Nomor Baru/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: /Ubah Nomor WhatsApp/i }),
+      ).not.toBeInTheDocument();
+    });
+    expect(await screen.findByText('6281944445555')).toBeInTheDocument();
+
+    // Immediately attempting another WA change triggers 30-day cooldown notice in UI
+    await user.click(screen.getByRole('button', { name: /Ubah Nomor WA/i }));
+    const cooldownDialog = await screen.findByRole('dialog', { name: /Ubah Nomor WhatsApp/i });
+    expect(within(cooldownDialog).getByText(/1x setiap 30 hari/i)).toBeInTheDocument();
+  });
 });

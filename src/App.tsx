@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { SpiritGoProvider, useSpiritGo } from './context/SpiritGoContext';
 import { isStaffRole } from './utils/permissions';
+import { validateIndoWaNumber } from './utils/formatters';
 import { ToastContainer } from './components/common/BrandMark';
 import { LoginPage } from './components/auth/LoginPage';
+import { WhatsappOnboardingGate } from './components/auth/WhatsappOnboardingGate';
 import { MemberShell } from './components/member/MemberShell';
 import { AdminShell } from './components/admin/AdminShell';
 import { AndroidMockupView } from './components/android/AndroidMockupView';
@@ -56,6 +58,8 @@ function SpiritGoRouter() {
         <AndroidMockupView onBackToWebapp={backToMain} />
       ) : !user ? (
         <LoginPage />
+      ) : !validateIndoWaNumber(user.no_wa).valid ? (
+        <WhatsappOnboardingGate />
       ) : isStaffRole(user.role) && route.view !== 'member' ? (
         <AdminShell
           initialOrderCode={route.orderCode}

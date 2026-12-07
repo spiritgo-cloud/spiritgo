@@ -39,6 +39,10 @@ import {
   summarizeArchivedOrders,
   summarizeCatalogCategories,
   validateAdminWaNumber,
+  validateIndoWaNumber,
+  formatAuto62PhoneInput,
+  getWaChangeEligibility,
+  WA_CHANGE_COOLDOWN_DAYS,
   validateCheckoutEligibility,
   validateCheckoutWindow,
   validatePasswordPolicy,
@@ -1207,5 +1211,62 @@ describe('formatters', () => {
     expect(validatePasswordPolicy('Abc1234!;').valid).toBe(false);
     expect(validatePasswordPolicy('Abc1234!|').valid).toBe(false);
     expect(validatePasswordPolicy('Abc1234!😊').valid).toBe(false);
+  });
+
+  it('auto-formats Indonesian WhatsApp input to 62 prefix and computes change eligibility rules', () => {
+    expect(formatAuto62PhoneInput('')).toBe('');
+    expect(formatAuto62PhoneInput('0')).toBe('62');
+    expect(formatAuto62PhoneInput('0812-3456-7890')).toBe('6281234567890');
+    expect(formatAuto62PhoneInput('+62 813 9988 1122')).toBe('6281399881122');
+    expect(formatAuto62PhoneInput('81234567890')).toBe('6281234567890');
+    expect(formatAuto62PhoneInput('6208123456789')).toBe('628123456789');
+    expect(formatAuto62PhoneInput('62628123456789')).toBe('628123456789');
+    expect(formatAuto62PhoneInput('626208123456789')).toBe('628123456789');
+    expect(formatAuto62PhoneInput('00628123456789')).toBe('628123456789');
+    expect(formatAuto62PhoneInput('2812345', '62812345')).toBe('62812345');
+    expect(formatAuto62PhoneInput('6812345', '62812345')).toBe('62812345');
+    expect(formatAuto62PhoneInput('6')).toBe('6');
+    expect(formatAuto62PhoneInput('62')).toBe('62');
+    expect(formatAuto62PhoneInput('628')).toBe('628');
+
+    expect(validateIndoWaNumber('0812-3456-7890', 'Nomor WhatsApp').valid).toBe(true);
+    expect(validateIndoWaNumber('627123456789', 'Nomor WhatsApp').valid).toBe(false);
+    expect(validateIndoWaNumber('', 'Nomor WhatsApp').valid).toBe(false);
+
+    const nowMs = Date.parse('2026-12-07T08:00:00Z');
+    expect(
+      getWaChangeEligibility({
+        waUpdatedAt: null,
+        activeOrderCount: 0,
+        nowMs,
+      }),
+    ).toMatchObject({ allowed: true, cooldownRemainingDays: 0, hasActiveOrders: false });
+
+    expect(
+      getWaChangeEligibility({
+        waUpdatedAt: null,
+        activeOrderCount: 1,
+        nowMs,
+      }),
+    ).toMatchObject({ allowed: false, hasActiveOrders: true });
+
+    const fiveDaysAgoIso = new Date(nowMs - 5 * 24 * 60 * 60 * 1000).toISOString();
+    const blockedCooldown = getWaChangeEligibility({
+      waUpdatedAt: fiveDaysAgoIso,
+      activeOrderCount: 0,
+      nowMs,
+    });
+    expect(blockedCooldown.allowed).toBe(false);
+    expect(blockedCooldown.cooldownRemainingDays).toBe(WA_CHANGE_COOLDOWN_DAYS - 5);
+    expect(blockedCooldown.reason).toContain('30 hari');
+
+    const thirtyOneDaysAgoIso = new Date(nowMs - 31 * 24 * 60 * 60 * 1000).toISOString();
+    expect(
+      getWaChangeEligibility({
+        waUpdatedAt: thirtyOneDaysAgoIso,
+        activeOrderCount: 0,
+        nowMs,
+      }).allowed,
+    ).toBe(true);
   });
 });

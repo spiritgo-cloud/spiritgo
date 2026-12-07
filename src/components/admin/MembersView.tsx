@@ -13,7 +13,11 @@ import {
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { AppUser, UserRole } from '../../types/spiritgo';
-import { ALLOWED_PASSWORD_SYMBOLS_LABEL, DEFAULT_INITIAL_PASSWORD } from '../../utils/formatters';
+import {
+  ALLOWED_PASSWORD_SYMBOLS_LABEL,
+  DEFAULT_INITIAL_PASSWORD,
+  formatAuto62PhoneInput,
+} from '../../utils/formatters';
 import {
   canActorManageTargetUser,
   canActorViewUser,
@@ -22,6 +26,7 @@ import {
 } from '../../utils/permissions';
 import { downloadMemberTemplate } from '../../utils/memberParser';
 import { TwoToneHeading } from '../common/BrandMark';
+import { WaPhoneInput } from '../common/WaPhoneInput';
 import { MemberBulkUploadModal } from './MemberBulkUploadModal';
 
 export function MembersView() {
@@ -98,7 +103,7 @@ export function MembersView() {
     setEditingUserId(member.id);
     setNik(member.nik);
     setNama(member.nama_lengkap);
-    setNoWa(member.no_wa);
+    setNoWa(member.no_wa.trim() ? formatAuto62PhoneInput(member.no_wa) : '');
     setRole(member.role);
     setPassword(DEFAULT_INITIAL_PASSWORD);
     setFormMode('edit');
@@ -437,14 +442,17 @@ export function MembersView() {
                 >
                   Nomor WhatsApp
                 </label>
-                <input
+                <WaPhoneInput
                   id="member-wa"
-                  type="text"
                   value={noWa}
-                  onChange={(e) => setNoWa(e.target.value)}
-                  placeholder="62812..."
-                  className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite"
+                  onChange={setNoWa}
+                  placeholder="62812... (opsional)"
+                  className="min-h-[40px] w-full rounded-lg bg-fog px-4 pr-20 text-sm text-graphite tabular-nums"
                 />
+                <p className="mt-1 text-xs text-[#595959]">
+                  Ketik 08... atau tempel +628... untuk normalisasi 62 otomatis. Boleh kosong agar
+                  anggota mengisi saat login awal.
+                </p>
               </div>
               <div className={formMode === 'create' ? 'grid grid-cols-2 gap-3' : ''}>
                 <div>

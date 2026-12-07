@@ -17,6 +17,7 @@ import {
   validateAdminWaNumber,
 } from '../../utils/formatters';
 import { isAdminOnlyRole } from '../../utils/permissions';
+import { WaPhoneInput } from '../common/WaPhoneInput';
 
 const HOURS_24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
@@ -408,15 +409,15 @@ export function StoreSettingsFormPanel() {
                 </label>
                 {!isAdmin && <AdminLockedBadge />}
               </div>
-              <input
+              <WaPhoneInput
                 id="st-wa"
-                type="text"
                 required
+                lockPrefix62
                 disabled={!isAdmin}
                 value={waNumber}
-                onChange={(e) => setWaNumber(e.target.value)}
+                onChange={setWaNumber}
                 placeholder="6287771998277"
-                className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none disabled:opacity-60"
+                className="min-h-[44px] w-full rounded-lg bg-fog px-4 pr-20 text-sm text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none disabled:opacity-60"
               />
             </div>
 

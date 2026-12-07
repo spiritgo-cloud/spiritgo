@@ -92,6 +92,42 @@ function nikToInternalEmail(nik: string): string {
   return `${clean}@spiritgo.internal`;
 }
 
+function normalizeIndoPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  if (digits.startsWith('8')) return `62${digits}`;
+  return digits;
+}
+
+function validateAndNormalizeOptionalWa(rawWa: unknown): { noWa: string; error: string | null } {
+  const trimmed = String(rawWa ?? '').trim();
+  if (!trimmed || trimmed === '62') return { noWa: '', error: null };
+  const normalized = normalizeIndoPhone(trimmed);
+  if (!/^628\d{7,13}$/.test(normalized)) {
+    return {
+      noWa: '',
+      error:
+        'Nomor WhatsApp harus berupa nomor seluler Indonesia yang valid (contoh: 62812... atau 0812..., 10–15 digit).',
+    };
+  }
+  return { noWa: normalized, error: null };
+}
+
+async function findActiveDuplicateWaUser(
+  adminClient: SupabaseClient,
+  normalizedWa: string,
+  excludeUserId?: string,
+): Promise<boolean> {
+  if (!normalizedWa) return false;
+  let query = adminClient.from('users').select('id, no_wa').eq('is_active', true);
+  if (excludeUserId) {
+    query = query.neq('id', excludeUserId);
+  }
+  const { data } = await query;
+  return (data ?? []).some((u) => normalizeIndoPhone(String(u.no_wa ?? '')) === normalizedWa);
+}
+
 function validateMemberProfileInputs(
   cleanNik: string,
   cleanName: string,
@@ -214,7 +250,7 @@ Deno.serve(async (req) => {
       const { nik, nama_lengkap, no_wa = '', role = 'anggota', password } = body;
       const cleanNik = String(nik ?? '').trim();
       const cleanName = String(nama_lengkap ?? '').trim();
-      const cleanWa = String(no_wa ?? '').trim();
+      const waCheck = validateAndNormalizeOptionalWa(no_wa);
 
       if (!allowedRoles.has(String(role))) {
         return jsonResponse({ error: 'Peran tidak valid.' }, 400, corsHeaders);
@@ -226,6 +262,10 @@ Deno.serve(async (req) => {
           corsHeaders,
         );
       }
+      if (waCheck.error) {
+        return jsonResponse({ error: waCheck.error }, 400, corsHeaders);
+      }
+      const cleanWa = waCheck.noWa;
 
       const profileErr = validateMemberProfileInputs(cleanNik, cleanName, cleanWa);
       if (profileErr) {
@@ -234,6 +274,14 @@ Deno.serve(async (req) => {
       const { password: cleanPassword, error: pwErr } = validatePasswordInput(password);
       if (pwErr) {
         return jsonResponse({ error: pwErr }, 400, corsHeaders);
+      }
+
+      if (cleanWa && (await findActiveDuplicateWaUser(adminClient, cleanWa))) {
+        return jsonResponse(
+          { error: `Nomor WhatsApp ${cleanWa} sudah digunakan oleh akun anggota aktif lain.` },
+          400,
+          corsHeaders,
+        );
       }
 
       const email = nikToInternalEmail(cleanNik);
@@ -277,11 +325,15 @@ Deno.serve(async (req) => {
       const { user_id, nik, nama_lengkap, no_wa = '', role = 'anggota' } = body;
       const cleanNik = String(nik ?? '').trim();
       const cleanName = String(nama_lengkap ?? '').trim();
-      const cleanWa = String(no_wa ?? '').trim();
+      const waCheck = validateAndNormalizeOptionalWa(no_wa);
 
       if (!user_id || !allowedRoles.has(String(role))) {
         return jsonResponse({ error: 'user_id dan peran wajib valid.' }, 400, corsHeaders);
       }
+      if (waCheck.error) {
+        return jsonResponse({ error: waCheck.error }, 400, corsHeaders);
+      }
+      const cleanWa = waCheck.noWa;
       const profileErr = validateMemberProfileInputs(cleanNik, cleanName, cleanWa);
       if (profileErr) {
         return jsonResponse({ error: profileErr }, 400, corsHeaders);
@@ -325,6 +377,14 @@ Deno.serve(async (req) => {
       if (dupNik) {
         return jsonResponse(
           { error: `NIK ${cleanNik} sudah dipakai anggota lain.` },
+          400,
+          corsHeaders,
+        );
+      }
+
+      if (cleanWa && (await findActiveDuplicateWaUser(adminClient, cleanWa, user_id))) {
+        return jsonResponse(
+          { error: `Nomor WhatsApp ${cleanWa} sudah digunakan oleh akun anggota aktif lain.` },
           400,
           corsHeaders,
         );

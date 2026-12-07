@@ -25,6 +25,7 @@ export interface AppUser {
   nama_lengkap: string;
   no_wa: string;
   wa_jid?: string | null;
+  wa_updated_at?: string | null;
   role: UserRole;
   is_active: boolean;
   created_at: string;

@@ -399,9 +399,17 @@ Deno.serve(async (req) => {
         );
       }
 
+      const nextActive = Boolean(is_active);
+      const { error: authBanErr } = await adminClient.auth.admin.updateUserById(user_id, {
+        ban_duration: nextActive ? 'none' : '876000h',
+      });
+      if (authBanErr) {
+        return jsonResponse({ error: authBanErr.message }, 400, corsHeaders);
+      }
+
       const { data, error } = await adminClient
         .from('users')
-        .update({ is_active: Boolean(is_active) })
+        .update({ is_active: nextActive })
         .eq('id', user_id)
         .select()
         .single();

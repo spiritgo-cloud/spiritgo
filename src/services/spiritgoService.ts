@@ -146,7 +146,10 @@ export async function getCurrentSessionUser(): Promise<AppUser | null> {
   if (!uid) return null;
 
   const { data: profile } = await sb.from('users').select('*').eq('id', uid).single();
-  if (!profile || !profile.is_active) return null;
+  if (!profile || !profile.is_active) {
+    await sb.auth.signOut().catch(() => {});
+    return null;
+  }
   return profile as AppUser;
 }
 
@@ -161,21 +164,42 @@ export async function logoutUser(): Promise<void> {
   await sb.auth.signOut();
 }
 
-export async function changeOwnPassword(newPassword: string, userId: string): Promise<void> {
-  if (newPassword.trim().length < 6) {
+export async function changeOwnPassword(
+  newPassword: string,
+  userId: string,
+  currentPassword: string,
+): Promise<void> {
+  const cleanNew = newPassword.trim();
+  if (cleanNew.length < 6) {
     throw new Error('Password/PIN baru minimal 6 karakter.');
+  }
+  if (cleanNew.length > 128) {
+    throw new Error('Password/PIN baru maksimal 128 karakter.');
+  }
+  if (!currentPassword) {
+    throw new Error('Masukkan password / PIN saat ini untuk konfirmasi.');
   }
   const sb = getSupabaseClient();
   if (!sb) {
     const state = loadSimState();
-    state.users = state.users.map((u) =>
-      u.id === userId ? { ...u, password: newPassword.trim() } : u,
-    );
+    if (!simVerifyUserPassword(state, userId, currentPassword)) {
+      throw new Error('Password / PIN saat ini salah.');
+    }
+    state.users = state.users.map((u) => (u.id === userId ? { ...u, password: cleanNew } : u));
     saveSimState(state);
     return;
   }
-  const { error } = await sb.auth.updateUser({ password: newPassword.trim() });
+
+  const { data: profile } = await sb.from('users').select('*').eq('id', userId).single();
+  if (!profile || !profile.is_active) {
+    await sb.auth.signOut().catch(() => {});
+    throw new Error('Sesi akun tidak aktif.');
+  }
+  await verifyCurrentUserPassword(profile as AppUser, currentPassword);
+
+  const { error } = await sb.auth.updateUser({ password: cleanNew });
   if (error) throw new Error(error.message);
+  await sb.auth.signOut({ scope: 'others' }).catch(() => {});
 }
 
 export async function fetchBootstrapData(user: AppUser): Promise<BootstrapPayload> {
@@ -1152,12 +1176,19 @@ export async function clearCatalogAndTransactions(
 }
 
 export async function verifyCurrentUserPassword(actor: AppUser, password: string): Promise<void> {
-  const wrongMsg = actor.role === 'admin' ? 'Password admin salah.' : 'Password kasir salah.';
+  const wrongMsg =
+    actor.role === 'admin'
+      ? 'Password admin salah.'
+      : actor.role === 'kasir'
+        ? 'Password kasir salah.'
+        : 'Password / PIN saat ini salah.';
   if (!password) {
     throw new Error(
       actor.role === 'admin'
         ? 'Masukkan password admin untuk konfirmasi.'
-        : 'Masukkan password kasir untuk konfirmasi.',
+        : actor.role === 'kasir'
+          ? 'Masukkan password kasir untuk konfirmasi.'
+          : 'Masukkan password / PIN saat ini untuk konfirmasi.',
     );
   }
   const verifySb = createEphemeralSupabaseClient();

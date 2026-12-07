@@ -160,7 +160,7 @@ interface SpiritGoContextValue {
   resetPassword: (userId: string, newPassword: string) => Promise<void>;
   setMemberActive: (userId: string, isActive: boolean) => Promise<void>;
   saveSettings: (patch: Partial<StoreSettings>) => Promise<void>;
-  updateOwnPin: (newPassword: string) => Promise<void>;
+  updateOwnPin: (newPassword: string, currentPassword: string) => Promise<void>;
   clearSelectedDatabaseData: (
     selection: DatabaseCleanupSelection,
     adminPassword: string,
@@ -291,6 +291,18 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
     async (activeUser: AppUser) => {
       setLoadingData(true);
       try {
+        if (svc.getBackendMode() === 'supabase') {
+          const freshSessionUser = await svc.getCurrentSessionUser();
+          if (!freshSessionUser || !freshSessionUser.is_active) {
+            setUser(null);
+            setOrders([]);
+            setActivityLogs([]);
+            setWaOutbox([]);
+            setWaBridgeStatus(null);
+            notify('error', 'Sesi Anda telah berakhir atau dinonaktifkan.');
+            return;
+          }
+        }
         const data = await svc.fetchBootstrapData(activeUser);
         setCategories(data.categories);
         setProducts(data.products);
@@ -1128,9 +1140,9 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateOwnPin = useCallback(
-    async (newPassword: string) => {
+    async (newPassword: string, currentPassword: string) => {
       if (!user) return;
-      await svc.changeOwnPassword(newPassword, user.id);
+      await svc.changeOwnPassword(newPassword, user.id, currentPassword);
       notify('success', 'Password / PIN Anda berhasil diperbarui.');
     },
     [notify, user],

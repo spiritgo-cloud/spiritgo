@@ -8,6 +8,7 @@ import { NotificationVolumeControl } from '../common/NotificationVolumeControl';
 export function ProfileView() {
   const { user, updateOwnPin, logout, notify, showOutOfStockProducts, setShowOutOfStockProducts } =
     useSpiritGo();
+  const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [saving, setSaving] = useState(false);
@@ -16,8 +17,16 @@ export function ProfileView() {
 
   async function handleChangePin(e: React.FormEvent) {
     e.preventDefault();
+    if (!currentPin) {
+      notify('error', 'Masukkan password / PIN saat ini untuk konfirmasi.');
+      return;
+    }
     if (newPin.trim().length < 6) {
       notify('error', 'Password/PIN baru minimal 6 karakter.');
+      return;
+    }
+    if (newPin.trim().length > 128) {
+      notify('error', 'Password/PIN baru maksimal 128 karakter.');
       return;
     }
     if (newPin !== confirmPin) {
@@ -26,7 +35,8 @@ export function ProfileView() {
     }
     setSaving(true);
     try {
-      await updateOwnPin(newPin);
+      await updateOwnPin(newPin, currentPin);
+      setCurrentPin('');
       setNewPin('');
       setConfirmPin('');
     } catch (err) {
@@ -102,6 +112,24 @@ export function ProfileView() {
           </div>
 
           <form onSubmit={handleChangePin} className="space-y-4">
+            <div>
+              <label
+                htmlFor="current-pin"
+                className="mb-1.5 block text-sm font-semibold text-graphite"
+              >
+                Password / PIN Saat Ini
+              </label>
+              <input
+                id="current-pin"
+                type="password"
+                required
+                value={currentPin}
+                onChange={(e) => setCurrentPin(e.target.value)}
+                placeholder="Masukkan password / PIN saat ini"
+                className="min-h-[46px] w-full rounded-lg border border-transparent bg-fog px-4 py-2.5 text-sm text-graphite transition-colors focus:border-ember-orange focus:bg-paper-white"
+              />
+            </div>
+
             <div>
               <label htmlFor="new-pin" className="mb-1.5 block text-sm font-semibold text-graphite">
                 Password / PIN Baru

@@ -33,8 +33,11 @@ describe('spiritgoService auth, member & category boundaries', () => {
     expect(budi.nik).toBe('10293');
     expect((await getCurrentSessionUser())?.id).toBe(budi.id);
 
-    await expect(changeOwnPassword('123', budi.id)).rejects.toThrow(/minimal 6/i);
-    await changeOwnPassword('654321', budi.id);
+    await expect(changeOwnPassword('123', budi.id, '123456')).rejects.toThrow(/minimal 6/i);
+    await expect(changeOwnPassword('654321', budi.id, '')).rejects.toThrow(/saat ini/i);
+    await expect(changeOwnPassword('654321', budi.id, 'salah99')).rejects.toThrow(/salah/i);
+    await expect(changeOwnPassword('a'.repeat(129), budi.id, '123456')).rejects.toThrow(/128/i);
+    await changeOwnPassword('654321', budi.id, '123456');
     await logoutUser();
     expect(await getCurrentSessionUser()).toBeNull();
 

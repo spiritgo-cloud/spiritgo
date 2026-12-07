@@ -610,8 +610,8 @@ grant execute on function public.retry_wa_outbox_item(uuid) to authenticated;
 revoke all on function public.request_wa_bridge_logout() from public, anon;
 grant execute on function public.request_wa_bridge_logout() to authenticated;
 
-revoke all on function public.admin_clear_selected_data(boolean, boolean, boolean, boolean, boolean, boolean, boolean) from public, anon;
-grant execute on function public.admin_clear_selected_data(boolean, boolean, boolean, boolean, boolean, boolean, boolean) to authenticated;
+revoke all on function public.admin_clear_selected_data(boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean) from public, anon;
+grant execute on function public.admin_clear_selected_data(boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean) to authenticated;
 
 revoke all on function public.admin_clear_transactions_only() from public, anon;
 grant execute on function public.admin_clear_transactions_only() to authenticated;

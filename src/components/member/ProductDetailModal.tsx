@@ -47,7 +47,7 @@ export function ProductDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-charcoal/40 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-charcoal/40 p-0 sm:items-center sm:p-4 spirit-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="product-detail-title"
@@ -55,7 +55,7 @@ export function ProductDetailModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-lg overflow-hidden rounded-t-2xl border border-hairline bg-paper-white sm:rounded-2xl">
+      <div className="w-full max-w-lg overflow-hidden rounded-t-2xl border border-hairline bg-paper-white sm:rounded-2xl spirit-modal-in">
         <div className="flex items-center justify-between border-b border-hairline px-6 py-4">
           <span className="rounded-lg bg-fog px-3 py-1 text-xs font-semibold text-graphite tabular-nums">
             {category?.nama_kategori ?? 'Umum'} · {product.kode_barang}

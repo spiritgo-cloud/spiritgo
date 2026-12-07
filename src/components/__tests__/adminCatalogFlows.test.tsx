@@ -63,6 +63,10 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     // Create and delete an empty category from the table view
     await user.click(screen.getByRole('button', { name: /Tambah Kategori/i }));
     const dialog = await screen.findByRole('dialog');
+    expect(dialog.className).toContain('spirit-fade-in');
+    expect((dialog.firstElementChild as HTMLElement | null)?.className).toContain(
+      'spirit-modal-in',
+    );
     expect(within(dialog).getAllByRole('button', { name: /^Warna #/i })).toHaveLength(12);
     await user.type(within(dialog).getByRole('textbox'), 'Kategori Baru Uji');
     await user.click(within(dialog).getByRole('button', { name: /Simpan Kategori/i }));

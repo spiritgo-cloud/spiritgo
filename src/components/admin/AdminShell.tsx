@@ -115,7 +115,7 @@ export function AdminShell({
                       setSection(item.id);
                       setMobileMenuOpen(false);
                     }}
-                    className={`flex min-h-[44px] w-full items-center justify-between rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors ${
+                    className={`group flex min-h-[44px] w-full items-center justify-between rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors ${
                       active
                         ? 'border-hairline bg-paper-white text-graphite'
                         : 'border-transparent text-[#595959] hover:bg-paper-white/60 hover:text-graphite'
@@ -125,14 +125,20 @@ export function AdminShell({
                       {active && (
                         <span
                           aria-hidden="true"
-                          className="h-4 w-1 shrink-0 rounded-full bg-ember-orange"
+                          className="h-4 w-1 shrink-0 rounded-full bg-ember-orange spirit-pop"
                         />
                       )}
-                      <Icon className="h-4 w-4 shrink-0" style={{ color: item.iconColor }} />
+                      <Icon
+                        className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
+                        style={{ color: item.iconColor }}
+                      />
                       <span>{item.label}</span>
                     </span>
                     {Boolean(item.badge && item.badge > 0) && (
-                      <span className="rounded-full bg-ember-orange px-2 py-0.5 text-xs font-semibold text-paper-white tabular-nums">
+                      <span
+                        key={item.badge}
+                        className="rounded-full bg-ember-orange px-2 py-0.5 text-xs font-semibold text-paper-white tabular-nums spirit-pop"
+                      >
                         {item.badge}
                       </span>
                     )}
@@ -144,10 +150,10 @@ export function AdminShell({
                         setMobileMenuOpen(false);
                         onSwitchToMember();
                       }}
-                      className="flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-transparent px-3.5 py-2 text-sm font-semibold text-[#595959] transition-colors hover:bg-paper-white/60 hover:text-graphite"
+                      className="group flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-transparent px-3.5 py-2 text-sm font-semibold text-[#595959] transition-colors hover:bg-paper-white/60 hover:text-graphite"
                     >
                       <ShoppingBag
-                        className="h-4 w-4 shrink-0"
+                        className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
                         style={{ color: ADMIN_NAV_ICON_COLORS.memberView }}
                       />
                       <span>Lihat Katalog</span>
@@ -163,9 +169,12 @@ export function AdminShell({
           <button
             type="button"
             onClick={() => void logout()}
-            className="flex min-h-[40px] w-full items-center gap-2.5 rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-[#ffecef] hover:text-alert-red"
+            className="group flex min-h-[40px] w-full items-center gap-2.5 rounded-lg border border-hairline bg-paper-white px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-[#ffecef] hover:text-alert-red"
           >
-            <LogOut className="h-4 w-4" style={{ color: ADMIN_NAV_ICON_COLORS.logout }} />
+            <LogOut
+              className="h-4 w-4 transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
+              style={{ color: ADMIN_NAV_ICON_COLORS.logout }}
+            />
             <span>Keluar</span>
           </button>
         </div>
@@ -197,8 +206,8 @@ export function AdminShell({
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex bg-charcoal/40 lg:hidden">
-          <div className="h-full w-72 bg-fog">
+        <div className="fixed inset-0 z-50 flex bg-charcoal/40 lg:hidden spirit-fade-in">
+          <div className="h-full w-72 bg-fog spirit-drawer-left">
             <SidebarContent />
           </div>
           <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />

@@ -123,12 +123,12 @@ export function MemberBulkUploadModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4 spirit-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="bulk-member-title"
     >
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl border border-hairline bg-paper-white p-6">
+      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl border border-hairline bg-paper-white p-6 spirit-modal-in">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="bulk-member-title" className="text-lg font-semibold text-graphite">

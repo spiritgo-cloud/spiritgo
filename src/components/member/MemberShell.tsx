@@ -105,14 +105,20 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`relative inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+                  className={`group relative inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
                     active ? 'bg-fog text-ember-orange' : 'text-graphite hover:bg-fog'
                   }`}
                 >
-                  <Icon className="h-4 w-4" style={{ color: item.iconColor }} />
+                  <Icon
+                    className="h-4 w-4 transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
+                    style={{ color: item.iconColor }}
+                  />
                   <span>{item.label}</span>
                   {Boolean(item.badge && item.badge > 0) && (
-                    <span className="rounded-full bg-ember-orange px-2 py-0.5 text-xs font-semibold text-paper-white tabular-nums">
+                    <span
+                      key={item.badge}
+                      className="rounded-full bg-ember-orange px-2 py-0.5 text-xs font-semibold text-paper-white tabular-nums spirit-pop"
+                    >
                       {item.badge}
                     </span>
                   )}
@@ -127,10 +133,10 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
               <button
                 type="button"
                 onClick={onSwitchToAdmin}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-fog px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec]"
+                className="group inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-fog px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec]"
               >
                 <LayoutDashboard
-                  className="h-4 w-4"
+                  className="h-4 w-4 transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
                   style={{ color: MEMBER_NAV_ICON_COLORS.adminSwitch }}
                 />
                 <span className="hidden sm:inline">Mode Kasir</span>
@@ -146,10 +152,10 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
           <div
             role="status"
             aria-live="polite"
-            className="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-[#b7ebc8] bg-paper-white px-4 py-3.5 sm:flex-row sm:items-center"
+            className="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-[#b7ebc8] bg-paper-white px-4 py-3.5 sm:flex-row sm:items-center spirit-banner-in"
           >
             <div className="flex items-start gap-3">
-              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eaf9ef] text-verdant-green">
+              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eaf9ef] text-verdant-green animate-pulse">
                 <PackageCheck className="h-4 w-4" />
               </span>
               <div className="text-xs sm:text-sm">
@@ -182,7 +188,7 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
               key={alert.id}
               role={isCancelled ? 'alert' : 'status'}
               aria-live="polite"
-              className={`mb-4 flex flex-col justify-between gap-3 rounded-2xl border bg-paper-white px-4 py-3.5 sm:flex-row sm:items-center ${
+              className={`mb-4 flex flex-col justify-between gap-3 rounded-2xl border bg-paper-white px-4 py-3.5 sm:flex-row sm:items-center spirit-banner-in ${
                 isCancelled ? 'border-[#f5c2c7]' : 'border-[#f5dca8]'
               }`}
             >
@@ -270,21 +276,30 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${
+                className={`group relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${
                   active ? 'text-ember-orange' : 'text-[#737373]'
                 }`}
               >
                 <div className="relative">
-                  <Icon className="h-5 w-5" style={{ color: item.iconColor }} />
+                  <Icon
+                    className="h-5 w-5 transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
+                    style={{ color: item.iconColor }}
+                  />
                   {Boolean(item.badge && item.badge > 0) && (
-                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ember-orange px-1 text-xs font-semibold text-paper-white tabular-nums">
+                    <span
+                      key={item.badge}
+                      className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ember-orange px-1 text-xs font-semibold text-paper-white tabular-nums spirit-pop"
+                    >
                       {item.badge}
                     </span>
                   )}
                 </div>
                 <span>{item.label}</span>
                 {active && (
-                  <span className="h-1 w-1 rounded-full bg-ember-orange" aria-hidden="true" />
+                  <span
+                    className="h-1 w-1 rounded-full bg-ember-orange spirit-pop"
+                    aria-hidden="true"
+                  />
                 )}
               </button>
             );

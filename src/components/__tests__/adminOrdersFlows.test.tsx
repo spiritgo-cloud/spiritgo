@@ -53,6 +53,13 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
     expect(screen.queryByRole('link', { name: /wa\.me|Kirim Pesan/i })).not.toBeInTheDocument();
     expect(pendingCard.getByRole('button', { name: /Langsung Selesai/i })).toBeInTheDocument();
 
+    const detailBtn = pendingCard.getByRole('button', { name: /Detail pesanan/i });
+    const chevronSvg = detailBtn.querySelector('svg');
+    expect(chevronSvg?.getAttribute('class') ?? '').not.toContain('rotate-180');
+    await user.click(detailBtn);
+    expect(chevronSvg?.getAttribute('class') ?? '').toContain('rotate-180');
+    expect(pendingCardEl!.querySelector('.spirit-panel-reveal')).not.toBeNull();
+
     const readyBtn = pendingCard.getByRole('button', { name: /Tandai Siap Diambil/i });
     await user.click(readyBtn);
 

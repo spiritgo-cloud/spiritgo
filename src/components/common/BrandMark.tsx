@@ -137,7 +137,7 @@ export function ToastContainer({
           <div
             key={t.id}
             role="status"
-            className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium ${style}`}
+            className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium spirit-toast-in ${style}`}
           >
             <Icon className={`h-5 w-5 shrink-0 ${iconColor}`} />
             <span className="flex-1">{t.text}</span>

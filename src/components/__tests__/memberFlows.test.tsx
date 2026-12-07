@@ -69,25 +69,37 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     ]);
     await user.click(screen.getByRole('button', { name: /^Termurah$/i }));
     await user.click(within(catNav).getByRole('button', { name: /^Habis$/i }));
-    expect(await screen.findByText('Biskuit Roma Kelapa 300g')).toBeInTheDocument();
+    const romaImg = (await screen.findByText('Biskuit Roma Kelapa 300g'))
+      .closest('article')
+      ?.querySelector('img');
+    expect(romaImg?.className).not.toContain('group-hover:scale-[1.03]');
     expect(screen.queryByText('Minyak Goreng Bimoli 2L')).not.toBeInTheDocument();
 
     // Open out-of-stock detail modal -> verify "Stok Habis" badge without "Habis tersedia" contradiction
     await user.click(screen.getByText('Biskuit Roma Kelapa 300g'));
     const prodDialog = await screen.findByRole('dialog');
+    expect(prodDialog.className).toContain('spirit-fade-in');
+    expect((prodDialog.firstElementChild as HTMLElement | null)?.className).toContain(
+      'spirit-modal-in',
+    );
     expect(within(prodDialog).queryByText(/Habis tersedia/i)).not.toBeInTheDocument();
     expect(within(prodDialog).getByRole('button', { name: /Stok Habis/i })).toBeDisabled();
     await user.click(within(prodDialog).getByRole('button', { name: /Tutup detail produk/i }));
 
     // Reset filter to "Semua" before adding to cart
     await user.click(within(catNav).getByRole('button', { name: /^Semua$/i }));
-    expect(await screen.findByText('Minyak Goreng Bimoli 2L')).toBeInTheDocument();
+    const bimoliImg = (await screen.findByText('Minyak Goreng Bimoli 2L'))
+      .closest('article')
+      ?.querySelector('img');
+    expect(bimoliImg?.className).toContain('group-hover:scale-[1.03]');
 
     // Add item to cart and navigate to Cart
     await user.click(
       screen.getByRole('button', { name: /Masukkan Minyak Goreng Bimoli 2L ke keranjang/i }),
     );
-    await user.click(within(desktopNav).getByRole('button', { name: /Keranjang/i }));
+    const cartNavBtn = within(desktopNav).getByRole('button', { name: /Keranjang/i });
+    expect(cartNavBtn.querySelector('.spirit-pop')).not.toBeNull();
+    await user.click(cartNavBtn);
 
     expect(await screen.findByText(/Ringkasan Pre-Order/i)).toBeInTheDocument();
     await user.type(screen.getByLabelText(/Catatan untuk Kasir/i), 'Ambil jam 12 siang');
@@ -95,6 +107,11 @@ describe('SpiritGo member UI flows (Seam D)', () => {
 
     // Verify order confirmation modal displays item details, monthly order code, and auto WA notice (no wa.me link)
     const dialog = await screen.findByRole('dialog');
+    expect(dialog.className).toContain('spirit-fade-in');
+    expect((dialog.firstElementChild as HTMLElement | null)?.className).toContain(
+      'spirit-modal-in',
+    );
+    expect(dialog.querySelector('.spirit-check-pop')).not.toBeNull();
     const expectedCode = formatMonthlyOrderCode(3);
     expect(within(dialog).getByText(expectedCode)).toBeInTheDocument();
     expect(within(dialog).getByText('Minyak Goreng Bimoli 2L')).toBeInTheDocument();

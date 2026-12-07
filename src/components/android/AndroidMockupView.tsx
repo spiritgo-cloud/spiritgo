@@ -309,20 +309,26 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
               key={t.id}
               type="button"
               onClick={() => setScreen(t.id)}
-              className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
+              className={`group flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-xs font-semibold transition-colors ${
                 active ? 'text-ember-orange' : 'text-[#737373]'
               }`}
             >
               <div className="relative">
-                <Icon className="h-4 w-4" style={{ color: t.iconColor }} />
+                <Icon
+                  className="h-4 w-4 transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
+                  style={{ color: t.iconColor }}
+                />
                 {Boolean(t.badge && t.badge > 0) && (
-                  <span className="absolute -right-2 -top-1 flex h-3.5 min-w-[16px] items-center justify-center rounded-full bg-ember-orange px-1 text-[9px] font-semibold text-paper-white tabular-nums">
+                  <span
+                    key={t.badge}
+                    className="absolute -right-2 -top-1 flex h-3.5 min-w-[16px] items-center justify-center rounded-full bg-ember-orange px-1 text-[9px] font-semibold text-paper-white tabular-nums spirit-pop"
+                  >
                     {t.badge}
                   </span>
                 )}
               </div>
               <span>{t.label}</span>
-              {active && <span className="h-1 w-1 rounded-full bg-ember-orange" />}
+              {active && <span className="h-1 w-1 rounded-full bg-ember-orange spirit-pop" />}
             </button>
           );
         })}
@@ -680,14 +686,14 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                       {/* HP Opsi 1: Category Bottom Sheet Overlay (Zero Layout Shift) */}
                       {showAllCatsHp && (
                         <div
-                          className="absolute inset-0 z-30 flex flex-col justify-end bg-charcoal/40"
+                          className="absolute inset-0 z-30 flex flex-col justify-end bg-charcoal/40 spirit-fade-in"
                           role="dialog"
                           aria-modal="true"
                           aria-label="Pilih kategori HP"
                           onClick={() => setShowAllCatsHp(false)}
                         >
                           <div
-                            className="flex max-h-[82%] flex-col rounded-t-spirit border-t border-hairline bg-paper-white p-3.5"
+                            className="flex max-h-[82%] flex-col rounded-t-spirit border-t border-hairline bg-paper-white p-3.5 spirit-sheet-up"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <div

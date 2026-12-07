@@ -381,12 +381,12 @@ export function MembersView() {
       {/* Modal Tambah / Edit Anggota */}
       {formMode !== 'closed' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4 spirit-fade-in"
           role="dialog"
           aria-modal="true"
           aria-labelledby="member-form-title"
         >
-          <div className="w-full max-w-md rounded-2xl border border-hairline bg-paper-white p-6">
+          <div className="w-full max-w-md rounded-2xl border border-hairline bg-paper-white p-6 spirit-modal-in">
             <div className="mb-4 flex items-center justify-between">
               <h2 id="member-form-title" className="text-lg font-semibold text-graphite">
                 {formMode === 'edit' ? 'Edit Data Anggota' : 'Tambah Anggota Baru'}
@@ -525,12 +525,12 @@ export function MembersView() {
       {/* Modal Reset PIN */}
       {resetTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4 spirit-fade-in"
           role="dialog"
           aria-modal="true"
           aria-labelledby="reset-pin-title"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-hairline bg-paper-white p-6">
+          <div className="w-full max-w-sm rounded-2xl border border-hairline bg-paper-white p-6 spirit-modal-in">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h2 id="reset-pin-title" className="text-lg font-semibold text-graphite">

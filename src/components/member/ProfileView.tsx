@@ -433,12 +433,12 @@ export function ProfileView() {
       {/* Modal Ubah Nomor WhatsApp */}
       {waModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4 spirit-fade-in"
           role="dialog"
           aria-modal="true"
           aria-labelledby="change-wa-title"
         >
-          <div className="w-full max-w-md rounded-2xl border border-hairline bg-paper-white p-6">
+          <div className="w-full max-w-md rounded-2xl border border-hairline bg-paper-white p-6 spirit-modal-in">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
                 <h2 id="change-wa-title" className="text-lg font-semibold text-graphite">

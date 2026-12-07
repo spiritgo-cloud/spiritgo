@@ -31,15 +31,15 @@ export function OrderSuccessModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-charcoal/40 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-charcoal/40 p-0 sm:items-center sm:p-4 spirit-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="order-success-title"
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-hairline bg-paper-white p-6 sm:rounded-2xl">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-hairline bg-paper-white p-6 sm:rounded-2xl spirit-modal-in">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#eaf9ef] text-verdant-green">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#eaf9ef] text-verdant-green spirit-check-pop">
               <CheckCircle2 className="h-7 w-7" />
             </div>
             <div>

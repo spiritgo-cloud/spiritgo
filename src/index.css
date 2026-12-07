@@ -89,10 +89,164 @@
   animation-play-state: paused;
 }
 
+@keyframes spirit-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes spirit-sheet-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes spirit-modal-desktop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes spirit-drawer-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-24px, 0, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes spirit-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes spirit-banner-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes spirit-panel-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes spirit-pop {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.85);
+  }
+
+  65% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.spirit-fade-in {
+  animation: spirit-fade-in 160ms var(--ease-spirit);
+}
+
+.spirit-modal-in {
+  animation: spirit-sheet-up 220ms var(--ease-spirit);
+}
+
+@media (min-width: 640px) {
+  .spirit-modal-in {
+    animation: spirit-modal-desktop-in 200ms var(--ease-spirit);
+  }
+}
+
+.spirit-sheet-up {
+  animation: spirit-sheet-up 220ms var(--ease-spirit);
+}
+
+.spirit-drawer-left {
+  animation: spirit-drawer-left 200ms var(--ease-spirit);
+}
+
+.spirit-toast-in {
+  animation: spirit-toast-in 180ms var(--ease-spirit);
+}
+
+.spirit-banner-in {
+  animation: spirit-banner-in 180ms var(--ease-spirit);
+}
+
+.spirit-panel-reveal {
+  animation: spirit-panel-reveal 160ms var(--ease-spirit);
+}
+
+.spirit-pop {
+  animation: spirit-pop 180ms var(--ease-spirit);
+}
+
+.spirit-check-pop {
+  animation: spirit-pop 260ms var(--ease-spirit);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spiritgo-marquee-track {
     animation: none;
     white-space: normal;
     padding-left: 0;
+  }
+
+  .spirit-fade-in,
+  .spirit-modal-in,
+  .spirit-sheet-up,
+  .spirit-drawer-left,
+  .spirit-toast-in,
+  .spirit-banner-in,
+  .spirit-panel-reveal,
+  .spirit-pop,
+  .spirit-check-pop {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
   }
 }

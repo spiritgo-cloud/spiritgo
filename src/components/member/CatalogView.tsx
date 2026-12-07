@@ -368,7 +368,7 @@ export function CatalogView({
                 type="button"
                 aria-label="Semua"
                 onClick={() => selectCategory('ALL')}
-                className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
+                className={`group flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
                   selectedCategoryId === 'ALL'
                     ? 'bg-[#fff1eb] font-semibold text-ember-orange'
                     : 'font-semibold text-graphite hover:bg-fog'
@@ -377,7 +377,7 @@ export function CatalogView({
                 <span className="flex min-w-0 items-center gap-2">
                   <CategoryIcon
                     name="Layers"
-                    className="h-4 w-4 shrink-0"
+                    className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
                     style={{ color: ALL_PRODUCTS_ICON_COLOR }}
                   />
                   <span>Semua Barang</span>
@@ -399,14 +399,17 @@ export function CatalogView({
                   type="button"
                   aria-label="Habis"
                   onClick={() => selectCategory('OUT_OF_STOCK')}
-                  className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
+                  className={`group flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
                     selectedCategoryId === 'OUT_OF_STOCK'
                       ? 'bg-[#ffecef] font-semibold text-alert-red'
                       : 'font-semibold text-alert-red hover:bg-[#ffecef]'
                   }`}
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <CategoryIcon name="PackageX" className="h-4 w-4 shrink-0 text-alert-red" />
+                    <CategoryIcon
+                      name="PackageX"
+                      className="h-4 w-4 shrink-0 text-alert-red transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
+                    />
                     <span>Stok Habis</span>
                   </span>
                   <span
@@ -433,7 +436,7 @@ export function CatalogView({
                     type="button"
                     aria-label={cat.nama_kategori}
                     onClick={() => selectCategory(cat.id)}
-                    className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
+                    className={`group flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
                       active
                         ? 'bg-[#fff1eb] font-semibold text-ember-orange'
                         : count === 0
@@ -444,7 +447,7 @@ export function CatalogView({
                     <span className="flex min-w-0 items-center gap-2">
                       <CategoryIcon
                         name={cat.icon_name}
-                        className="h-4 w-4 shrink-0"
+                        className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
                         style={{ color: resolveCategoryIconColor(cat.accent_color) }}
                       />
                       <span className="leading-snug">{cat.nama_kategori}</span>
@@ -558,17 +561,19 @@ export function CatalogView({
                             alt={prod.nama_barang}
                             loading="lazy"
                             decoding="async"
-                            className={`h-full w-full object-cover transition-[transform,opacity] ${
-                              prod.stok_tersedia <= 0 ? 'grayscale opacity-75' : ''
+                            className={`h-full w-full object-cover transition-[transform,opacity] duration-200 ${
+                              prod.stok_tersedia <= 0
+                                ? 'grayscale opacity-75'
+                                : 'group-hover:scale-[1.03]'
                             }`}
                           />
                           {prod.stok_tersedia <= 0 ? (
-                            <span className="absolute left-2 top-2 rounded-lg bg-alert-red px-2.5 py-0.5 text-xs font-semibold text-paper-white">
+                            <span className="absolute left-2 top-2 z-10 rounded-lg bg-alert-red px-2.5 py-0.5 text-xs font-semibold text-paper-white">
                               Habis
                             </span>
                           ) : (
                             priceDropMeta.hasPriceDrop && (
-                              <span className="absolute left-2 top-2 rounded-lg bg-ember-orange px-2.5 py-0.5 text-xs font-semibold text-paper-white tabular-nums">
+                              <span className="absolute left-2 top-2 z-10 rounded-lg bg-ember-orange px-2.5 py-0.5 text-xs font-semibold text-paper-white tabular-nums">
                                 {priceDropMeta.badgeLabel}
                               </span>
                             )
@@ -607,12 +612,12 @@ export function CatalogView({
                       </div>
 
                       {qtyInCart > 0 ? (
-                        <div className="flex items-center gap-1 rounded-full bg-fog p-1">
+                        <div className="flex items-center gap-1 rounded-full bg-fog p-1 spirit-pop">
                           <button
                             type="button"
                             aria-label={`Kurangi ${prod.nama_barang}`}
                             onClick={() => updateCartQty(prod.kode_barang, qtyInCart - 1)}
-                            className="flex h-8 w-8 items-center justify-center rounded-full bg-paper-white text-graphite transition-colors hover:bg-[#ececec]"
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-paper-white text-graphite transition-[transform,colors] duration-100 hover:bg-[#ececec] active:scale-[0.94]"
                           >
                             <Minus className="h-3.5 w-3.5" />
                           </button>
@@ -624,7 +629,7 @@ export function CatalogView({
                             aria-label={`Tambah ${prod.nama_barang}`}
                             disabled={qtyInCart >= prod.stok_tersedia}
                             onClick={() => updateCartQty(prod.kode_barang, qtyInCart + 1)}
-                            className="flex h-8 w-8 items-center justify-center rounded-full bg-graphite text-paper-white transition-colors disabled:opacity-40"
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-graphite text-paper-white transition-[transform,colors] duration-100 enabled:active:scale-[0.94] disabled:opacity-40"
                           >
                             <Plus className="h-3.5 w-3.5" />
                           </button>
@@ -635,7 +640,7 @@ export function CatalogView({
                           aria-label={`Masukkan ${prod.nama_barang} ke keranjang`}
                           disabled={!stockMeta.available || !settings.is_preorder_open}
                           onClick={() => addToCart(prod.kode_barang, 1)}
-                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-graphite text-paper-white transition-colors hover:bg-ember-orange disabled:opacity-35"
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-graphite text-paper-white transition-[transform,colors] duration-100 hover:bg-ember-orange enabled:active:scale-[0.94] disabled:opacity-35"
                         >
                           <Plus className="h-5 w-5" />
                         </button>
@@ -652,7 +657,7 @@ export function CatalogView({
       {/* Mobile Category Bottom Sheet (< lg) */}
       {showMobileCategories && (
         <div
-          className={`fixed inset-0 z-50 flex flex-col justify-end bg-charcoal/40 ${
+          className={`fixed inset-0 z-50 flex flex-col justify-end bg-charcoal/40 spirit-fade-in ${
             forceMobileGrid ? '' : 'lg:hidden'
           }`}
           role="dialog"
@@ -661,7 +666,7 @@ export function CatalogView({
           onClick={() => setShowMobileCategories(false)}
         >
           <div
-            className="flex max-h-[82vh] flex-col rounded-t-2xl border-t border-hairline bg-paper-white p-4"
+            className="flex max-h-[82vh] flex-col rounded-t-2xl border-t border-hairline bg-paper-white p-4 spirit-sheet-up"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-hairline" aria-hidden="true" />
@@ -702,7 +707,7 @@ export function CatalogView({
               <button
                 type="button"
                 onClick={() => selectCategory('ALL')}
-                className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                className={`group flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                   selectedCategoryId === 'ALL'
                     ? 'bg-[#fff1eb] font-semibold text-ember-orange'
                     : 'font-semibold text-graphite hover:bg-fog'
@@ -711,7 +716,7 @@ export function CatalogView({
                 <span className="flex items-center gap-2.5">
                   <CategoryIcon
                     name="Layers"
-                    className="h-4 w-4 shrink-0"
+                    className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
                     style={{ color: ALL_PRODUCTS_ICON_COLOR }}
                   />
                   <span>Semua Barang</span>
@@ -725,14 +730,17 @@ export function CatalogView({
                 <button
                   type="button"
                   onClick={() => selectCategory('OUT_OF_STOCK')}
-                  className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                  className={`group flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                     selectedCategoryId === 'OUT_OF_STOCK'
                       ? 'bg-[#ffecef] font-semibold text-alert-red'
                       : 'font-semibold text-alert-red hover:bg-[#ffecef]'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
-                    <CategoryIcon name="PackageX" className="h-4 w-4 shrink-0 text-alert-red" />
+                    <CategoryIcon
+                      name="PackageX"
+                      className="h-4 w-4 shrink-0 text-alert-red transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
+                    />
                     <span>Stok Habis</span>
                   </span>
                   <span className="text-xs font-semibold text-alert-red tabular-nums">
@@ -749,7 +757,7 @@ export function CatalogView({
                     key={cat.id}
                     type="button"
                     onClick={() => selectCategory(cat.id)}
-                    className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                    className={`group flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                       active
                         ? 'bg-[#fff1eb] font-semibold text-ember-orange'
                         : 'font-semibold text-graphite hover:bg-fog'
@@ -758,7 +766,7 @@ export function CatalogView({
                     <span className="flex min-w-0 items-center gap-2.5">
                       <CategoryIcon
                         name={cat.icon_name}
-                        className="h-4 w-4 shrink-0"
+                        className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
                         style={{ color: resolveCategoryIconColor(cat.accent_color) }}
                       />
                       <span className="leading-snug">{cat.nama_kategori}</span>

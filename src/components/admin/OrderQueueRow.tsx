@@ -3,7 +3,6 @@ import {
   Check,
   CheckCheck,
   ChevronDown,
-  ChevronUp,
   Clock,
   PackageCheck,
   RotateCcw,
@@ -216,18 +215,18 @@ export function OrderQueueRow({
             className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-hairline bg-paper-white px-2.5 py-1.5 text-xs font-semibold text-graphite transition-colors hover:bg-fog"
           >
             <span>Detail</span>
-            {expanded ? (
-              <ChevronUp className="h-3.5 w-3.5" />
-            ) : (
-              <ChevronDown className="h-3.5 w-3.5" />
-            )}
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                expanded ? 'rotate-180' : ''
+              }`}
+            />
           </button>
         </div>
       </div>
 
       {/* Expandable Item & Notes Detail */}
       {expanded && (
-        <div className="space-y-2 border-t border-hairline bg-[#fafafa] px-4 py-3">
+        <div className="space-y-2 border-t border-hairline bg-[#fafafa] px-4 py-3 spirit-panel-reveal">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {grouped.map((grp) => (
               <div

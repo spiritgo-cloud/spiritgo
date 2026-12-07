@@ -897,11 +897,11 @@ export function MasterCatalogView() {
       {/* Modal Edit/Tambah Produk */}
       {editingProd && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4 spirit-fade-in"
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-hairline bg-paper-white p-6">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-hairline bg-paper-white p-6 spirit-modal-in">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-graphite">
                 {isEditingExistingProduct ? 'Edit Produk' : 'Tambah Produk Baru'}
@@ -1163,11 +1163,11 @@ export function MasterCatalogView() {
       {/* Modal Edit/Tambah Kategori */}
       {editingCat && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4 spirit-fade-in"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-2xl border border-hairline bg-paper-white p-6">
+          <div className="w-full max-w-md rounded-2xl border border-hairline bg-paper-white p-6 spirit-modal-in">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-graphite">
                 {editingCat.id ? 'Edit Kategori' : 'Tambah Kategori'}
@@ -1260,12 +1260,12 @@ export function MasterCatalogView() {
       {/* Modal Upload Banyak Foto Sekaligus (hemat kuota Supabase Free Plan) */}
       {showBulkPhotoModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 p-4 spirit-fade-in"
           role="dialog"
           aria-modal="true"
           aria-label="Upload banyak foto produk"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-hairline bg-paper-white p-6">
+          <div className="w-full max-w-lg rounded-2xl border border-hairline bg-paper-white p-6 spirit-modal-in">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-graphite">Upload Banyak Foto Sekaligus</h2>
               <button
@@ -1372,12 +1372,12 @@ export function MasterCatalogView() {
       {/* Modal Konfirmasi Password Kasir (Hapus Foto / Hapus Kategori) */}
       {catalogPassPrompt && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-charcoal/40 p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-charcoal/40 p-4 spirit-fade-in"
           role="dialog"
           aria-modal="true"
           aria-label="Konfirmasi Password Kasir"
         >
-          <div className="w-full max-w-md rounded-2xl border border-hairline bg-paper-white p-6">
+          <div className="w-full max-w-md rounded-2xl border border-hairline bg-paper-white p-6 spirit-modal-in">
             <div className="mb-4 flex items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-graphite">
                 {catalogPassPrompt.mode === 'delete-photo'

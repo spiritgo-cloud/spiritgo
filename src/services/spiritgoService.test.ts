@@ -33,21 +33,27 @@ describe('spiritgoService auth, member & category boundaries', () => {
     expect(budi.nik).toBe('10293');
     expect((await getCurrentSessionUser())?.id).toBe(budi.id);
 
-    await expect(changeOwnPassword('123', budi.id, '123456')).rejects.toThrow(/minimal 6/i);
-    await expect(changeOwnPassword('654321', budi.id, '')).rejects.toThrow(/saat ini/i);
-    await expect(changeOwnPassword('654321', budi.id, 'salah99')).rejects.toThrow(/salah/i);
-    await expect(changeOwnPassword('a'.repeat(129), budi.id, '123456')).rejects.toThrow(/128/i);
-    await changeOwnPassword('654321', budi.id, '123456');
+    await expect(changeOwnPassword('123', budi.id, '123456')).rejects.toThrow(/minimal 8/i);
+    await expect(changeOwnPassword('Abcdef12', budi.id, '123456')).rejects.toThrow(/simbol/i);
+    await expect(changeOwnPassword('Abc 1234!', budi.id, '123456')).rejects.toThrow(
+      /terlarang|spasi/i,
+    );
+    await expect(changeOwnPassword('Spirit@99', budi.id, '')).rejects.toThrow(/saat ini/i);
+    await expect(changeOwnPassword('Spirit@99', budi.id, 'salah99')).rejects.toThrow(/salah/i);
+    await expect(changeOwnPassword(`Abc1!${'a'.repeat(125)}`, budi.id, '123456')).rejects.toThrow(
+      /128/i,
+    );
+    await changeOwnPassword('Spirit@99', budi.id, '123456');
     await logoutUser();
     expect(await getCurrentSessionUser()).toBeNull();
 
     await expect(loginWithNik('10293', '123456')).rejects.toThrow(/salah/i);
-    await loginWithNik('10293', '654321');
+    await loginWithNik('10293', 'Spirit@99');
 
     // Admin deactivates Budi -> session & future login must be rejected
     await toggleMemberActive(budi.id, false);
     expect(await getCurrentSessionUser()).toBeNull();
-    await expect(loginWithNik('10293', '654321')).rejects.toThrow(/dinonaktifkan/i);
+    await expect(loginWithNik('10293', 'Spirit@99')).rejects.toThrow(/dinonaktifkan/i);
   });
 
   it('validates createMember and resetMemberPassword boundaries', async () => {
@@ -57,7 +63,7 @@ describe('spiritgoService auth, member & category boundaries', () => {
         nama_lengkap: 'Karyawan Baru',
         no_wa: '0811223344',
         role: 'anggota',
-        password: 'password1',
+        password: 'Password@1',
       }),
     ).rejects.toThrow(/nik/i);
 
@@ -67,7 +73,7 @@ describe('spiritgoService auth, member & category boundaries', () => {
         nama_lengkap: '   ',
         no_wa: '0811223344',
         role: 'anggota',
-        password: 'password1',
+        password: 'Password@1',
       }),
     ).rejects.toThrow(/nama/i);
 
@@ -79,7 +85,17 @@ describe('spiritgoService auth, member & category boundaries', () => {
         role: 'anggota',
         password: '123',
       }),
-    ).rejects.toThrow(/minimal 6/i);
+    ).rejects.toThrow(/minimal 8/i);
+
+    await expect(
+      createMember({
+        nik: '10999',
+        nama_lengkap: 'Karyawan Baru',
+        no_wa: '0811223344',
+        role: 'anggota',
+        password: 'Password1<',
+      }),
+    ).rejects.toThrow(/terlarang/i);
 
     await expect(
       createMember({
@@ -87,7 +103,7 @@ describe('spiritgoService auth, member & category boundaries', () => {
         nama_lengkap: 'Duplikat',
         no_wa: '',
         role: 'anggota',
-        password: 'password1',
+        password: 'Password@1',
       }),
     ).rejects.toThrow(/terdaftar/i);
 
@@ -96,13 +112,14 @@ describe('spiritgoService auth, member & category boundaries', () => {
       nama_lengkap: 'Andi Pratama',
       no_wa: '0811223344',
       role: 'anggota',
-      password: 'password1',
+      password: 'Password@1',
     });
 
-    const created = await loginWithNik('10999', 'password1');
-    await expect(resetMemberPassword(created.id, '123')).rejects.toThrow(/minimal 6/i);
-    await resetMemberPassword(created.id, 'baru1234');
-    await expect(loginWithNik('10999', 'baru1234')).resolves.toMatchObject({ nik: '10999' });
+    const created = await loginWithNik('10999', 'Password@1');
+    await expect(resetMemberPassword(created.id, '123')).rejects.toThrow(/minimal 8/i);
+    await expect(resetMemberPassword(created.id, 'Baru1234')).rejects.toThrow(/simbol/i);
+    await resetMemberPassword(created.id, 'Baru@1234');
+    await expect(loginWithNik('10999', 'Baru@1234')).resolves.toMatchObject({ nik: '10999' });
 
     // Edit member profile & NIK uniqueness + self-demotion guard
     const kasir = await loginWithNik('90001', 'admin123');
@@ -144,7 +161,7 @@ describe('spiritgoService auth, member & category boundaries', () => {
       },
       kasir,
     );
-    await expect(loginWithNik('10998', 'baru1234')).resolves.toMatchObject({
+    await expect(loginWithNik('10998', 'Baru@1234')).resolves.toMatchObject({
       nama_lengkap: 'Andi Wijaya',
       role: 'admin',
       no_wa: '6281122334455',
@@ -300,7 +317,7 @@ describe('spiritgoService auth, member & category boundaries', () => {
         nama_lengkap: 'Kasir Dua',
         no_wa: '081211112222',
         role: 'kasir',
-        password: 'password1',
+        password: 'Password@1',
       },
       admin,
     );
@@ -317,7 +334,7 @@ describe('spiritgoService auth, member & category boundaries', () => {
           nama_lengkap: 'Admin Illegal',
           no_wa: '08120000',
           role: 'admin',
-          password: 'password1',
+          password: 'Password@1',
         },
         kasir,
       ),
@@ -329,7 +346,7 @@ describe('spiritgoService auth, member & category boundaries', () => {
           nama_lengkap: 'Kasir Illegal',
           no_wa: '08120000',
           role: 'kasir',
-          password: 'password1',
+          password: 'Password@1',
         },
         kasir,
       ),

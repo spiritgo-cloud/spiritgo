@@ -175,7 +175,8 @@ export function MemberBulkUploadModal({
                   </p>
                   <p className="text-xs text-[#595959]">
                     Role kosong menjadi <code className="font-mono">anggota</code> · Password kosong
-                    menjadi <code className="font-mono">123456</code>
+                    menjadi <code className="font-mono">Spirit@123</code> (min. 8 karakter: huruf,
+                    angka, simbol)
                   </p>
                 </div>
                 <input

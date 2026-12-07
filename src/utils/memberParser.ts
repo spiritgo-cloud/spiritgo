@@ -1,5 +1,10 @@
 import { AppUser, MemberBulkRow, MemberImportPreviewRow, UserRole } from '../types/spiritgo';
-import { normalizeIndoPhone, readValidatedSpreadsheetBuffer } from './formatters';
+import {
+  DEFAULT_INITIAL_PASSWORD,
+  normalizeIndoPhone,
+  readValidatedSpreadsheetBuffer,
+  validatePasswordPolicy,
+} from './formatters';
 
 const NIK_KEYS = ['nik', 'no_anggota', 'nomor_anggota', 'id_anggota', 'employee_id'];
 const NAME_KEYS = ['nama_lengkap', 'nama', 'nama_anggota', 'nama_karyawan', 'full_name', 'name'];
@@ -72,7 +77,7 @@ export function buildMemberPreviewRows(
     const roleLower = rawRole.toLowerCase();
     const role: UserRole =
       roleLower === 'admin' ? 'admin' : roleLower === 'kasir' ? 'kasir' : 'anggota';
-    const password = rawPassword || '123456';
+    const password = rawPassword || DEFAULT_INITIAL_PASSWORD;
 
     const buildRow = (
       action: MemberImportPreviewRow['action'],
@@ -141,13 +146,16 @@ export function buildMemberPreviewRows(
       return;
     }
 
-    if (rawPassword !== '' && rawPassword.length < 6) {
-      result.push(
-        buildRow('invalid', {
-          error: 'Password / PIN minimal 6 karakter.',
-        }),
-      );
-      return;
+    if (rawPassword !== '') {
+      const pwCheck = validatePasswordPolicy(rawPassword);
+      if (!pwCheck.valid) {
+        result.push(
+          buildRow('invalid', {
+            error: pwCheck.error ?? 'Password tidak memenuhi syarat.',
+          }),
+        );
+        return;
+      }
     }
 
     result.push(buildRow('create'));
@@ -203,7 +211,7 @@ function buildMemberTemplateWorkbook(XLSX: typeof import('xlsx')) {
       nama_lengkap: 'Dewi Lestari',
       no_wa: '081234567890',
       role: 'anggota',
-      password: '123456',
+      password: DEFAULT_INITIAL_PASSWORD,
     },
     {
       nik: '90002',

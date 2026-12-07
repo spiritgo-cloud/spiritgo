@@ -270,6 +270,63 @@ export function nikToInternalEmail(nik: string): string {
   return `${clean}@spiritgo.internal`;
 }
 
+export const DEFAULT_INITIAL_PASSWORD = 'Spirit@123';
+export const ALLOWED_PASSWORD_SYMBOLS_LABEL = '! @ # $ % ^ & * ( ) _ + - = . , : ?';
+const ALLOWED_PASSWORD_CHARS_RE = /^[A-Za-z0-9!@#$%^&*()_+\-=.,:?]+$/;
+const PASSWORD_SYMBOL_RE = /[!@#$%^&*()_+\-=.,:?]/;
+
+export interface PasswordPolicyResult {
+  valid: boolean;
+  password: string;
+  error: string | null;
+}
+
+export function validatePasswordPolicy(rawPassword: string): PasswordPolicyResult {
+  const password = rawPassword.trim();
+  if (password.length < 8) {
+    return { valid: false, password: '', error: 'Password minimal 8 karakter.' };
+  }
+  if (password.length > 128) {
+    return { valid: false, password: '', error: 'Password maksimal 128 karakter.' };
+  }
+  if (/\s/.test(password)) {
+    return {
+      valid: false,
+      password: '',
+      error: 'Password mengandung karakter terlarang (spasi tidak diizinkan).',
+    };
+  }
+  if (!ALLOWED_PASSWORD_CHARS_RE.test(password)) {
+    return {
+      valid: false,
+      password: '',
+      error: `Password mengandung karakter atau simbol terlarang. Simbol yang diizinkan: ${ALLOWED_PASSWORD_SYMBOLS_LABEL}`,
+    };
+  }
+  if (!/[A-Za-z]/.test(password)) {
+    return {
+      valid: false,
+      password: '',
+      error: 'Password wajib mengandung minimal 1 huruf (A-Z / a-z).',
+    };
+  }
+  if (!/[0-9]/.test(password)) {
+    return {
+      valid: false,
+      password: '',
+      error: 'Password wajib mengandung minimal 1 angka (0-9).',
+    };
+  }
+  if (!PASSWORD_SYMBOL_RE.test(password)) {
+    return {
+      valid: false,
+      password: '',
+      error: `Password wajib mengandung minimal 1 simbol (${ALLOWED_PASSWORD_SYMBOLS_LABEL}).`,
+    };
+  }
+  return { valid: true, password, error: null };
+}
+
 export function normalizeIndoPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   if (!digits) return '';

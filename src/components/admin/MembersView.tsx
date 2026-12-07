@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { AppUser, UserRole } from '../../types/spiritgo';
+import { ALLOWED_PASSWORD_SYMBOLS_LABEL, DEFAULT_INITIAL_PASSWORD } from '../../utils/formatters';
 import {
   canActorManageTargetUser,
   canActorViewUser,
@@ -43,11 +44,11 @@ export function MembersView() {
   const [nama, setNama] = useState('');
   const [noWa, setNoWa] = useState('');
   const [role, setRole] = useState<UserRole>('anggota');
-  const [password, setPassword] = useState('123456');
+  const [password, setPassword] = useState(DEFAULT_INITIAL_PASSWORD);
   const [saving, setSaving] = useState(false);
 
   const [resetTarget, setResetTarget] = useState<AppUser | null>(null);
-  const [resetPin, setResetPin] = useState('123456');
+  const [resetPin, setResetPin] = useState(DEFAULT_INITIAL_PASSWORD);
   const [resetting, setResetting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
@@ -89,7 +90,7 @@ export function MembersView() {
     setNama('');
     setNoWa('');
     setRole('anggota');
-    setPassword('123456');
+    setPassword(DEFAULT_INITIAL_PASSWORD);
     setFormMode('create');
   }
 
@@ -99,12 +100,12 @@ export function MembersView() {
     setNama(member.nama_lengkap);
     setNoWa(member.no_wa);
     setRole(member.role);
-    setPassword('123456');
+    setPassword(DEFAULT_INITIAL_PASSWORD);
     setFormMode('edit');
   }
 
   function openResetModal(member: AppUser) {
-    setResetPin('123456');
+    setResetPin(DEFAULT_INITIAL_PASSWORD);
     setResetTarget(member);
   }
 
@@ -133,7 +134,7 @@ export function MembersView() {
     try {
       await resetPassword(resetTarget.id, resetPin);
       setResetTarget(null);
-      setResetPin('123456');
+      setResetPin(DEFAULT_INITIAL_PASSWORD);
     } catch (err) {
       notify('error', (err as Error).message);
     } finally {
@@ -486,11 +487,14 @@ export function MembersView() {
                       id="member-pin-init"
                       type="text"
                       required
-                      minLength={6}
+                      minLength={8}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite"
                     />
+                    <p className="mt-1 text-xs text-[#595959]">
+                      Min. 8 karakter: huruf, angka, simbol ({ALLOWED_PASSWORD_SYMBOLS_LABEL}).
+                    </p>
                   </div>
                 )}
               </div>
@@ -549,11 +553,14 @@ export function MembersView() {
                   id="reset-pin-input"
                   type="text"
                   required
-                  minLength={6}
+                  minLength={8}
                   value={resetPin}
                   onChange={(e) => setResetPin(e.target.value)}
                   className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm text-graphite"
                 />
+                <p className="mt-1 text-xs text-[#595959]">
+                  Min. 8 karakter: huruf, angka, simbol ({ALLOWED_PASSWORD_SYMBOLS_LABEL}).
+                </p>
               </div>
               <button
                 type="submit"

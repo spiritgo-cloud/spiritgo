@@ -41,6 +41,8 @@ import {
   validateAdminWaNumber,
   validateCheckoutEligibility,
   validateCheckoutWindow,
+  validatePasswordPolicy,
+  DEFAULT_INITIAL_PASSWORD,
 } from './formatters';
 import { Order, Product, WaOutboxItem } from '../types/spiritgo';
 
@@ -1167,5 +1169,43 @@ describe('formatters', () => {
     expect(row.NIK).toBe('-');
     expect(row.Catatan).toBe("'@SUM(1,2) titip ambil");
     expect(row['Daftar Barang']).toBe('2x +CMD|calc');
+  });
+
+  it('validates strong password policy (min 8 chars, letter + digit + allowed symbol, rejects forbidden chars)', () => {
+    expect(DEFAULT_INITIAL_PASSWORD).toBe('Spirit@123');
+
+    expect(validatePasswordPolicy('Spirit@123')).toEqual({
+      valid: true,
+      password: 'Spirit@123',
+      error: null,
+    });
+    expect(validatePasswordPolicy('  Koperasi#2026  ')).toEqual({
+      valid: true,
+      password: 'Koperasi#2026',
+      error: null,
+    });
+
+    // Too short / too long
+    expect(validatePasswordPolicy('Abc12!@').valid).toBe(false);
+    expect(validatePasswordPolicy('123456').valid).toBe(false);
+    expect(validatePasswordPolicy(`Abc1!${'a'.repeat(125)}`).valid).toBe(false);
+
+    // Missing letter / digit / symbol
+    expect(validatePasswordPolicy('12345678!').valid).toBe(false);
+    expect(validatePasswordPolicy('Abcdefgh!').valid).toBe(false);
+    expect(validatePasswordPolicy('Abcdef12').valid).toBe(false);
+
+    // Forbidden characters: space, quotes, slashes, <, >, ;, |, emoji/non-ASCII
+    expect(validatePasswordPolicy('Abc 1234!').valid).toBe(false);
+    expect(validatePasswordPolicy('Abc1234!"').valid).toBe(false);
+    expect(validatePasswordPolicy("Abc1234!'").valid).toBe(false);
+    expect(validatePasswordPolicy('Abc1234!`').valid).toBe(false);
+    expect(validatePasswordPolicy('Abc1234!/').valid).toBe(false);
+    expect(validatePasswordPolicy('Abc1234!\\').valid).toBe(false);
+    expect(validatePasswordPolicy('Abc1234!<').valid).toBe(false);
+    expect(validatePasswordPolicy('Abc1234!>').valid).toBe(false);
+    expect(validatePasswordPolicy('Abc1234!;').valid).toBe(false);
+    expect(validatePasswordPolicy('Abc1234!|').valid).toBe(false);
+    expect(validatePasswordPolicy('Abc1234!😊').valid).toBe(false);
   });
 });

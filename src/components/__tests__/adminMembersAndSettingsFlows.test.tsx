@@ -46,7 +46,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     expect(within(resetDialog).getByText(/Rina Wijaya · NIK 10294/i)).toBeInTheDocument();
     const pinInput = within(resetDialog).getByLabelText(/PIN \/ Password Baru/i);
     await user.clear(pinInput);
-    await user.type(pinInput, '654321');
+    await user.type(pinInput, 'Spirit@99');
     await user.click(within(resetDialog).getByRole('button', { name: /Perbarui PIN/i }));
 
     await waitFor(() => {
@@ -133,7 +133,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
         nama_lengkap: 'Andi Kasir',
         no_wa: '81398765432',
         role: 'admin',
-        password: 'password88',
+        password: 'Password@88',
       },
       {
         nik: '10293',
@@ -204,7 +204,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     expect(budi?.nama_lengkap).toBe('Budi Santoso');
     expect(budi?.role).toBe('anggota');
     const dewi = sim.users.find((u) => u.nik === '10301');
-    expect(dewi?.password).toBe('123456');
+    expect(dewi?.password).toBe('Spirit@123');
     expect(dewi?.no_wa).toBe('6281234567890');
   });
 

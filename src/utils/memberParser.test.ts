@@ -45,7 +45,7 @@ describe('memberParser', () => {
           nama_lengkap: 'Andi Kasir',
           no_wa: 81398765432,
           role: 'KASIR',
-          password: '  rahasia12  ',
+          password: '  Rahasia@12  ',
         },
         {
           nik: 'admin01',
@@ -94,7 +94,7 @@ describe('memberParser', () => {
       nama_lengkap: 'Dewi Lestari',
       no_wa: '6281234567890',
       role: 'anggota',
-      password: '123456',
+      password: 'Spirit@123',
       action: 'create',
     });
 
@@ -104,7 +104,7 @@ describe('memberParser', () => {
       nama_lengkap: 'Andi Kasir',
       no_wa: '6281398765432',
       role: 'kasir',
-      password: 'rahasia12',
+      password: 'Rahasia@12',
       action: 'create',
     });
 
@@ -127,7 +127,7 @@ describe('memberParser', () => {
     expect(preview[6].error).toMatch(/role|peran/i);
 
     expect(preview[7].action).toBe('invalid');
-    expect(preview[7].error).toMatch(/6 karakter/i);
+    expect(preview[7].error).toMatch(/minimal 8 karakter/i);
 
     const creatable = extractCreatableMembers(preview);
     expect(creatable).toEqual([
@@ -136,14 +136,14 @@ describe('memberParser', () => {
         nama_lengkap: 'Dewi Lestari',
         no_wa: '6281234567890',
         role: 'anggota',
-        password: '123456',
+        password: 'Spirit@123',
       },
       {
         nik: '10296',
         nama_lengkap: 'Andi Kasir',
         no_wa: '6281398765432',
         role: 'kasir',
-        password: 'rahasia12',
+        password: 'Rahasia@12',
       },
     ]);
   });
@@ -162,14 +162,14 @@ describe('memberParser', () => {
         nama_lengkap: 'Agus Leading Zero',
         no_wa: '081355667788',
         role: 'admin',
-        password: 'password99',
+        password: 'Password@99',
       },
       {
         nik: '10293',
         nama_lengkap: 'Budi Terdaftar',
         no_wa: '6281298765432',
         role: 'anggota',
-        password: '123456',
+        password: 'Spirit@123',
       },
       {
         nik: '',
@@ -193,7 +193,7 @@ describe('memberParser', () => {
       nama_lengkap: 'Sari Wulandari',
       no_wa: '6281211223344',
       role: 'anggota',
-      password: '123456',
+      password: 'Spirit@123',
       action: 'create',
     });
     expect(parsedXlsx[1]).toMatchObject({
@@ -201,7 +201,7 @@ describe('memberParser', () => {
       nama_lengkap: 'Agus Leading Zero',
       no_wa: '6281355667788',
       role: 'admin',
-      password: 'password99',
+      password: 'Password@99',
       action: 'create',
     });
     expect(parsedXlsx[2]).toMatchObject({
@@ -221,9 +221,20 @@ describe('memberParser', () => {
       nama_lengkap: 'Rudi Hartono',
       no_wa: '6285611122233',
       role: 'anggota',
-      password: '123456',
+      password: 'Spirit@123',
       action: 'create',
     });
+
+    const weakPassCsv = new File(
+      [
+        'NIK,Nama Lengkap,No WA,Role,Password\n10303,Siti Lemah,085611122244,,123456\n10304,Budi Spasi,085611122255,,Abc 1234!\n',
+      ],
+      'lemah.csv',
+      { type: 'text/csv' },
+    );
+    const parsedWeak = await parseMemberSpreadsheetFile(weakPassCsv, existingUsers);
+    expect(parsedWeak[0]).toMatchObject({ nik: '10303', action: 'invalid' });
+    expect(parsedWeak[1]).toMatchObject({ nik: '10304', action: 'invalid' });
 
     const emptyCsv = new File(['nik,nama_lengkap,no_wa,role,password\n'], 'kosong.csv', {
       type: 'text/csv',

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { KeyRound, LogOut, PackageX, Phone, Shield, User } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { getRoleLabel } from '../../utils/permissions';
+import { ALLOWED_PASSWORD_SYMBOLS_LABEL, validatePasswordPolicy } from '../../utils/formatters';
 import { TwoToneHeading } from '../common/BrandMark';
 import { NotificationVolumeControl } from '../common/NotificationVolumeControl';
 
@@ -21,15 +22,12 @@ export function ProfileView() {
       notify('error', 'Masukkan password / PIN saat ini untuk konfirmasi.');
       return;
     }
-    if (newPin.trim().length < 6) {
-      notify('error', 'Password/PIN baru minimal 6 karakter.');
+    const pwCheck = validatePasswordPolicy(newPin);
+    if (!pwCheck.valid) {
+      notify('error', pwCheck.error ?? 'Password/PIN baru tidak memenuhi syarat.');
       return;
     }
-    if (newPin.trim().length > 128) {
-      notify('error', 'Password/PIN baru maksimal 128 karakter.');
-      return;
-    }
-    if (newPin !== confirmPin) {
+    if (newPin.trim() !== confirmPin.trim()) {
       notify('error', 'Konfirmasi password/PIN tidak cocok.');
       return;
     }
@@ -138,12 +136,15 @@ export function ProfileView() {
                 id="new-pin"
                 type="password"
                 required
-                minLength={6}
+                minLength={8}
                 value={newPin}
                 onChange={(e) => setNewPin(e.target.value)}
-                placeholder="Minimal 6 karakter"
+                placeholder="Minimal 8 karakter (huruf, angka, simbol)"
                 className="min-h-[44px] w-full rounded-lg border border-transparent bg-fog px-4 py-2.5 text-sm text-graphite transition-colors focus:border-ember-orange focus:bg-paper-white"
               />
+              <p className="mt-1 text-xs text-[#595959]">
+                Wajib huruf, angka, dan simbol ({ALLOWED_PASSWORD_SYMBOLS_LABEL}). Tanpa spasi.
+              </p>
             </div>
 
             <div>
@@ -157,7 +158,7 @@ export function ProfileView() {
                 id="confirm-pin"
                 type="password"
                 required
-                minLength={6}
+                minLength={8}
                 value={confirmPin}
                 onChange={(e) => setConfirmPin(e.target.value)}
                 placeholder="Ketik ulang password baru"

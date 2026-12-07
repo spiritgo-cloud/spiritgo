@@ -113,10 +113,41 @@ function validateMemberProfileInputs(
   return null;
 }
 
+const ALLOWED_PASSWORD_SYMBOLS_LABEL = '! @ # $ % ^ & * ( ) _ + - = . , : ?';
+const ALLOWED_PASSWORD_CHARS_RE = /^[A-Za-z0-9!@#$%^&*()_+\-=.,:?]+$/;
+const PASSWORD_SYMBOL_RE = /[!@#$%^&*()_+\-=.,:?]/;
+
 function validatePasswordInput(raw: unknown): { password: string; error: string | null } {
   const password = String(raw ?? '').trim();
-  if (password.length < 6 || password.length > 128) {
-    return { password: '', error: 'Password/PIN harus terdiri dari 6–128 karakter.' };
+  if (password.length < 8) {
+    return { password: '', error: 'Password minimal 8 karakter.' };
+  }
+  if (password.length > 128) {
+    return { password: '', error: 'Password maksimal 128 karakter.' };
+  }
+  if (/\s/.test(password)) {
+    return {
+      password: '',
+      error: 'Password mengandung karakter terlarang (spasi tidak diizinkan).',
+    };
+  }
+  if (!ALLOWED_PASSWORD_CHARS_RE.test(password)) {
+    return {
+      password: '',
+      error: `Password mengandung karakter atau simbol terlarang. Simbol yang diizinkan: ${ALLOWED_PASSWORD_SYMBOLS_LABEL}`,
+    };
+  }
+  if (!/[A-Za-z]/.test(password)) {
+    return { password: '', error: 'Password wajib mengandung minimal 1 huruf (A-Z / a-z).' };
+  }
+  if (!/[0-9]/.test(password)) {
+    return { password: '', error: 'Password wajib mengandung minimal 1 angka (0-9).' };
+  }
+  if (!PASSWORD_SYMBOL_RE.test(password)) {
+    return {
+      password: '',
+      error: `Password wajib mengandung minimal 1 simbol (${ALLOWED_PASSWORD_SYMBOLS_LABEL}).`,
+    };
   }
   return { password, error: null };
 }

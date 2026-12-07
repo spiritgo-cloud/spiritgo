@@ -36,6 +36,7 @@ import {
   normalizeStoreSettings,
   resolveNextPreviousPrice,
   validateAdminWaNumber,
+  validatePasswordPolicy,
 } from '../utils/formatters';
 import {
   blobToDataUrl,
@@ -169,13 +170,11 @@ export async function changeOwnPassword(
   userId: string,
   currentPassword: string,
 ): Promise<void> {
-  const cleanNew = newPassword.trim();
-  if (cleanNew.length < 6) {
-    throw new Error('Password/PIN baru minimal 6 karakter.');
+  const pwCheck = validatePasswordPolicy(newPassword);
+  if (!pwCheck.valid) {
+    throw new Error(pwCheck.error ?? 'Password baru tidak memenuhi syarat.');
   }
-  if (cleanNew.length > 128) {
-    throw new Error('Password/PIN baru maksimal 128 karakter.');
-  }
+  const cleanNew = pwCheck.password;
   if (!currentPassword) {
     throw new Error('Masukkan password / PIN saat ini untuk konfirmasi.');
   }
@@ -792,10 +791,11 @@ export async function createMember(
 ): Promise<void> {
   const cleanNik = input.nik.trim();
   const cleanName = input.nama_lengkap.trim();
-  const cleanPass = input.password.trim();
+  const pwCheck = validatePasswordPolicy(input.password);
   if (!cleanNik) throw new Error('NIK anggota wajib diisi.');
   if (!cleanName) throw new Error('Nama lengkap anggota wajib diisi.');
-  if (cleanPass.length < 6) throw new Error('Password / PIN minimal 6 karakter.');
+  if (!pwCheck.valid) throw new Error(pwCheck.error ?? 'Password tidak memenuhi syarat.');
+  const cleanPass = pwCheck.password;
   if (actor && !canActorCreateRole(actor.role, input.role)) {
     throw new Error('Kasir hanya dapat membuat akun dengan peran Anggota.');
   }
@@ -918,10 +918,11 @@ export async function resetMemberPassword(
   newPassword: string,
   actor?: AppUser,
 ): Promise<void> {
-  const cleanPass = newPassword.trim();
-  if (cleanPass.length < 6) {
-    throw new Error('Password / PIN baru minimal 6 karakter.');
+  const pwCheck = validatePasswordPolicy(newPassword);
+  if (!pwCheck.valid) {
+    throw new Error(pwCheck.error ?? 'Password baru tidak memenuhi syarat.');
   }
+  const cleanPass = pwCheck.password;
   const sb = getSupabaseClient();
   if (!sb) {
     const state = loadSimState();

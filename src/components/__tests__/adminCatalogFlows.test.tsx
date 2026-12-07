@@ -25,6 +25,8 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     expect(getBodyRows()).toHaveLength(17);
     expect(within(getBodyRows()[0]).getByText('Sembako & Bumbu')).toBeInTheDocument();
     expect(within(getBodyRows()[16]).getByText('Lainnya')).toBeInTheDocument();
+    const lainnyaBadge = getBodyRows()[16].querySelector('span[style*="color"]');
+    expect((lainnyaBadge as HTMLElement | null)?.style.color).toBe('rgb(189, 75, 229)');
 
     // Direct position jump: move Lainnya (#17) directly to position 1
     const lainnyaSelect = within(getBodyRows()[16]).getByRole('combobox', {
@@ -61,6 +63,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     // Create and delete an empty category from the table view
     await user.click(screen.getByRole('button', { name: /Tambah Kategori/i }));
     const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByRole('button', { name: /^Warna #/i })).toHaveLength(12);
     await user.type(within(dialog).getByRole('textbox'), 'Kategori Baru Uji');
     await user.click(within(dialog).getByRole('button', { name: /Simpan Kategori/i }));
 

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { formatPickupDurationLabel, getStoreOpenStatusMeta } from '../../utils/formatters';
+import { MEMBER_NAV_ICON_COLORS } from '../../utils/officialCategories';
 import { BrandMark } from '../common/BrandMark';
 import { CatalogView } from './CatalogView';
 import { CartView } from './CartView';
@@ -41,13 +42,26 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
   const navItems: Array<{
     id: MemberTab;
     label: string;
-    icon: React.ComponentType<{ className?: string }>;
+    icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
+    iconColor: string;
     badge?: number;
   }> = [
-    { id: 'home', label: 'Beranda', icon: Home },
-    { id: 'cart', label: 'Keranjang', icon: ShoppingCart, badge: cartCount },
-    { id: 'orders', label: 'Pesanan', icon: ClipboardList, badge: activeOrderCount },
-    { id: 'profile', label: 'Profil', icon: User },
+    { id: 'home', label: 'Beranda', icon: Home, iconColor: MEMBER_NAV_ICON_COLORS.home },
+    {
+      id: 'cart',
+      label: 'Keranjang',
+      icon: ShoppingCart,
+      iconColor: MEMBER_NAV_ICON_COLORS.cart,
+      badge: cartCount,
+    },
+    {
+      id: 'orders',
+      label: 'Pesanan',
+      icon: ClipboardList,
+      iconColor: MEMBER_NAV_ICON_COLORS.orders,
+      badge: activeOrderCount,
+    },
+    { id: 'profile', label: 'Profil', icon: User, iconColor: MEMBER_NAV_ICON_COLORS.profile },
   ];
 
   const storeStatus = getStoreOpenStatusMeta(settings);
@@ -95,7 +109,7 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
                     active ? 'bg-fog text-ember-orange' : 'text-graphite hover:bg-fog'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-4 w-4" style={{ color: item.iconColor }} />
                   <span>{item.label}</span>
                   {Boolean(item.badge && item.badge > 0) && (
                     <span className="rounded-full bg-ember-orange px-2 py-0.5 text-xs font-semibold text-paper-white tabular-nums">
@@ -115,7 +129,10 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
                 onClick={onSwitchToAdmin}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-fog px-3.5 py-2 text-xs font-semibold text-graphite transition-colors hover:bg-[#ececec]"
               >
-                <LayoutDashboard className="h-4 w-4 text-[#595959]" />
+                <LayoutDashboard
+                  className="h-4 w-4"
+                  style={{ color: MEMBER_NAV_ICON_COLORS.adminSwitch }}
+                />
                 <span className="hidden sm:inline">Mode Kasir</span>
               </button>
             )}
@@ -258,7 +275,7 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
                 }`}
               >
                 <div className="relative">
-                  <Icon className="h-5 w-5" />
+                  <Icon className="h-5 w-5" style={{ color: item.iconColor }} />
                   {Boolean(item.badge && item.badge > 0) && (
                     <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ember-orange px-1 text-xs font-semibold text-paper-white tabular-nums">
                       {item.badge}

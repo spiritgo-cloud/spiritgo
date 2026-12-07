@@ -28,11 +28,11 @@ import {
   CompressedImageResult,
   matchBulkPhotoFiles,
 } from '../../utils/imageOptimizer';
+import { CURATED_ACCENT_COLORS, resolveCategoryIconColor } from '../../utils/officialCategories';
 import { getProductImageUrl } from '../../utils/productArt';
 import { CategoryIcon, TwoToneHeading } from '../common/BrandMark';
 import { PosImportView } from './PosImportView';
 
-const ACCENT_OPTIONS = ['#ff5406', '#00b33f', '#00a9dd', '#945300', '#5856de', '#bd4be5'];
 const ICON_OPTIONS = [
   'Wheat',
   'Sparkles',
@@ -670,7 +670,10 @@ export function MasterCatalogView() {
                       <td className="py-3 pr-3">
                         <div className="flex items-center gap-3">
                           <img
-                            src={getProductImageUrl(prod, cat?.accent_color)}
+                            src={getProductImageUrl(
+                              prod,
+                              cat ? resolveCategoryIconColor(cat.accent_color) : undefined,
+                            )}
                             alt={prod.nama_barang}
                             className="h-11 w-11 rounded-lg bg-fog object-cover"
                           />
@@ -685,7 +688,9 @@ export function MasterCatalogView() {
                       <td className="py-3 pr-3">
                         <span
                           className="rounded-lg bg-fog px-2.5 py-1 text-xs font-semibold"
-                          style={{ color: cat?.accent_color ?? '#2f2f2f' }}
+                          style={{
+                            color: cat ? resolveCategoryIconColor(cat.accent_color) : '#bd4be5',
+                          }}
                         >
                           {cat?.nama_kategori ?? 'Lainnya'}
                         </span>
@@ -836,7 +841,7 @@ export function MasterCatalogView() {
                         <div className="flex items-center gap-3">
                           <span
                             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-fog"
-                            style={{ color: cat.accent_color }}
+                            style={{ color: resolveCategoryIconColor(cat.accent_color) }}
                           >
                             <CategoryIcon name={cat.icon_name} className="h-5 w-5" />
                           </span>
@@ -846,7 +851,9 @@ export function MasterCatalogView() {
                               <span
                                 aria-hidden="true"
                                 className="inline-block h-2.5 w-2.5 rounded-full"
-                                style={{ backgroundColor: cat.accent_color }}
+                                style={{
+                                  backgroundColor: resolveCategoryIconColor(cat.accent_color),
+                                }}
                               />
                               <span className="tabular-nums">Urutan #{position}</span>
                             </div>
@@ -1202,7 +1209,15 @@ export function MasterCatalogView() {
                           : 'bg-fog text-graphite'
                       }`}
                     >
-                      <CategoryIcon name={ic} className="h-4 w-4" />
+                      <CategoryIcon
+                        name={ic}
+                        className="h-4 w-4"
+                        style={
+                          editingCat.icon_name === ic
+                            ? undefined
+                            : { color: resolveCategoryIconColor(editingCat.accent_color) }
+                        }
+                      />
                     </button>
                   ))}
                 </div>
@@ -1213,7 +1228,7 @@ export function MasterCatalogView() {
                   Warna Aksen
                 </label>
                 <div className="flex flex-wrap gap-2">
-                  {ACCENT_OPTIONS.map((clr) => (
+                  {CURATED_ACCENT_COLORS.map((clr) => (
                     <button
                       key={clr}
                       type="button"

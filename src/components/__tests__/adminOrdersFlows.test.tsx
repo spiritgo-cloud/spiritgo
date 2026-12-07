@@ -30,6 +30,17 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
     expect(within(adminNav).getByRole('button', { name: /Pesanan Masuk/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Pesanan Masuk \(/i })).toBeInTheDocument();
 
+    const getSidebarSvg = (name: RegExp) =>
+      within(adminNav).getByRole('button', { name }).querySelector('svg');
+    expect(getSidebarSvg(/Pesanan Masuk/i)?.style.color).toBe('rgb(255, 84, 6)');
+    expect(getSidebarSvg(/Master Katalog/i)?.style.color).toBe('rgb(2, 132, 199)');
+    expect(getSidebarSvg(/Data Anggota/i)?.style.color).toBe('rgb(88, 86, 222)');
+    expect(getSidebarSvg(/Log Aktivitas/i)?.style.color).toBe('rgb(13, 148, 136)');
+    expect(getSidebarSvg(/Pengaturan Toko/i)?.style.color).toBe('rgb(148, 83, 0)');
+    expect(getSidebarSvg(/Lihat Katalog/i)?.style.color).toBe('rgb(0, 179, 63)');
+    const logoutBtn = screen.getByRole('button', { name: /Keluar/i });
+    expect(logoutBtn.querySelector('svg')?.style.color).toBe('rgb(225, 29, 72)');
+
     const pendingCardText = formatMonthlyOrderCode(2);
     const pendingCardEl = (await screen.findByText(pendingCardText)).closest('article');
     expect(pendingCardEl).not.toBeNull();

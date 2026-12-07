@@ -41,8 +41,20 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     expect(screen.getByText('Minyak Goreng Bimoli 2L')).toBeInTheDocument();
 
     // Web Opsi 1: Left sidebar puts top-6 priority categories first, displays counts, sort "Termurah" works, and "Habis" / "Semua" filter cleanly
+    const desktopNav = screen.getByRole('navigation', { name: /Navigasi anggota/i });
+    const getBtnSvg = (root: HTMLElement, name: RegExp) =>
+      within(root).getByRole('button', { name }).querySelector('svg');
+    expect(getBtnSvg(desktopNav, /Beranda/i)?.style.color).toBe('rgb(255, 84, 6)');
+    expect(getBtnSvg(desktopNav, /Keranjang/i)?.style.color).toBe('rgb(0, 179, 63)');
+    expect(getBtnSvg(desktopNav, /Pesanan/i)?.style.color).toBe('rgb(2, 132, 199)');
+    expect(getBtnSvg(desktopNav, /Profil/i)?.style.color).toBe('rgb(88, 86, 222)');
+    expect(getBtnSvg(desktopNav, /Beranda/i)?.getAttribute('fill')).toBe('none');
+
     const catNav = screen.getByRole('region', { name: /Filter kategori produk/i });
     expect(within(catNav).getByText('Semua Barang')).toBeInTheDocument();
+    expect(getBtnSvg(catNav, /^Semua$/i)?.style.color).toBe('rgb(88, 86, 222)');
+    expect(getBtnSvg(catNav, /^Sembako & Bumbu$/i)?.style.color).toBe('rgb(255, 84, 6)');
+    expect(getBtnSvg(catNav, /^Lainnya$/i)?.style.color).toBe('rgb(189, 75, 229)');
     const catButtons = within(catNav)
       .getAllByRole('button')
       .map((btn) => btn.getAttribute('aria-label'))
@@ -75,7 +87,6 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     await user.click(
       screen.getByRole('button', { name: /Masukkan Minyak Goreng Bimoli 2L ke keranjang/i }),
     );
-    const desktopNav = screen.getByRole('navigation', { name: /Navigasi anggota/i });
     await user.click(within(desktopNav).getByRole('button', { name: /Keranjang/i }));
 
     expect(await screen.findByText(/Ringkasan Pre-Order/i)).toBeInTheDocument();

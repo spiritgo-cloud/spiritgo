@@ -19,6 +19,11 @@ import {
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { Product } from '../../types/spiritgo';
 import {
+  ALL_PRODUCTS_ICON_COLOR,
+  MEMBER_NAV_ICON_COLORS,
+  resolveCategoryIconColor,
+} from '../../utils/officialCategories';
+import {
   filterAndSortCatalogProducts,
   findCartStockIssues,
   formatCartStockIssueSummary,
@@ -272,18 +277,26 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
     const tabs: Array<{
       id: AndroidScreen;
       label: string;
-      icon: React.ComponentType<{ className?: string }>;
+      icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
+      iconColor: string;
       badge?: number;
     }> = [
-      { id: 'home', label: 'Beranda', icon: Home },
-      { id: 'cart', label: 'Keranjang', icon: ShoppingCart, badge: cartCount },
+      { id: 'home', label: 'Beranda', icon: Home, iconColor: MEMBER_NAV_ICON_COLORS.home },
+      {
+        id: 'cart',
+        label: 'Keranjang',
+        icon: ShoppingCart,
+        iconColor: MEMBER_NAV_ICON_COLORS.cart,
+        badge: cartCount,
+      },
       {
         id: 'orders',
         label: 'Pesanan',
         icon: ClipboardList,
+        iconColor: MEMBER_NAV_ICON_COLORS.orders,
         badge: myOrders.filter((o) => o.status === 'PENDING' || o.status === 'SIAP_DIAMBIL').length,
       },
-      { id: 'profile', label: 'Profil', icon: User },
+      { id: 'profile', label: 'Profil', icon: User, iconColor: MEMBER_NAV_ICON_COLORS.profile },
     ];
 
     return (
@@ -301,7 +314,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
               }`}
             >
               <div className="relative">
-                <Icon className="h-4 w-4" />
+                <Icon className="h-4 w-4" style={{ color: t.iconColor }} />
                 {Boolean(t.badge && t.badge > 0) && (
                   <span className="absolute -right-2 -top-1 flex h-3.5 min-w-[16px] items-center justify-center rounded-full bg-ember-orange px-1 text-[9px] font-semibold text-paper-white tabular-nums">
                     {t.badge}
@@ -508,7 +521,15 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                 : 'border-hairline bg-fog text-graphite'
                             }`}
                           >
-                            <CategoryIcon name="Layers" className="h-3 w-3 shrink-0" />
+                            <CategoryIcon
+                              name="Layers"
+                              className="h-3 w-3 shrink-0"
+                              style={
+                                selectedCat === 'ALL'
+                                  ? undefined
+                                  : { color: ALL_PRODUCTS_ICON_COLOR }
+                              }
+                            />
                             <span>Semua</span>
                           </button>
                           {showOutOfStockProducts && (
@@ -716,9 +737,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                   <CategoryIcon
                                     name="Layers"
                                     className="h-4 w-4 shrink-0"
-                                    style={{
-                                      color: selectedCat === 'ALL' ? '#ff5406' : '#595959',
-                                    }}
+                                    style={{ color: ALL_PRODUCTS_ICON_COLOR }}
                                   />
                                   <span>Semua Kategori</span>
                                 </span>
@@ -774,7 +793,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                       <CategoryIcon
                                         name={c.icon_name}
                                         className="h-4 w-4 shrink-0"
-                                        style={{ color: active ? '#ff5406' : '#595959' }}
+                                        style={{ color: resolveCategoryIconColor(c.accent_color) }}
                                       />
                                       <span className="leading-snug">{c.nama_kategori}</span>
                                     </span>

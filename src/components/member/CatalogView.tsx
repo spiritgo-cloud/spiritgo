@@ -22,6 +22,7 @@ import {
   getStorePauseNotice,
   summarizeCatalogCategories,
 } from '../../utils/formatters';
+import { ALL_PRODUCTS_ICON_COLOR, resolveCategoryIconColor } from '../../utils/officialCategories';
 import { getProductImageUrl } from '../../utils/productArt';
 import { CategoryIcon, TwoToneHeading } from '../common/BrandMark';
 import { ProductDetailModal } from './ProductDetailModal';
@@ -377,7 +378,7 @@ export function CatalogView({
                   <CategoryIcon
                     name="Layers"
                     className="h-4 w-4 shrink-0"
-                    style={{ color: selectedCategoryId === 'ALL' ? '#ff5406' : '#595959' }}
+                    style={{ color: ALL_PRODUCTS_ICON_COLOR }}
                   />
                   <span>Semua Barang</span>
                 </span>
@@ -444,7 +445,7 @@ export function CatalogView({
                       <CategoryIcon
                         name={cat.icon_name}
                         className="h-4 w-4 shrink-0"
-                        style={{ color: active ? '#ff5406' : '#595959' }}
+                        style={{ color: resolveCategoryIconColor(cat.accent_color) }}
                       />
                       <span className="leading-snug">{cat.nama_kategori}</span>
                     </span>
@@ -711,7 +712,7 @@ export function CatalogView({
                   <CategoryIcon
                     name="Layers"
                     className="h-4 w-4 shrink-0"
-                    style={{ color: selectedCategoryId === 'ALL' ? '#ff5406' : '#595959' }}
+                    style={{ color: ALL_PRODUCTS_ICON_COLOR }}
                   />
                   <span>Semua Barang</span>
                 </span>
@@ -758,7 +759,7 @@ export function CatalogView({
                       <CategoryIcon
                         name={cat.icon_name}
                         className="h-4 w-4 shrink-0"
-                        style={{ color: active ? '#ff5406' : '#595959' }}
+                        style={{ color: resolveCategoryIconColor(cat.accent_color) }}
                       />
                       <span className="leading-snug">{cat.nama_kategori}</span>
                     </span>

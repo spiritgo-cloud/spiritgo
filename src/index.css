@@ -19,6 +19,7 @@
   --color-fog: #f5f5f5;
   --color-paper-white: #ffffff;
   --radius-spirit: 26px;
+  --ease-spirit: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
@@ -26,7 +27,17 @@
   body {
     background-color: var(--color-paper-white);
     color: var(--color-graphite);
-    font-family: 'Nunito Sans', 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family:
+      'Nunito Sans',
+      'DM Sans',
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      sans-serif;
+  }
+
+  svg.lucide {
+    stroke-width: 1.5;
   }
 
   button:focus-visible,

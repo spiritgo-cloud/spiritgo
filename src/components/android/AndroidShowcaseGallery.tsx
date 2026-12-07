@@ -43,38 +43,38 @@ export function AndroidShowcaseGallery({
                 className="text-left text-xl"
               />
               <div className="space-y-2.5 text-left">
-                <div className="rounded-spirit bg-fog px-3.5 py-2.5 text-xs font-semibold">
+                <div className="rounded-xl bg-fog px-3.5 py-2.5 text-xs font-semibold">
                   NIK: 10293
                 </div>
-                <div className="rounded-spirit bg-fog px-3.5 py-2.5 text-xs font-semibold">
+                <div className="rounded-xl bg-fog px-3.5 py-2.5 text-xs font-semibold">
                   PIN: ••••••
                 </div>
-                <div className="rounded-spirit bg-graphite py-2.5 text-center text-xs font-bold text-paper-white">
+                <div className="rounded-xl bg-graphite py-2.5 text-center text-xs font-semibold text-paper-white">
                   Masuk ke SpiritGo
                 </div>
               </div>
             </div>
           </AndroidDeviceFrame>
-          <p className="text-sm font-bold text-graphite">1. Login Tertutup (NIK)</p>
+          <p className="text-sm font-semibold text-graphite">1. Login Tertutup (NIK)</p>
         </div>
 
         {/* Frame 2: Katalog */}
         <div className="space-y-3 text-center">
           <AndroidDeviceFrame compact>
             <div className="space-y-3 p-3.5 text-left">
-              <div className="rounded-spirit bg-fog px-3 py-2 text-[11px] text-[#737373]">
+              <div className="rounded-xl bg-fog px-3 py-2 text-xs text-[#737373]">
                 Cari beras, minyak, sabun...
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {previewProducts.slice(0, 4).map((p) => (
-                  <div key={p.kode_barang} className="rounded-[18px] border border-hairline p-2">
+                  <div key={p.kode_barang} className="rounded-2xl border border-hairline p-2">
                     <img
                       src={getProductImageUrl(p, catMap.get(p.category_id)?.accent_color)}
                       alt={p.nama_barang}
                       className="aspect-square w-full rounded-[12px] bg-fog object-cover"
                     />
-                    <p className="mt-1.5 line-clamp-1 text-[10px] font-bold">{p.nama_barang}</p>
-                    <p className="text-[10px] font-extrabold text-ember-orange tabular-nums">
+                    <p className="mt-1.5 line-clamp-1 text-xs font-semibold">{p.nama_barang}</p>
+                    <p className="text-xs font-semibold text-ember-orange tabular-nums">
                       {formatRupiah(p.harga_satuan)}
                     </p>
                   </div>
@@ -82,14 +82,14 @@ export function AndroidShowcaseGallery({
               </div>
             </div>
           </AndroidDeviceFrame>
-          <p className="text-sm font-bold text-graphite">2. Katalog Shopee-Style</p>
+          <p className="text-sm font-semibold text-graphite">2. Katalog Shopee-Style</p>
         </div>
 
         {/* Frame 3: Detail Produk */}
         <div className="space-y-3 text-center">
           <AndroidDeviceFrame compact>
             <div className="space-y-3 p-4 text-left">
-              <span className="inline-block rounded-spirit bg-fog px-2.5 py-1 text-[10px] font-bold">
+              <span className="inline-block rounded-2xl bg-fog px-2.5 py-1 text-xs font-semibold">
                 Sembako · SMB-001
               </span>
               {previewProducts[0] && (
@@ -99,69 +99,69 @@ export function AndroidShowcaseGallery({
                     catMap.get(previewProducts[0].category_id)?.accent_color,
                   )}
                   alt={previewProducts[0].nama_barang}
-                  className="mx-auto aspect-square w-36 rounded-spirit bg-fog object-cover"
+                  className="mx-auto aspect-square w-36 rounded-xl bg-fog object-cover"
                 />
               )}
               <div>
-                <p className="text-sm font-extrabold text-graphite">
+                <p className="text-sm font-semibold text-graphite">
                   {previewProducts[0]?.nama_barang}
                 </p>
-                <p className="text-base font-extrabold text-ember-orange tabular-nums">
+                <p className="text-base font-semibold text-ember-orange tabular-nums">
                   {formatRupiah(previewProducts[0]?.harga_satuan ?? 35000)}
                 </p>
-                <p className="text-[11px] font-bold text-verdant-green">Stok 18 tersedia</p>
+                <p className="text-xs font-semibold text-verdant-green">Stok 18 tersedia</p>
               </div>
-              <div className="rounded-spirit bg-graphite py-2.5 text-center text-xs font-bold text-paper-white">
+              <div className="rounded-xl bg-graphite py-2.5 text-center text-xs font-semibold text-paper-white">
                 Tambah ke Keranjang
               </div>
             </div>
           </AndroidDeviceFrame>
-          <p className="text-sm font-bold text-graphite">3. Detail Produk</p>
+          <p className="text-sm font-semibold text-graphite">3. Detail Produk</p>
         </div>
 
         {/* Frame 4: Keranjang & Checkout */}
         <div className="space-y-3 text-center">
           <AndroidDeviceFrame compact>
             <div className="space-y-3 p-4 text-left">
-              <p className="text-sm font-extrabold text-graphite">Keranjang Belanja</p>
-              <div className="space-y-2 text-[11px]">
+              <p className="text-sm font-semibold text-graphite">Keranjang Belanja</p>
+              <div className="space-y-2 text-xs">
                 <div className="flex items-center justify-between rounded-[16px] border border-hairline p-2.5">
-                  <span className="font-bold">Minyak Goreng 2L (2×)</span>
-                  <span className="font-extrabold tabular-nums">Rp 70.000</span>
+                  <span className="font-semibold">Minyak Goreng 2L (2×)</span>
+                  <span className="font-semibold tabular-nums">Rp 70.000</span>
                 </div>
                 <div className="flex items-center justify-between rounded-[16px] border border-hairline p-2.5">
-                  <span className="font-bold">Sabun Cair 450ml (1×)</span>
-                  <span className="font-extrabold tabular-nums">Rp 22.000</span>
+                  <span className="font-semibold">Sabun Cair 450ml (1×)</span>
+                  <span className="font-semibold tabular-nums">Rp 22.000</span>
                 </div>
               </div>
-              <div className="rounded-spirit bg-fog p-3 text-xs">
-                <div className="flex justify-between font-extrabold">
+              <div className="rounded-xl bg-fog p-3 text-xs">
+                <div className="flex justify-between font-semibold">
                   <span>Total Estimasi</span>
                   <span className="text-ember-orange tabular-nums">Rp 92.000</span>
                 </div>
               </div>
-              <div className="rounded-spirit bg-ember-orange py-2.5 text-center text-xs font-bold text-paper-white">
+              <div className="rounded-xl bg-ember-orange py-2.5 text-center text-xs font-semibold text-paper-white">
                 Checkout Pesanan
               </div>
             </div>
           </AndroidDeviceFrame>
-          <p className="text-sm font-bold text-graphite">4. Keranjang &amp; Checkout</p>
+          <p className="text-sm font-semibold text-graphite">4. Keranjang &amp; Checkout</p>
         </div>
 
         {/* Frame 5: Struk Bulanan & WA Kasir */}
         <div className="space-y-3 text-center">
           <AndroidDeviceFrame compact>
             <div className="space-y-3 p-4 text-left">
-              <div className="rounded-spirit bg-fog p-4 text-center">
-                <p className="text-[10px] font-bold uppercase text-[#595959]">Kode Pengambilan</p>
-                <p className="text-2xl font-extrabold text-ember-orange tabular-nums">
+              <div className="rounded-2xl bg-fog p-4 text-center">
+                <p className="text-xs font-semibold text-[#595959]">Kode Pengambilan</p>
+                <p className="text-2xl font-semibold text-ember-orange tabular-nums">
                   {sampleMonthlyCode}
                 </p>
-                <span className="mt-1 inline-block rounded-spirit bg-[#eaf9ef] px-2.5 py-0.5 text-[10px] font-bold text-verdant-green">
+                <span className="mt-1 inline-block rounded-lg bg-[#eaf9ef] px-2.5 py-0.5 text-xs font-semibold text-verdant-green">
                   Siap Diambil
                 </span>
               </div>
-              <div className="space-y-1 rounded-[18px] border border-hairline p-3 text-[11px]">
+              <div className="space-y-1 rounded-2xl border border-hairline p-3 text-xs">
                 <div className="flex justify-between font-semibold">
                   <span>Minyak Goreng 2L × 2</span>
                   <span className="tabular-nums">Rp 70.000</span>
@@ -171,12 +171,12 @@ export function AndroidShowcaseGallery({
                   <span className="tabular-nums">Rp 22.000</span>
                 </div>
               </div>
-              <div className="rounded-spirit bg-verdant-green py-2.5 text-center text-xs font-bold text-paper-white">
+              <div className="rounded-xl bg-verdant-green py-2.5 text-center text-xs font-semibold text-paper-white">
                 Kirim Notif ke WA Kasir
               </div>
             </div>
           </AndroidDeviceFrame>
-          <p className="text-sm font-bold text-graphite">5. Struk Digital &amp; WA Kasir</p>
+          <p className="text-sm font-semibold text-graphite">5. Struk Digital &amp; WA Kasir</p>
         </div>
       </div>
     </div>

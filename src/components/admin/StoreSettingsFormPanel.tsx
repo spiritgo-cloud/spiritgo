@@ -38,7 +38,7 @@ function Time24Picker({
   return (
     <div>
       <span className="mb-1.5 block text-xs font-semibold text-graphite">{label}</span>
-      <div className="flex min-h-[42px] items-center gap-1.5 rounded-lg bg-fog px-3">
+      <div className="flex min-h-[44px] items-center gap-1.5 rounded-lg bg-fog px-3">
         <select
           id={`${idPrefix}-hh`}
           aria-label={`${label} (Jam 24h)`}
@@ -66,7 +66,7 @@ function Time24Picker({
             </option>
           ))}
         </select>
-        <span className="rounded-lg bg-paper-white px-2.5 py-1 text-[11px] font-semibold text-[#595959]">
+        <span className="rounded-lg bg-paper-white px-2.5 py-1 text-xs font-semibold text-[#595959]">
           WITA
         </span>
       </div>
@@ -76,7 +76,7 @@ function Time24Picker({
 
 function AdminLockedBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-md border border-hairline bg-fog px-2 py-0.5 text-[10px] font-semibold text-[#595959]">
+    <span className="inline-flex items-center gap-1 rounded-md border border-hairline bg-fog px-2 py-0.5 text-xs font-semibold text-[#595959]">
       <Lock className="h-3 w-3" />
       <span>Khusus Admin</span>
     </span>
@@ -396,7 +396,7 @@ export function StoreSettingsFormPanel() {
               disabled={!isAdmin}
               value={storeName}
               onChange={(e) => setStoreName(e.target.value)}
-              className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm text-graphite focus:border focus:border-ember-orange focus:outline-none disabled:opacity-60"
+              className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm text-graphite focus:border focus:border-ember-orange focus:outline-none disabled:opacity-60"
             />
           </div>
 
@@ -416,7 +416,7 @@ export function StoreSettingsFormPanel() {
                 value={waNumber}
                 onChange={(e) => setWaNumber(e.target.value)}
                 placeholder="6287771998277"
-                className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none disabled:opacity-60"
+                className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none disabled:opacity-60"
               />
             </div>
 
@@ -435,7 +435,7 @@ export function StoreSettingsFormPanel() {
                 value={originUrl}
                 onChange={(e) => setOriginUrl(e.target.value)}
                 placeholder="https://spiritgo.my.id"
-                className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm text-graphite focus:border focus:border-ember-orange focus:outline-none disabled:opacity-60"
+                className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm text-graphite focus:border focus:border-ember-orange focus:outline-none disabled:opacity-60"
               />
             </div>
           </div>
@@ -453,7 +453,7 @@ export function StoreSettingsFormPanel() {
               value={pickupLocationNote}
               onChange={(e) => setPickupLocationNote(e.target.value)}
               placeholder="Loket Koperasi Gedung A"
-              className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm text-graphite focus:border focus:border-ember-orange focus:outline-none"
+              className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm text-graphite focus:border focus:border-ember-orange focus:outline-none"
             />
           </div>
         </div>
@@ -560,7 +560,7 @@ export function StoreSettingsFormPanel() {
                   setExpiryMinutes(nextMinutes);
                   setCustomExpiryInput(String(nextMinutes));
                 }}
-                className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
               >
                 {PICKUP_EXPIRY_MINUTE_OPTIONS.map((minutes) => (
                   <option key={minutes} value={String(minutes)}>
@@ -573,7 +573,7 @@ export function StoreSettingsFormPanel() {
                 <div className="mt-2 space-y-1">
                   <label
                     htmlFor="st-exp-custom"
-                    className="block text-[11px] font-semibold text-[#595959]"
+                    className="block text-xs font-semibold text-[#595959]"
                   >
                     Durasi Kustom (5–720 menit)
                   </label>
@@ -588,7 +588,7 @@ export function StoreSettingsFormPanel() {
                     className="min-h-[40px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
                     placeholder="Contoh: 50"
                   />
-                  <p className="text-[11px] text-[#737373] tabular-nums">
+                  <p className="text-xs text-[#737373] tabular-nums">
                     {effectiveExpiryMinutes !== null
                       ? `Setara ${formatPickupDurationLabel(effectiveExpiryMinutes)}`
                       : 'Masukkan angka bulat 5–720 menit.'}
@@ -610,7 +610,7 @@ export function StoreSettingsFormPanel() {
                 value={holidayMessage}
                 onChange={(e) => setHolidayMessage(e.target.value)}
                 placeholder="Bawaan: Koperasi sedang libur hari ini..."
-                className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm text-graphite focus:border focus:border-ember-orange focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm text-graphite focus:border focus:border-ember-orange focus:outline-none"
               />
             </div>
           </div>
@@ -677,7 +677,7 @@ export function StoreSettingsFormPanel() {
               value={closedMessage}
               onChange={(e) => setClosedMessage(e.target.value)}
               placeholder="Contoh: Stock opname akhir bulan, buka kembali Senin."
-              className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm text-graphite focus:border focus:border-ember-orange focus:outline-none"
+              className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm text-graphite focus:border focus:border-ember-orange focus:outline-none"
             />
           </div>
 
@@ -694,7 +694,7 @@ export function StoreSettingsFormPanel() {
               value={announcement}
               onChange={(e) => setAnnouncement(e.target.value)}
               placeholder="Kosongkan bila tidak ada pengumuman aktif."
-              className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm text-graphite focus:border focus:border-ember-orange focus:outline-none"
+              className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm text-graphite focus:border focus:border-ember-orange focus:outline-none"
             />
           </div>
 
@@ -714,7 +714,7 @@ export function StoreSettingsFormPanel() {
                 value={maxActiveOrdersInput}
                 onChange={(e) => setMaxActiveOrdersInput(e.target.value)}
                 onBlur={() => setMaxActiveOrdersInput(String(parsedMaxActiveOrders))}
-                className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
               />
             </div>
 
@@ -733,7 +733,7 @@ export function StoreSettingsFormPanel() {
                 value={minOrderAmountInput}
                 onChange={(e) => setMinOrderAmountInput(e.target.value)}
                 onBlur={() => setMinOrderAmountInput(String(parsedMinOrderAmount))}
-                className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
               />
             </div>
           </div>
@@ -772,7 +772,7 @@ export function StoreSettingsFormPanel() {
                 value={lowStockThresholdInput}
                 onChange={(e) => setLowStockThresholdInput(e.target.value)}
                 onBlur={() => setLowStockThresholdInput(String(parsedLowStockThreshold))}
-                className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
               />
             </div>
 
@@ -791,7 +791,7 @@ export function StoreSettingsFormPanel() {
                 value={minPromoDiscountPctInput}
                 onChange={(e) => setMinPromoDiscountPctInput(e.target.value)}
                 onBlur={() => setMinPromoDiscountPctInput(String(parsedMinPromoDiscountPct))}
-                className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
               />
             </div>
           </div>
@@ -807,7 +807,7 @@ export function StoreSettingsFormPanel() {
               id="st-stock-mode"
               value={stockDisplayMode}
               onChange={(e) => setStockDisplayMode(e.target.value as StockDisplayMode)}
-              className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite focus:border focus:border-ember-orange focus:outline-none"
+              className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite focus:border focus:border-ember-orange focus:outline-none"
             >
               <option value="exact">Angka pasti (contoh: Stok 24 / Sisa 3)</option>
               <option value="safe_status">
@@ -848,7 +848,7 @@ export function StoreSettingsFormPanel() {
                 value={posMarginPercentInput}
                 onChange={(e) => setPosMarginPercentInput(e.target.value)}
                 onBlur={() => setPosMarginPercentInput(String(parsedPosMarginPercent))}
-                className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
               />
             </div>
 
@@ -863,7 +863,7 @@ export function StoreSettingsFormPanel() {
                 id="st-pos-round"
                 value={posRoundingStep}
                 onChange={(e) => setPosRoundingStep(normalizePosRoundingStep(e.target.value))}
-                className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none"
               >
                 <option value={0}>Tanpa pembulatan (Rp 1)</option>
                 <option value={100}>Ke atas kelipatan Rp 100</option>
@@ -889,7 +889,7 @@ export function StoreSettingsFormPanel() {
               type="button"
               disabled={saving}
               onClick={handleResetForm}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-hairline bg-paper-white px-4 py-2.5 text-sm font-semibold text-graphite transition-colors hover:bg-fog disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-hairline bg-paper-white px-4 py-2.5 text-sm font-semibold text-graphite transition-colors hover:bg-fog disabled:opacity-60"
             >
               <RotateCcw className="h-4 w-4" />
               <span>Reset</span>
@@ -898,7 +898,7 @@ export function StoreSettingsFormPanel() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-graphite px-6 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-charcoal disabled:opacity-60"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-graphite px-6 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-charcoal disabled:opacity-60"
           >
             <Save className="h-4 w-4" />
             <span>{saving ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>

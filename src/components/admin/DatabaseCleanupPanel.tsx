@@ -213,7 +213,7 @@ export function DatabaseCleanupPanel() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold text-graphite">{item.label}</span>
             <span
-              className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+              className={`rounded-md border px-2 py-0.5 text-xs font-semibold tabular-nums ${
                 isCritical
                   ? 'border-[#f5c2c7] bg-paper-white text-alert-red'
                   : 'border-hairline bg-fog text-[#595959]'
@@ -224,7 +224,7 @@ export function DatabaseCleanupPanel() {
           </div>
           <p className="mt-1 leading-relaxed text-[#595959]">{item.description}</p>
           {lockedReason && (
-            <p className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-[#f5dca8] bg-paper-white px-2 py-0.5 text-[11px] font-semibold text-[#945300]">
+            <p className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-[#f5dca8] bg-paper-white px-2 py-0.5 text-xs font-semibold text-[#945300]">
               <Lock className="h-3 w-3 shrink-0" />
               <span>{lockedReason}</span>
             </p>
@@ -260,14 +260,14 @@ export function DatabaseCleanupPanel() {
       </div>
 
       <div className="space-y-2.5">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-[#595959]">
+        <p className="text-xs font-semibold text-[#595959]">
           Pembersihan Log, Cache &amp; Atribut (Konfirmasi Password Admin)
         </p>
         <div className="space-y-2">{standardOptions.map(renderOptionRow)}</div>
       </div>
 
       <div className="space-y-2.5 pt-1">
-        <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-alert-red">
+        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-alert-red">
           <ShieldAlert className="h-3.5 w-3.5" />
           <span>Data Kritis (Wajib Verifikasi Ganda: Password Admin + Frasa Konfirmasi)</span>
         </p>
@@ -396,7 +396,7 @@ export function DatabaseCleanupPanel() {
             setConfirmationPhrase('');
             setConfirmOpen(true);
           }}
-          className={`inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
             confirmationSpec.riskLevel === 'standard'
               ? 'border-[#f5dca8] bg-paper-white text-[#945300] hover:bg-[#fff6e5]'
               : 'border-[#f5c2c7] bg-paper-white text-alert-red hover:bg-[#ffecef]'

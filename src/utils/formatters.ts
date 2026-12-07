@@ -483,7 +483,7 @@ export function validateCheckoutWindow(
       reason: 'HOLIDAY',
       message:
         customHolidayMsg ||
-        'Mohon maaf, koperasi sedang libur operasional hari ini. Silakan checkout kembali pada hari buka berikutnya ya!',
+        'Mohon maaf, koperasi sedang libur operasional hari ini. Silakan checkout kembali pada hari buka berikutnya.',
       openingHhmm,
       closingHhmm,
       earliestHhmm,
@@ -495,7 +495,7 @@ export function validateCheckoutWindow(
     return {
       allowed: false,
       reason: 'BEFORE_OPEN_WINDOW',
-      message: `Mohon maaf, checkout belum dibuka. Jadwal checkout aktif pukul ${earliestHhmm}–${latestHhmm} WITA. Yuk simpan dulu di keranjang dan coba lagi mulai pukul ${earliestHhmm} WITA ya!`,
+      message: `Mohon maaf, checkout belum dibuka. Jadwal checkout aktif pukul ${earliestHhmm}–${latestHhmm} WITA. Simpan dulu di keranjang dan coba lagi mulai pukul ${earliestHhmm} WITA.`,
       openingHhmm,
       closingHhmm,
       earliestHhmm,
@@ -507,7 +507,7 @@ export function validateCheckoutWindow(
     return {
       allowed: false,
       reason: 'AFTER_CLOSE_WINDOW',
-      message: `Mohon maaf, batas waktu checkout hari ini sudah berakhir pukul ${latestHhmm} WITA (jadwal checkout ${earliestHhmm}–${latestHhmm} WITA). Silakan checkout kembali pada jadwal berikutnya mulai pukul ${earliestHhmm} WITA ya!`,
+      message: `Mohon maaf, batas waktu checkout hari ini sudah berakhir pukul ${latestHhmm} WITA (jadwal checkout ${earliestHhmm}–${latestHhmm} WITA). Silakan checkout kembali pada jadwal berikutnya mulai pukul ${earliestHhmm} WITA.`,
       openingHhmm,
       closingHhmm,
       earliestHhmm,

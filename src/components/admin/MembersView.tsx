@@ -211,7 +211,7 @@ export function MembersView() {
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Cari nama, NIK, atau no. WA..."
+          placeholder="Cari nama, NIK, atau no. WA"
           className="min-h-[40px] w-full rounded-lg bg-fog pl-10 pr-4 text-sm text-graphite"
         />
       </div>
@@ -219,7 +219,7 @@ export function MembersView() {
       <div className="overflow-x-auto rounded-xl border border-hairline bg-paper-white p-4 pb-24 sm:overflow-visible sm:pb-4">
         <table className="w-full min-w-[680px] text-left text-sm">
           <thead>
-            <tr className="border-b border-hairline text-xs font-bold text-[#737373]">
+            <tr className="border-b border-hairline text-xs font-semibold text-[#737373]">
               <th className="py-3 pr-3">NIK</th>
               <th className="py-3 pr-3">Nama Lengkap</th>
               <th className="py-3 pr-3">No. WhatsApp</th>
@@ -234,10 +234,10 @@ export function MembersView() {
               const openUpward = rowIdx >= filtered.length - 1 && filtered.length > 1;
               return (
                 <tr key={m.id} className="hover:bg-fog/50">
-                  <td className="py-3 pr-3 font-mono text-xs font-bold text-graphite tabular-nums">
+                  <td className="py-3 pr-3 font-mono text-xs font-semibold text-graphite tabular-nums">
                     {m.nik}
                   </td>
-                  <td className="py-3 pr-3 font-bold text-graphite">{m.nama_lengkap}</td>
+                  <td className="py-3 pr-3 font-semibold text-graphite">{m.nama_lengkap}</td>
                   <td className="py-3 pr-3 text-xs font-semibold text-[#595959] tabular-nums">
                     {m.no_wa || '-'}
                   </td>
@@ -270,7 +270,7 @@ export function MembersView() {
                       actorId: currentUser?.id,
                       targetId: m.id,
                     }) ? (
-                      <span className="text-[11px] font-medium text-[#737373]">Hanya Admin</span>
+                      <span className="text-xs font-medium text-[#737373]">Hanya Admin</span>
                     ) : (
                       <div className="relative inline-block text-left" data-member-menu>
                         <button
@@ -469,7 +469,7 @@ export function MembersView() {
                     )}
                   </select>
                   {editingSelf && (
-                    <p className="mt-1 text-[11px] font-medium text-[#737373]">
+                    <p className="mt-1 text-xs font-medium text-[#737373]">
                       Peran akun yang sedang login tidak dapat diturunkan sendiri.
                     </p>
                   )}
@@ -497,7 +497,7 @@ export function MembersView() {
               <button
                 type="submit"
                 disabled={saving}
-                className="min-h-[42px] w-full rounded-lg bg-graphite px-5 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-charcoal disabled:opacity-50"
+                className="min-h-[44px] w-full rounded-lg bg-graphite px-5 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-charcoal disabled:opacity-50"
               >
                 {saving
                   ? 'Menyimpan...'
@@ -558,7 +558,7 @@ export function MembersView() {
               <button
                 type="submit"
                 disabled={resetting}
-                className="min-h-[42px] w-full rounded-lg bg-ember-orange px-5 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-signal-red-orange disabled:opacity-50"
+                className="min-h-[44px] w-full rounded-lg bg-ember-orange px-5 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-signal-red-orange disabled:opacity-50"
               >
                 {resetting ? 'Memperbarui...' : 'Perbarui PIN'}
               </button>

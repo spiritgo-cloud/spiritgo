@@ -45,7 +45,7 @@ function SpiritGoRouter() {
   if (initializing) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-paper-white text-graphite">
-        <div className="rounded-spirit bg-fog px-6 py-4 text-sm font-bold">Memuat SpiritGo...</div>
+        <div className="rounded-2xl bg-fog px-6 py-4 text-sm font-semibold">Memuat SpiritGo...</div>
       </div>
     );
   }

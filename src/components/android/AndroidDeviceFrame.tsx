@@ -15,7 +15,7 @@ export function AndroidDeviceFrame({
       }`}
     >
       {/* Android Status Bar + Punch-hole Camera */}
-      <div className="flex items-center justify-between bg-paper-white px-5 pb-1.5 pt-2.5 text-[11px] font-bold text-graphite">
+      <div className="flex items-center justify-between bg-paper-white px-5 pb-1.5 pt-2.5 text-xs font-semibold text-graphite">
         <span className="tabular-nums">08:30</span>
         <span
           className="h-3.5 w-3.5 rounded-full bg-charcoal"
@@ -29,7 +29,9 @@ export function AndroidDeviceFrame({
       </div>
 
       {/* App Viewport */}
-      <div className={compact ? 'h-[470px] overflow-hidden' : 'h-[650px] overflow-y-auto no-scrollbar'}>
+      <div
+        className={compact ? 'h-[470px] overflow-hidden' : 'h-[650px] overflow-y-auto no-scrollbar'}
+      >
         {children}
       </div>
 

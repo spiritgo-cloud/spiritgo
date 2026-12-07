@@ -270,7 +270,7 @@ export function PosImportView({ embedded = false }: { embedded?: boolean }) {
               <History className="h-4 w-4 text-ember-orange" />
               <span>Riwayat Import</span>
               {stockImports.length > 0 && (
-                <span className="rounded-full bg-paper-white px-2 py-0.5 text-[11px] font-semibold text-graphite tabular-nums">
+                <span className="rounded-full bg-paper-white px-2 py-0.5 text-xs font-semibold text-graphite tabular-nums">
                   {stockImports.length}
                 </span>
               )}
@@ -351,7 +351,7 @@ export function PosImportView({ embedded = false }: { embedded?: boolean }) {
                   </p>
                 </div>
                 <span
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
                     hasCostOnlySource
                       ? 'border border-[#f6d9a6] bg-[#fff6e5] text-amber'
                       : overridePolicyEnabled
@@ -374,19 +374,19 @@ export function PosImportView({ embedded = false }: { embedded?: boolean }) {
               >
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <div className="rounded-lg bg-paper-white px-3 py-2">
-                    <div className="text-[11px] text-[#737373]">Harga Produk Lama</div>
+                    <div className="text-xs text-[#737373]">Harga Produk Lama</div>
                     <div className="mt-0.5 font-semibold text-graphite">
                       {effectivePreservePrice ? 'Dipertahankan' : 'Ikut Harga POS'}
                     </div>
                   </div>
                   <div className="rounded-lg bg-paper-white px-3 py-2">
-                    <div className="text-[11px] text-[#737373]">Margin HPP Baru</div>
+                    <div className="text-xs text-[#737373]">Margin HPP Baru</div>
                     <div className="mt-0.5 font-semibold text-graphite tabular-nums">
                       {effectiveCostMarginPercent}%
                     </div>
                   </div>
                   <div className="rounded-lg bg-paper-white px-3 py-2">
-                    <div className="text-[11px] text-[#737373]">Pembulatan Jual</div>
+                    <div className="text-xs text-[#737373]">Pembulatan Jual</div>
                     <div className="mt-0.5 font-semibold text-graphite">
                       {formatRoundingPolicyLabel(effectiveRoundingStep)}
                     </div>
@@ -475,7 +475,7 @@ export function PosImportView({ embedded = false }: { embedded?: boolean }) {
                         </select>
                       </div>
                     </div>
-                    <p className="text-[11px] text-[#737373]">
+                    <p className="text-xs text-[#737373]">
                       Hanya berlaku untuk unggahan file ini. Untuk mengubah permanen, atur di{' '}
                       <strong className="font-semibold text-[#595959]">Pengaturan Toko</strong>.
                     </p>
@@ -600,7 +600,7 @@ export function PosImportView({ embedded = false }: { embedded?: boolean }) {
                   type="search"
                   value={previewQuery}
                   onChange={(e) => setPreviewQuery(e.target.value)}
-                  placeholder="Cari kode / nama di pratinjau..."
+                  placeholder="Cari kode atau nama di pratinjau"
                   className="min-h-[40px] rounded-lg bg-fog px-4 text-xs font-medium text-graphite placeholder:text-[#737373] sm:w-64"
                 />
               </div>
@@ -646,7 +646,7 @@ export function PosImportView({ embedded = false }: { embedded?: boolean }) {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-left text-sm">
                   <thead>
-                    <tr className="border-b border-hairline text-xs font-bold text-[#737373]">
+                    <tr className="border-b border-hairline text-xs font-semibold text-[#737373]">
                       <th className="w-10 py-3 pr-2">
                         <button
                           type="button"
@@ -697,24 +697,24 @@ export function PosImportView({ embedded = false }: { embedded?: boolean }) {
                           </td>
                           <td className="py-3 pr-3">
                             {row.action === 'update' && (
-                              <span className="rounded-lg bg-[#e6f7fc] px-2.5 py-1 text-[11px] font-semibold text-sky-blue">
+                              <span className="rounded-lg bg-[#e6f7fc] px-2.5 py-1 text-xs font-semibold text-sky-blue">
                                 Berubah
                               </span>
                             )}
                             {row.action === 'insert' && (
-                              <span className="rounded-lg bg-[#eaf9ef] px-2.5 py-1 text-[11px] font-semibold text-verdant-green">
+                              <span className="rounded-lg bg-[#eaf9ef] px-2.5 py-1 text-xs font-semibold text-verdant-green">
                                 Baru
                               </span>
                             )}
                             {row.action === 'unchanged' && (
-                              <span className="rounded-lg bg-fog px-2.5 py-1 text-[11px] font-semibold text-[#595959]">
+                              <span className="rounded-lg bg-fog px-2.5 py-1 text-xs font-semibold text-[#595959]">
                                 Tidak Berubah
                               </span>
                             )}
                             {row.action === 'invalid' && (
                               <span
                                 title={row.error}
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#ffecef] px-2.5 py-1 text-[11px] font-semibold text-alert-red"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#ffecef] px-2.5 py-1 text-xs font-semibold text-alert-red"
                               >
                                 <AlertTriangle className="h-3 w-3" /> Error
                               </span>
@@ -725,13 +725,13 @@ export function PosImportView({ embedded = false }: { embedded?: boolean }) {
                           </td>
                           <td className="py-3 pr-3 font-semibold text-graphite">
                             {row.prevNama && row.prevNama.trim() !== row.nama_barang.trim() && (
-                              <span className="block text-[11px] font-normal text-[#737373] line-through">
+                              <span className="block text-xs font-normal text-[#737373] line-through">
                                 {row.prevNama}
                               </span>
                             )}
                             <span>{row.nama_barang}</span>
                             {row.error && (
-                              <p className="text-[11px] font-medium text-alert-red">{row.error}</p>
+                              <p className="text-xs font-medium text-alert-red">{row.error}</p>
                             )}
                           </td>
                           <td className="py-3 pr-3 text-xs">
@@ -776,7 +776,7 @@ export function PosImportView({ embedded = false }: { embedded?: boolean }) {
                               <span>
                                 {formatRupiah(row.harga_satuan)}
                                 {row.priceSource === 'cost' && row.rawHargaFile !== undefined && (
-                                  <span className="block text-[11px] font-medium text-[#737373]">
+                                  <span className="block text-xs font-medium text-[#737373]">
                                     Beli POS: {formatRupiah(row.rawHargaFile)}
                                   </span>
                                 )}
@@ -792,7 +792,7 @@ export function PosImportView({ embedded = false }: { embedded?: boolean }) {
                                   </span>
                                   <span className="text-verdant-green">{row.stok_akhir}</span>
                                   <span
-                                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                                    className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${
                                       row.stok_akhir > row.prevStok
                                         ? 'bg-[#eaf9ef] text-verdant-green'
                                         : 'bg-[#ffecef] text-alert-red'
@@ -812,7 +812,7 @@ export function PosImportView({ embedded = false }: { embedded?: boolean }) {
                               <span>
                                 {row.stok_akhir}
                                 {row.fractionalStockFrom !== undefined && (
-                                  <span className="ml-1 text-[11px] font-medium text-[#737373]">
+                                  <span className="ml-1 text-xs font-medium text-[#737373]">
                                     (POS: {row.fractionalStockFrom})
                                   </span>
                                 )}

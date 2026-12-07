@@ -98,7 +98,7 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
                   <Icon className="h-4 w-4" />
                   <span>{item.label}</span>
                   {Boolean(item.badge && item.badge > 0) && (
-                    <span className="rounded-full bg-ember-orange px-2 py-0.5 text-[11px] font-semibold text-paper-white tabular-nums">
+                    <span className="rounded-full bg-ember-orange px-2 py-0.5 text-xs font-semibold text-paper-white tabular-nums">
                       {item.badge}
                     </span>
                   )}
@@ -184,7 +184,7 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
                 <div className="text-xs sm:text-sm">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
                         isCancelled
                           ? 'bg-[#fff1f2] text-crimson-red'
                           : 'bg-[#fff8eb] text-[#b45309]'
@@ -253,14 +253,14 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-semibold transition-colors ${
+                className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-xs font-semibold transition-colors ${
                   active ? 'text-ember-orange' : 'text-[#737373]'
                 }`}
               >
                 <div className="relative">
                   <Icon className="h-5 w-5" />
                   {Boolean(item.badge && item.badge > 0) && (
-                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ember-orange px-1 text-[10px] font-semibold text-paper-white tabular-nums">
+                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ember-orange px-1 text-xs font-semibold text-paper-white tabular-nums">
                       {item.badge}
                     </span>
                   )}

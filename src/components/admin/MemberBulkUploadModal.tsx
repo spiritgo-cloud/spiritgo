@@ -244,7 +244,7 @@ export function MemberBulkUploadModal({
               {importResult.failed.length > 0 && (
                 <div className="space-y-2 rounded-xl border border-[#f5c2c7] bg-paper-white p-4 text-xs text-graphite">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-lg border border-[#f5c2c7] bg-[#ffecef] px-2.5 py-0.5 text-[11px] font-semibold text-alert-red">
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-[#f5c2c7] bg-[#ffecef] px-2.5 py-0.5 text-xs font-semibold text-alert-red">
                       <AlertTriangle className="h-3 w-3" />
                       Gagal Simpan
                     </span>
@@ -305,17 +305,17 @@ export function MemberBulkUploadModal({
                         </td>
                         <td className="px-3 py-2.5">
                           {row.action === 'create' && (
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#eaf9ef] px-2.5 py-1 text-[11px] font-semibold text-verdant-green">
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#eaf9ef] px-2.5 py-1 text-xs font-semibold text-verdant-green">
                               <CheckCircle2 className="h-3 w-3" /> Baru
                             </span>
                           )}
                           {row.action === 'skip' && (
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#fff6e5] px-2.5 py-1 text-[11px] font-semibold text-amber">
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#fff6e5] px-2.5 py-1 text-xs font-semibold text-amber">
                               <SkipForward className="h-3 w-3" /> Dilewati
                             </span>
                           )}
                           {row.action === 'invalid' && (
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#ffecef] px-2.5 py-1 text-[11px] font-semibold text-alert-red">
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#ffecef] px-2.5 py-1 text-xs font-semibold text-alert-red">
                               <AlertTriangle className="h-3 w-3" /> Error
                             </span>
                           )}
@@ -330,7 +330,7 @@ export function MemberBulkUploadModal({
                           {row.no_wa || '-'}
                         </td>
                         <td className="px-3 py-2.5">
-                          <span className="rounded-lg bg-fog px-2.5 py-0.5 text-[11px] font-semibold text-graphite">
+                          <span className="rounded-lg bg-fog px-2.5 py-0.5 text-xs font-semibold text-graphite">
                             {getRoleLabel(row.role)}
                           </span>
                         </td>

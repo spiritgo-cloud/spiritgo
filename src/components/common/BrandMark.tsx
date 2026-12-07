@@ -43,7 +43,7 @@ export function BrandMark({ compact = false, subtitle }: { compact?: boolean; su
             Go
           </span>
         </div>
-        {subtitle && <p className="text-[11px] font-medium text-[#737373]">{subtitle}</p>}
+        {subtitle && <p className="text-xs font-medium text-[#737373]">{subtitle}</p>}
       </div>
     </div>
   );

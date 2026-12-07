@@ -68,7 +68,7 @@ export function OrderQueueRow({
               {order.order_code}
             </span>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[11px] font-semibold ${meta.queuePillClass}`}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-xs font-semibold ${meta.queuePillClass}`}
             >
               <span
                 className="h-1.5 w-1.5 rounded-full"
@@ -77,13 +77,13 @@ export function OrderQueueRow({
               {meta.label}
             </span>
             {isCarryover && (
-              <span className="inline-flex items-center rounded-lg border border-[#f5dca8] bg-[#fff6e5] px-2 py-0.5 text-[11px] font-semibold text-[#945300]">
+              <span className="inline-flex items-center rounded-lg border border-[#f5dca8] bg-[#fff6e5] px-2 py-0.5 text-xs font-semibold text-[#945300]">
                 Limpahan Bulan Lalu
               </span>
             )}
             {!readOnly && meta.isActive && (
               <span
-                className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-semibold tabular-nums ${
                   countdown.urgent
                     ? 'border border-[#ffc6ce] bg-[#ffecef] text-alert-red'
                     : 'border border-hairline bg-paper-white text-graphite'
@@ -96,7 +96,7 @@ export function OrderQueueRow({
             {waMeta && (
               <span
                 title={waOutboxItem?.last_error ?? undefined}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[11px] font-semibold tabular-nums ${waMeta.pillClass}`}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-xs font-semibold tabular-nums ${waMeta.pillClass}`}
               >
                 <span
                   className="h-1.5 w-1.5 rounded-full"
@@ -120,7 +120,7 @@ export function OrderQueueRow({
             </span>
           </p>
           {waOutboxItem?.status === 'FAILED' && waOutboxItem.last_error && (
-            <p className="text-[11px] font-medium text-alert-red">{waOutboxItem.last_error}</p>
+            <p className="text-xs font-medium text-alert-red">{waOutboxItem.last_error}</p>
           )}
         </div>
 
@@ -131,7 +131,7 @@ export function OrderQueueRow({
           </span>
 
           {readOnly ? (
-            <span className="rounded-lg border border-hairline bg-paper-white px-2.5 py-1 text-[11px] font-semibold text-[#595959]">
+            <span className="rounded-lg border border-hairline bg-paper-white px-2.5 py-1 text-xs font-semibold text-[#595959]">
               Arsip · Baca Saja
             </span>
           ) : (
@@ -234,12 +234,12 @@ export function OrderQueueRow({
                 key={grp.category}
                 className="space-y-1 rounded-lg border border-hairline bg-paper-white px-3 py-2"
               >
-                <div className="text-[11px] font-semibold text-ember-orange">{grp.category}</div>
+                <div className="text-xs font-semibold text-ember-orange">{grp.category}</div>
                 <ul className="space-y-1">
                   {grp.items.map((item) => (
                     <li key={item.id} className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-medium text-graphite">
-                        <span className="mr-1.5 inline-block rounded bg-fog px-1.5 py-0.5 text-[11px] font-semibold text-graphite tabular-nums">
+                        <span className="mr-1.5 inline-block rounded bg-fog px-1.5 py-0.5 text-xs font-semibold text-graphite tabular-nums">
                           {item.qty}×
                         </span>
                         {item.nama_barang_snapshot}

@@ -173,7 +173,7 @@ export function CatalogView({
                 as="h1"
                 className={forceMobileGrid ? 'text-base' : 'text-lg sm:text-xl'}
               />
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-paper-white px-2.5 py-0.5 text-[11px] font-semibold text-graphite">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-paper-white px-2.5 py-0.5 text-xs font-semibold text-graphite">
                 <span className={`h-2 w-2 rounded-full ${storeStatus.dotClass}`} />
                 <span>{storeStatus.label}</span>
               </span>
@@ -232,7 +232,7 @@ export function CatalogView({
               aria-label="Cari produk koperasi"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari beras, minyak, sabun, minuman, atau kode..."
+              placeholder="Cari produk atau kode barang"
               className="min-h-[40px] w-full rounded-lg border border-transparent bg-fog pl-10 pr-4 text-sm font-medium text-graphite transition-colors placeholder:text-[#737373] focus:border-ember-orange focus:bg-paper-white"
             />
           </div>
@@ -280,7 +280,7 @@ export function CatalogView({
             }}
             aria-expanded={showMobileCategories}
             aria-haspopup="dialog"
-            className={`inline-flex min-h-[38px] flex-1 items-center justify-between gap-2 rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-[36px] flex-1 items-center justify-between gap-2 rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               selectedCategoryId !== 'ALL' && selectedCategoryId !== 'OUT_OF_STOCK'
                 ? 'border-ember-orange bg-[#fff1eb] text-ember-orange'
                 : 'border-hairline bg-fog text-graphite'
@@ -289,7 +289,7 @@ export function CatalogView({
             <span className="truncate">
               Kategori: <span className="font-semibold">{activeCategoryLabel}</span>
             </span>
-            <span className="shrink-0 text-[11px] text-[#595959]">▾</span>
+            <span className="shrink-0 text-xs text-[#595959]">▾</span>
           </button>
 
           {showOutOfStockProducts && (
@@ -299,7 +299,7 @@ export function CatalogView({
               onClick={() =>
                 selectCategory(selectedCategoryId === 'OUT_OF_STOCK' ? 'ALL' : 'OUT_OF_STOCK')
               }
-              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 selectedCategoryId === 'OUT_OF_STOCK'
                   ? 'border-alert-red bg-[#ffecef] text-alert-red'
                   : 'border-hairline bg-fog text-alert-red'
@@ -330,7 +330,7 @@ export function CatalogView({
           <div className="rounded-xl border border-hairline bg-paper-white p-3">
             <div className="mb-2 flex items-center justify-between px-1">
               <span className="text-xs font-semibold text-[#737373]">Kategori</span>
-              <span className="text-[11px] font-semibold text-[#737373] tabular-nums">
+              <span className="text-xs font-semibold text-[#737373] tabular-nums">
                 {orderedCategories.length} grup
               </span>
             </div>
@@ -356,7 +356,7 @@ export function CatalogView({
                 </span>
                 <span
                   aria-hidden="true"
-                  className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
                     selectedCategoryId === 'ALL'
                       ? 'bg-ember-orange text-paper-white'
                       : 'bg-fog text-[#595959]'
@@ -383,7 +383,7 @@ export function CatalogView({
                   </span>
                   <span
                     aria-hidden="true"
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
                       selectedCategoryId === 'OUT_OF_STOCK'
                         ? 'bg-alert-red text-paper-white'
                         : 'bg-[#ffecef] text-alert-red'
@@ -423,7 +423,7 @@ export function CatalogView({
                     </span>
                     <span
                       aria-hidden="true"
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
                         active ? 'bg-ember-orange text-paper-white' : 'bg-fog text-[#595959]'
                       }`}
                     >
@@ -535,12 +535,12 @@ export function CatalogView({
                             }`}
                           />
                           {prod.stok_tersedia <= 0 ? (
-                            <span className="absolute left-2 top-2 rounded-lg bg-alert-red px-2.5 py-0.5 text-[11px] font-semibold text-paper-white">
+                            <span className="absolute left-2 top-2 rounded-lg bg-alert-red px-2.5 py-0.5 text-xs font-semibold text-paper-white">
                               Habis
                             </span>
                           ) : (
                             priceDropMeta.hasPriceDrop && (
-                              <span className="absolute left-2 top-2 rounded-lg bg-ember-orange px-2.5 py-0.5 text-[11px] font-semibold text-paper-white tabular-nums">
+                              <span className="absolute left-2 top-2 rounded-lg bg-ember-orange px-2.5 py-0.5 text-xs font-semibold text-paper-white tabular-nums">
                                 {priceDropMeta.badgeLabel}
                               </span>
                             )
@@ -549,12 +549,12 @@ export function CatalogView({
 
                         <div className="mt-3 space-y-1">
                           <span
-                            className="inline-block rounded-lg bg-fog px-2.5 py-0.5 text-[11px] font-semibold"
+                            className="inline-block rounded-lg bg-fog px-2.5 py-0.5 text-xs font-semibold"
                             style={{ color: cat?.accent_color ?? '#2f2f2f' }}
                           >
                             {cat?.nama_kategori ?? 'Umum'}
                           </span>
-                          <h3 className="line-clamp-2 min-h-[38px] text-sm font-semibold leading-snug text-graphite transition-colors group-hover:text-ember-orange">
+                          <h3 className="line-clamp-2 min-h-[36px] text-sm font-semibold leading-snug text-graphite transition-colors group-hover:text-ember-orange">
                             {prod.nama_barang}
                           </h3>
                         </div>
@@ -564,7 +564,7 @@ export function CatalogView({
                     <div className="mt-3 flex items-end justify-between gap-2">
                       <div className="min-w-0">
                         {priceDropMeta.hasPriceDrop && priceDropMeta.previousPrice !== null && (
-                          <div className="text-[11px] font-medium text-[#737373] line-through tabular-nums">
+                          <div className="text-xs font-medium text-[#737373] line-through tabular-nums">
                             {formatRupiah(priceDropMeta.previousPrice)}
                           </div>
                         )}
@@ -572,7 +572,7 @@ export function CatalogView({
                           {formatRupiah(prod.harga_satuan)}
                         </div>
                         <div
-                          className={`text-[11px] font-semibold tabular-nums ${stockMeta.colorClass}`}
+                          className={`text-xs font-semibold tabular-nums ${stockMeta.colorClass}`}
                         >
                           {stockMeta.label}
                         </div>
@@ -665,7 +665,7 @@ export function CatalogView({
                 aria-label="Cari kategori produk"
                 value={categorySearch}
                 onChange={(e) => setCategorySearch(e.target.value)}
-                placeholder="Cari kategori..."
+                placeholder="Cari kategori"
                 className="min-h-[44px] w-full rounded-lg bg-fog pl-10 pr-4 text-sm font-medium text-graphite placeholder:text-[#737373]"
               />
             </div>

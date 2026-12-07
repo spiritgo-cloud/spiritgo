@@ -323,7 +323,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
             if (soundEnabledRef.current && soundVolumeRef.current > 0) {
               playNotificationSound(Date.now(), soundVolumeRef.current);
             }
-            notify('info', 'Pesanan pre-order baru masuk!');
+            notify('info', 'Pesanan pre-order baru masuk');
           }
           if (adminTransitions.newlyExpired.length > 0) {
             if (soundEnabledRef.current && soundVolumeRef.current > 0) {

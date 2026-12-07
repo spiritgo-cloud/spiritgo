@@ -313,7 +313,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                   key={tabId}
                   type="button"
                   onClick={() => setFilter(tabId)}
-                  className={`inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold tabular-nums transition-colors ${
+                  className={`inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold tabular-nums transition-colors ${
                     filter === tabId
                       ? 'bg-graphite text-paper-white'
                       : 'bg-fog text-graphite hover:bg-[#ececec]'
@@ -321,7 +321,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                 >
                   <span>{label}</span>
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[11px] ${
+                    className={`rounded-full px-1.5 py-0.5 text-xs ${
                       filter === tabId
                         ? 'bg-paper-white/20 text-paper-white'
                         : 'bg-paper-white text-[#595959]'
@@ -342,7 +342,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
 
           {partition.carryoverCount > 0 && (
             <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-hairline bg-paper-white px-4 py-2.5 text-xs tabular-nums">
-              <span className="inline-flex shrink-0 items-center rounded-lg border border-[#f5dca8] bg-[#fff6e5] px-2 py-0.5 text-[11px] font-semibold text-[#945300]">
+              <span className="inline-flex shrink-0 items-center rounded-lg border border-[#f5dca8] bg-[#fff6e5] px-2 py-0.5 text-xs font-semibold text-[#945300]">
                 Limpahan Bulan Lalu
               </span>
               <p className="font-medium text-[#595959]">
@@ -439,7 +439,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                       aria-label="Cari pesanan di arsip"
                       value={archiveSearch}
                       onChange={(e) => setArchiveSearch(e.target.value)}
-                      placeholder="Cari kode order, nama anggota, atau NIK..."
+                      placeholder="Cari kode order, nama anggota, atau NIK"
                       className="min-h-[40px] w-full rounded-lg bg-fog pl-10 pr-4 text-sm text-graphite focus:border-ember-orange"
                     />
                   </div>
@@ -463,7 +463,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                   <p className="mt-2 text-3xl font-semibold text-verdant-green tabular-nums">
                     {archiveSummary.completedCount}
                   </p>
-                  <p className="mt-1 text-[11px] font-medium text-[#737373] tabular-nums">
+                  <p className="mt-1 text-xs font-medium text-[#737373] tabular-nums">
                     {archiveSummary.totalOrders} total transaksi Â· {selectedArchivePeriodLabel}
                   </p>
                 </div>
@@ -472,7 +472,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                   <p className="mt-2 text-3xl font-semibold text-graphite tabular-nums">
                     {formatRupiah(archiveSummary.completedRevenue)}
                   </p>
-                  <p className="mt-1 text-[11px] font-medium text-[#737373]">
+                  <p className="mt-1 text-xs font-medium text-[#737373]">
                     Hanya transaksi berstatus Selesai
                   </p>
                 </div>
@@ -481,7 +481,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                   <p className="mt-2 text-3xl font-semibold text-alert-red tabular-nums">
                     {archiveSummary.closedCount}
                   </p>
-                  <p className="mt-1 text-[11px] font-medium text-[#737373]">
+                  <p className="mt-1 text-xs font-medium text-[#737373]">
                     Tidak dihitung dalam omzet
                   </p>
                 </div>

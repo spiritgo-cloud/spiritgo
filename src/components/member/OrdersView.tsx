@@ -66,7 +66,7 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
           <button
             type="button"
             onClick={() => setTab('active')}
-            className={`min-h-[42px] rounded-lg px-5 py-2 text-sm font-semibold transition-colors ${
+            className={`min-h-[44px] rounded-lg px-5 py-2 text-sm font-semibold transition-colors ${
               tab === 'active'
                 ? 'bg-graphite text-paper-white'
                 : 'text-[#595959] hover:text-graphite'
@@ -77,7 +77,7 @@ export function OrdersView({ onRepeatDone }: { onRepeatDone: () => void }) {
           <button
             type="button"
             onClick={() => setTab('history')}
-            className={`min-h-[42px] rounded-lg px-5 py-2 text-sm font-semibold transition-colors ${
+            className={`min-h-[44px] rounded-lg px-5 py-2 text-sm font-semibold transition-colors ${
               tab === 'history'
                 ? 'bg-graphite text-paper-white'
                 : 'text-[#595959] hover:text-graphite'

@@ -175,7 +175,7 @@ export function CartView({
                   }`}
                 />
                 <div className="min-w-0 flex-1">
-                  <span className="text-[11px] font-semibold text-[#737373]">
+                  <span className="text-xs font-semibold text-[#737373]">
                     {cat?.nama_kategori ?? 'Umum'}
                   </span>
                   <h3 className="truncate text-sm font-semibold text-graphite sm:text-base">
@@ -184,12 +184,12 @@ export function CartView({
                   <p className="text-sm font-semibold text-graphite tabular-nums">
                     {formatRupiah(product.harga_satuan)}
                   </p>
-                  <p className="text-[11px] font-medium text-[#737373] tabular-nums">
+                  <p className="text-xs font-medium text-[#737373] tabular-nums">
                     Sisa stok: {product.stok_tersedia}
                   </p>
                   {isOverstocked && (
                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-semibold text-alert-red tabular-nums">
+                      <span className="text-xs font-semibold text-alert-red tabular-nums">
                         {availableStock > 0
                           ? `Melebihi stok (tersisa ${availableStock} pcs)`
                           : 'Stok habis / tidak tersedia'}
@@ -197,7 +197,7 @@ export function CartView({
                       <button
                         type="button"
                         onClick={() => updateCartQty(kode_barang, availableStock)}
-                        className="rounded-lg border border-[#f5c2c7] bg-paper-white px-2.5 py-1 text-[11px] font-semibold text-alert-red transition-colors hover:bg-[#ffecef] tabular-nums"
+                        className="rounded-lg border border-[#f5c2c7] bg-paper-white px-2.5 py-1 text-xs font-semibold text-alert-red transition-colors hover:bg-[#ffecef] tabular-nums"
                       >
                         {availableStock > 0 ? `Sesuaikan ke ${availableStock} pcs` : 'Hapus item'}
                       </button>
@@ -305,7 +305,7 @@ export function CartView({
               </p>
               {((settings.min_order_amount ?? 0) > 0 ||
                 (settings.max_active_orders_per_member ?? 0) > 0) && (
-                <p className="text-[11px] text-[#595959] tabular-nums">
+                <p className="text-xs text-[#595959] tabular-nums">
                   {(settings.min_order_amount ?? 0) > 0
                     ? `Min. checkout ${formatRupiah(settings.min_order_amount ?? 0)}. `
                     : ''}

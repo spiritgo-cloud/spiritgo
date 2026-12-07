@@ -72,7 +72,7 @@ export function ActivityLogsView() {
             aria-label="Cari aktivitas di log"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari pelaku, NIK, kode barang, atau deskripsi aktivitas..."
+            placeholder="Cari pelaku, NIK, kode barang, atau deskripsi aktivitas"
             className="min-h-[40px] w-full rounded-lg border border-hairline bg-fog pl-10 pr-3 text-sm text-graphite focus:border-ember-orange focus:bg-paper-white"
           />
         </div>
@@ -133,13 +133,13 @@ export function ActivityLogsView() {
                   </td>
                   <td className="py-3 pr-3">
                     <div className="text-xs font-semibold text-graphite">{log.actor_name}</div>
-                    <div className="text-[11px] font-medium text-[#737373] tabular-nums">
+                    <div className="text-xs font-medium text-[#737373] tabular-nums">
                       NIK {log.actor_nik}
                     </div>
                   </td>
                   <td className="py-3 pr-3">
                     <span
-                      className={`inline-flex rounded-lg px-2.5 py-0.5 text-[11px] font-semibold ${
+                      className={`inline-flex rounded-lg px-2.5 py-0.5 text-xs font-semibold ${
                         log.actor_role === 'admin'
                           ? 'bg-[#fff1eb] text-ember-orange'
                           : 'bg-[#eaf9ef] text-verdant-green'
@@ -150,7 +150,7 @@ export function ActivityLogsView() {
                   </td>
                   <td className="py-3 pr-3">
                     <span
-                      className={`inline-flex rounded-lg px-2.5 py-0.5 text-[11px] font-semibold ${CATEGORY_PILL_CLASSES[log.category]}`}
+                      className={`inline-flex rounded-lg px-2.5 py-0.5 text-xs font-semibold ${CATEGORY_PILL_CLASSES[log.category]}`}
                     >
                       {CATEGORY_LABELS[log.category]}
                     </span>

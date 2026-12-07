@@ -269,7 +269,7 @@ export function WhatsAppBotPanel() {
                 <div className="text-xs font-semibold text-graphite">
                   Notif Checkout ke WA Kasir
                 </div>
-                <div className="text-[11px] text-[#595959]">
+                <div className="text-xs text-[#595959]">
                   Kirim rincian order baru ke nomor WA admin/kasir.
                 </div>
               </div>
@@ -290,7 +290,7 @@ export function WhatsAppBotPanel() {
                 <div className="text-xs font-semibold text-graphite">
                   Notif Siap Diambil ke Anggota
                 </div>
-                <div className="text-[11px] text-[#595959]">
+                <div className="text-xs text-[#595959]">
                   Kirim pesan otomatis saat kasir klik Tandai Siap Diambil.
                 </div>
               </div>
@@ -311,7 +311,7 @@ export function WhatsAppBotPanel() {
                 <div className="text-xs font-semibold text-graphite">
                   Notif Dibatalkan Kasir ke Anggota
                 </div>
-                <div className="text-[11px] text-[#595959]">
+                <div className="text-xs text-[#595959]">
                   Opsional (default OFF agar lebih aman dari limit spam WA).
                 </div>
               </div>
@@ -332,7 +332,7 @@ export function WhatsAppBotPanel() {
                 <div className="text-xs font-semibold text-graphite">
                   Notif Kadaluarsa Otomatis ke Anggota
                 </div>
-                <div className="text-[11px] text-[#595959]">
+                <div className="text-xs text-[#595959]">
                   Opsional (default OFF); kirim info jika batas ambil terlewati.
                 </div>
               </div>
@@ -353,7 +353,7 @@ export function WhatsAppBotPanel() {
                 <div className="text-xs font-semibold text-graphite">
                   Auto-Reply Pesan Masuk (Bot)
                 </div>
-                <div className="text-[11px] text-[#595959]">
+                <div className="text-xs text-[#595959]">
                   Arahkan otomatis chat yang masuk ke nomor WA Admin Kasir.
                 </div>
               </div>
@@ -378,7 +378,7 @@ export function WhatsAppBotPanel() {
                 disabled={!inboundAutoReply}
                 value={inboundCooldownHours}
                 onChange={(e) => setInboundCooldownHours(Number(e.target.value))}
-                className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none disabled:opacity-50"
+                className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite tabular-nums focus:border focus:border-ember-orange focus:outline-none disabled:opacity-50"
               >
                 <option value={1}>Setiap 1 jam</option>
                 <option value={3}>Setiap 3 jam</option>
@@ -399,7 +399,7 @@ export function WhatsAppBotPanel() {
                 id="wa-speed-preset"
                 value={speedPreset}
                 onChange={(e) => setSpeedPreset(e.target.value as WaSpeedPreset)}
-                className="min-h-[42px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite focus:border focus:border-ember-orange focus:outline-none"
+                className="min-h-[44px] w-full rounded-lg bg-fog px-4 text-sm font-semibold text-graphite focus:border focus:border-ember-orange focus:outline-none"
               >
                 <option value="NORMAL">Normal (jeda acak 6–12 detik + batch break)</option>
                 <option value="SANTAI">Santai (jeda acak 10–18 detik + ekstra aman)</option>
@@ -411,7 +411,7 @@ export function WhatsAppBotPanel() {
             type="button"
             disabled={savingConfig}
             onClick={() => void handleSaveWaConfig()}
-            className="min-h-[42px] w-full rounded-lg bg-graphite px-5 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-charcoal disabled:opacity-50"
+            className="min-h-[44px] w-full rounded-lg bg-graphite px-5 py-2.5 text-sm font-semibold text-paper-white transition-colors hover:bg-charcoal disabled:opacity-50"
           >
             {savingConfig ? 'Menyimpan...' : 'Simpan Pengaturan WhatsApp'}
           </button>
@@ -498,9 +498,9 @@ export function WhatsAppBotPanel() {
                         <span className="text-xs font-semibold text-graphite tabular-nums">
                           {orderCode}
                         </span>
-                        <span className="text-[11px] font-medium text-[#595959]">{eventLabel}</span>
+                        <span className="text-xs font-medium text-[#595959]">{eventLabel}</span>
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[11px] font-semibold tabular-nums ${statusMeta.pillClass}`}
+                          className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-xs font-semibold tabular-nums ${statusMeta.pillClass}`}
                         >
                           <span
                             className="h-1.5 w-1.5 rounded-full"
@@ -509,12 +509,12 @@ export function WhatsAppBotPanel() {
                           {statusMeta.label}
                         </span>
                       </div>
-                      <p className="truncate text-[11px] text-[#595959] tabular-nums">
+                      <p className="truncate text-xs text-[#595959] tabular-nums">
                         Tujuan: {item.target_phone || '(belum ada nomor)'} · Dibuat{' '}
                         {formatDateTimeShort(item.created_at)}
                       </p>
                       {item.last_error && (
-                        <p className="text-[11px] font-medium text-alert-red">{item.last_error}</p>
+                        <p className="text-xs font-medium text-alert-red">{item.last_error}</p>
                       )}
                     </div>
 

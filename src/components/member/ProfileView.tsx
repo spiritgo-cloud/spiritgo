@@ -126,7 +126,7 @@ export function ProfileView() {
                 value={currentPin}
                 onChange={(e) => setCurrentPin(e.target.value)}
                 placeholder="Masukkan password / PIN saat ini"
-                className="min-h-[46px] w-full rounded-lg border border-transparent bg-fog px-4 py-2.5 text-sm text-graphite transition-colors focus:border-ember-orange focus:bg-paper-white"
+                className="min-h-[44px] w-full rounded-lg border border-transparent bg-fog px-4 py-2.5 text-sm text-graphite transition-colors focus:border-ember-orange focus:bg-paper-white"
               />
             </div>
 
@@ -142,7 +142,7 @@ export function ProfileView() {
                 value={newPin}
                 onChange={(e) => setNewPin(e.target.value)}
                 placeholder="Minimal 6 karakter"
-                className="min-h-[46px] w-full rounded-lg border border-transparent bg-fog px-4 py-2.5 text-sm text-graphite transition-colors focus:border-ember-orange focus:bg-paper-white"
+                className="min-h-[44px] w-full rounded-lg border border-transparent bg-fog px-4 py-2.5 text-sm text-graphite transition-colors focus:border-ember-orange focus:bg-paper-white"
               />
             </div>
 
@@ -161,7 +161,7 @@ export function ProfileView() {
                 value={confirmPin}
                 onChange={(e) => setConfirmPin(e.target.value)}
                 placeholder="Ketik ulang password baru"
-                className="min-h-[46px] w-full rounded-lg border border-transparent bg-fog px-4 py-2.5 text-sm text-graphite transition-colors focus:border-ember-orange focus:bg-paper-white"
+                className="min-h-[44px] w-full rounded-lg border border-transparent bg-fog px-4 py-2.5 text-sm text-graphite transition-colors focus:border-ember-orange focus:bg-paper-white"
               />
             </div>
 

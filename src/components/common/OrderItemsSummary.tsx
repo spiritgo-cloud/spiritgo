@@ -41,7 +41,7 @@ export function OrderItemsSummary({
                 <p className="font-medium leading-snug text-graphite">
                   {item.nama_barang_snapshot}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#737373] tabular-nums">
+                <p className="mt-0.5 text-xs text-[#737373] tabular-nums">
                   {item.kategori_snapshot} · {item.qty} × {formatRupiah(item.harga_saat_pesan)}
                 </p>
               </div>

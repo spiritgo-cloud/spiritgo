@@ -296,14 +296,14 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
               key={t.id}
               type="button"
               onClick={() => setScreen(t.id)}
-              className={`flex min-h-[46px] flex-col items-center justify-center gap-0.5 text-[10px] font-bold ${
+              className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
                 active ? 'text-ember-orange' : 'text-[#737373]'
               }`}
             >
               <div className="relative">
                 <Icon className="h-4 w-4" />
                 {Boolean(t.badge && t.badge > 0) && (
-                  <span className="absolute -right-2 -top-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-ember-orange px-1 text-[9px] font-extrabold text-paper-white tabular-nums">
+                  <span className="absolute -right-2 -top-1 flex h-3.5 min-w-[16px] items-center justify-center rounded-full bg-ember-orange px-1 text-[9px] font-semibold text-paper-white tabular-nums">
                     {t.badge}
                   </span>
                 )}
@@ -326,7 +326,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
             <button
               type="button"
               onClick={onBackToWebapp}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-spirit bg-fog px-4 py-2 text-xs font-bold text-graphite hover:bg-[#ececec]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-fog px-4 py-2 text-xs font-semibold text-graphite hover:bg-[#ececec]"
             >
               <ArrowLeft className="h-4 w-4" />
               <span>Kembali ke Webapp</span>
@@ -334,11 +334,11 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
             <BrandMark compact subtitle="Android Mockup Simulator" />
           </div>
 
-          <div className="inline-flex rounded-spirit bg-fog p-1">
+          <div className="inline-flex rounded-xl bg-fog p-1">
             <button
               type="button"
               onClick={() => setMode('interactive')}
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-spirit px-4 py-1.5 text-xs font-bold ${
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-semibold ${
                 mode === 'interactive' ? 'bg-graphite text-paper-white' : 'text-[#595959]'
               }`}
             >
@@ -348,7 +348,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
             <button
               type="button"
               onClick={() => setMode('showcase')}
-              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-spirit px-4 py-1.5 text-xs font-bold ${
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-semibold ${
                 mode === 'showcase' ? 'bg-graphite text-paper-white' : 'text-[#595959]'
               }`}
             >
@@ -381,31 +381,31 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                       />
                       <form onSubmit={handlePhoneLogin} className="space-y-3.5">
                         <div>
-                          <label className="mb-1 block text-xs font-bold text-graphite">
+                          <label className="mb-1 block text-xs font-semibold text-graphite">
                             NIK Anggota
                           </label>
                           <input
                             type="text"
                             value={nikInput}
                             onChange={(e) => setNikInput(e.target.value)}
-                            className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
+                            className="min-h-[44px] w-full rounded-xl bg-fog px-4 text-sm text-graphite"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-bold text-graphite">
+                          <label className="mb-1 block text-xs font-semibold text-graphite">
                             PIN / Password
                           </label>
                           <input
                             type="password"
                             value={pinInput}
                             onChange={(e) => setPinInput(e.target.value)}
-                            className="min-h-[44px] w-full rounded-spirit bg-fog px-4 text-sm text-graphite"
+                            className="min-h-[44px] w-full rounded-xl bg-fog px-4 text-sm text-graphite"
                           />
                         </div>
                         <button
                           type="submit"
                           disabled={busy}
-                          className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-spirit bg-graphite text-sm font-bold text-paper-white"
+                          className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-graphite text-sm font-semibold text-paper-white"
                         >
                           <Lock className="h-4 w-4" />
                           <span>{busy ? 'Masuk...' : 'Masuk ke Aplikasi'}</span>
@@ -420,7 +420,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                             setPinInput('123456');
                             void login('10293', '123456').then(() => setScreen('home'));
                           }}
-                          className="min-h-[44px] w-full rounded-spirit bg-[#fff1eb] px-4 py-2 text-xs font-bold text-ember-orange"
+                          className="min-h-[44px] w-full rounded-xl bg-[#fff1eb] px-4 py-2 text-xs font-semibold text-ember-orange"
                         >
                           1-Tap Simulasi Masuk: Budi (NIK 10293)
                         </button>
@@ -437,7 +437,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                           <BrandMark compact />
                           <div className="flex items-center gap-1.5">
                             <span
-                              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-spirit bg-fog px-2.5 py-1 text-[10px] font-bold tabular-nums ${storeStatus.textClass}`}
+                              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-fog px-2.5 py-1 text-xs font-semibold tabular-nums ${storeStatus.textClass}`}
                             >
                               <span
                                 className={`h-1.5 w-1.5 shrink-0 rounded-full ${storeStatus.dotClass}`}
@@ -467,8 +467,8 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                               type="search"
                               value={search}
                               onChange={(e) => setSearch(e.target.value)}
-                              placeholder="Cari kebutuhan koperasi..."
-                              className="min-h-[34px] w-full rounded-spirit bg-fog pl-8 pr-3 text-xs font-medium text-graphite placeholder:text-[#737373]"
+                              placeholder="Cari kebutuhan koperasi"
+                              className="min-h-[36px] w-full rounded-xl bg-fog pl-8 pr-3 text-xs font-medium text-graphite placeholder:text-[#737373]"
                             />
                           </div>
                           <button
@@ -479,7 +479,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                 prev === 'default' ? 'price-asc' : 'default',
                               )
                             }
-                            className={`inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-spirit border px-2.5 py-1 text-[10px] font-bold transition-colors ${
+                            className={`inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
                               hpSortMode === 'price-asc'
                                 ? 'border-graphite bg-graphite text-paper-white'
                                 : 'border-hairline bg-fog text-graphite'
@@ -502,7 +502,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                               setSelectedCat('ALL');
                               setShowAllCatsHp(false);
                             }}
-                            className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-spirit border px-2.5 py-1 text-[10px] font-bold transition-colors ${
+                            className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
                               selectedCat === 'ALL'
                                 ? 'border-ember-orange bg-ember-orange text-paper-white'
                                 : 'border-hairline bg-fog text-graphite'
@@ -519,7 +519,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                 setSelectedCat('OUT_OF_STOCK');
                                 setShowAllCatsHp(false);
                               }}
-                              className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-spirit border px-2.5 py-1 text-[10px] font-bold transition-colors ${
+                              className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
                                 selectedCat === 'OUT_OF_STOCK'
                                   ? 'border-alert-red bg-[#ffecef] text-alert-red'
                                   : 'border-hairline bg-fog text-alert-red'
@@ -537,7 +537,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                             }}
                             aria-expanded={showAllCatsHp}
                             aria-haspopup="dialog"
-                            className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-spirit border px-2.5 py-1 text-[10px] font-bold transition-colors ${
+                            className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
                               selectedCat !== 'ALL' && selectedCat !== 'OUT_OF_STOCK'
                                 ? 'border-ember-orange bg-[#fff1eb] text-ember-orange'
                                 : 'border-hairline bg-fog text-graphite'
@@ -558,13 +558,13 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                         {hpStorePauseNotice && (
                           <div
                             role="alert"
-                            className="mb-3 rounded-[14px] border border-[#f5c2c7] bg-[#ffecef] px-3 py-2 text-[11px] font-semibold leading-relaxed text-alert-red"
+                            className="mb-3 rounded-[14px] border border-[#f5c2c7] bg-[#ffecef] px-3 py-2 text-xs font-semibold leading-relaxed text-alert-red"
                           >
                             {hpStorePauseNotice}
                           </div>
                         )}
                         {visibleProducts.length === 0 ? (
-                          <div className="rounded-spirit bg-fog p-6 text-center text-xs text-[#595959]">
+                          <div className="rounded-2xl bg-fog p-6 text-center text-xs text-[#595959]">
                             Tidak ada barang di kategori ini.
                           </div>
                         ) : (
@@ -604,12 +604,12 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                         className="aspect-square w-full rounded-[16px] bg-fog object-cover"
                                       />
                                       {priceDropMeta.hasPriceDrop && (
-                                        <span className="absolute left-1.5 top-1.5 rounded-lg bg-ember-orange px-2 py-0.5 text-[10px] font-bold text-paper-white tabular-nums">
+                                        <span className="absolute left-1.5 top-1.5 rounded-lg bg-ember-orange px-2 py-0.5 text-xs font-semibold text-paper-white tabular-nums">
                                           {priceDropMeta.badgeLabel}
                                         </span>
                                       )}
                                     </div>
-                                    <p className="mt-2 line-clamp-2 min-h-[30px] text-[11px] font-bold leading-tight text-graphite">
+                                    <p className="mt-2 line-clamp-2 min-h-[32px] text-xs font-semibold leading-tight text-graphite">
                                       {p.nama_barang}
                                     </p>
                                   </button>
@@ -617,15 +617,15 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                     <div className="min-w-0">
                                       {priceDropMeta.hasPriceDrop &&
                                         priceDropMeta.previousPrice !== null && (
-                                          <div className="text-[10px] font-semibold text-[#737373] line-through tabular-nums">
+                                          <div className="text-xs font-semibold text-[#737373] line-through tabular-nums">
                                             {formatRupiah(priceDropMeta.previousPrice)}
                                           </div>
                                         )}
-                                      <div className="text-xs font-extrabold text-graphite tabular-nums">
+                                      <div className="text-xs font-semibold text-graphite tabular-nums">
                                         {formatRupiah(p.harga_satuan)}
                                       </div>
                                       <div
-                                        className={`text-[10px] font-bold ${stockMeta.colorClass}`}
+                                        className={`text-xs font-semibold ${stockMeta.colorClass}`}
                                       >
                                         {stockMeta.label}
                                       </div>
@@ -674,7 +674,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                               aria-hidden="true"
                             />
                             <div className="mb-2.5 flex items-center justify-between gap-2">
-                              <span className="text-sm font-extrabold text-graphite">
+                              <span className="text-sm font-semibold text-graphite">
                                 Pilih Kategori
                               </span>
                               <button
@@ -694,8 +694,8 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                 aria-label="Cari kategori HP"
                                 value={catSearchHp}
                                 onChange={(e) => setCatSearchHp(e.target.value)}
-                                placeholder="Cari kategori..."
-                                className="min-h-[40px] w-full rounded-spirit bg-fog pl-8 pr-3 text-xs font-medium text-graphite placeholder:text-[#737373]"
+                                placeholder="Cari kategori"
+                                className="min-h-[40px] w-full rounded-xl bg-fog pl-8 pr-3 text-xs font-medium text-graphite placeholder:text-[#737373]"
                               />
                             </div>
 
@@ -708,7 +708,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                 }}
                                 className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[14px] px-2.5 py-2 text-left text-xs ${
                                   selectedCat === 'ALL'
-                                    ? 'bg-[#fff1eb] font-bold text-ember-orange'
+                                    ? 'bg-[#fff1eb] font-semibold text-ember-orange'
                                     : 'font-semibold text-graphite hover:bg-fog'
                                 }`}
                               >
@@ -722,7 +722,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                   />
                                   <span>Semua Kategori</span>
                                 </span>
-                                <span className="text-[11px] font-bold text-[#737373] tabular-nums">
+                                <span className="text-xs font-semibold text-[#737373] tabular-nums">
                                   {hpCategorySummary.totalActive}
                                 </span>
                               </button>
@@ -736,7 +736,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                   }}
                                   className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[14px] px-2.5 py-2 text-left text-xs ${
                                     selectedCat === 'OUT_OF_STOCK'
-                                      ? 'bg-[#ffecef] font-bold text-alert-red'
+                                      ? 'bg-[#ffecef] font-semibold text-alert-red'
                                       : 'font-semibold text-alert-red hover:bg-[#ffecef]'
                                   }`}
                                 >
@@ -747,7 +747,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                     />
                                     <span>Stok Habis</span>
                                   </span>
-                                  <span className="text-[11px] font-bold text-alert-red tabular-nums">
+                                  <span className="text-xs font-semibold text-alert-red tabular-nums">
                                     {hpCategorySummary.outOfStockCount}
                                   </span>
                                 </button>
@@ -766,7 +766,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                     }}
                                     className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[14px] px-2.5 py-2 text-left text-xs ${
                                       active
-                                        ? 'bg-[#fff1eb] font-bold text-ember-orange'
+                                        ? 'bg-[#fff1eb] font-semibold text-ember-orange'
                                         : 'font-semibold text-graphite hover:bg-fog'
                                     }`}
                                   >
@@ -778,7 +778,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                       />
                                       <span className="leading-snug">{c.nama_kategori}</span>
                                     </span>
-                                    <span className="shrink-0 text-[11px] font-bold text-[#737373] tabular-nums">
+                                    <span className="shrink-0 text-xs font-semibold text-[#737373] tabular-nums">
                                       {count}
                                     </span>
                                   </button>
@@ -815,7 +815,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                               >
                                 <ArrowLeft className="h-4 w-4" />
                               </button>
-                              <span className="rounded-spirit bg-fog px-3 py-1 text-[11px] font-bold">
+                              <span className="rounded-xl bg-fog px-3 py-1 text-xs font-semibold">
                                 {catMap.get(detailProd.category_id)?.nama_kategori ?? 'Umum'}
                               </span>
                             </div>
@@ -825,15 +825,15 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                 catMap.get(detailProd.category_id)?.accent_color,
                               )}
                               alt={detailProd.nama_barang}
-                              className="mx-auto aspect-square w-52 rounded-spirit bg-fog object-cover"
+                              className="mx-auto aspect-square w-52 rounded-xl bg-fog object-cover"
                             />
                             <div>
-                              <h3 className="text-lg font-extrabold text-graphite">
+                              <h3 className="text-lg font-semibold text-graphite">
                                 {detailProd.nama_barang}
                               </h3>
                               <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="text-xl font-extrabold text-ember-orange tabular-nums">
+                                  <span className="text-xl font-semibold text-ember-orange tabular-nums">
                                     {formatRupiah(detailProd.harga_satuan)}
                                   </span>
                                   {detailPriceDropMeta.hasPriceDrop &&
@@ -842,14 +842,14 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                         <span className="text-xs font-semibold text-[#737373] line-through tabular-nums">
                                           {formatRupiah(detailPriceDropMeta.previousPrice)}
                                         </span>
-                                        <span className="rounded-lg bg-[#fff1eb] px-2 py-0.5 text-[10px] font-bold text-ember-orange tabular-nums">
+                                        <span className="rounded-lg bg-[#fff1eb] px-2 py-0.5 text-xs font-semibold text-ember-orange tabular-nums">
                                           {detailPriceDropMeta.badgeLabel}
                                         </span>
                                       </>
                                     )}
                                 </div>
                                 <span
-                                  className={`text-xs font-bold tabular-nums ${detailStockMeta.colorClass}`}
+                                  className={`text-xs font-semibold tabular-nums ${detailStockMeta.colorClass}`}
                                 >
                                   {detailStockMeta.detailLabel}
                                 </span>
@@ -865,7 +865,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                           </div>
 
                           <div className="mt-4 flex items-center gap-2 border-t border-hairline pt-3">
-                            <div className="flex items-center gap-2 rounded-spirit bg-fog p-1">
+                            <div className="flex items-center gap-2 rounded-xl bg-fog p-1">
                               <button
                                 type="button"
                                 aria-label="Kurangi jumlah HP"
@@ -879,7 +879,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                               >
                                 <Minus className="h-3.5 w-3.5" />
                               </button>
-                              <span className="w-5 text-center text-xs font-extrabold tabular-nums">
+                              <span className="w-5 text-center text-xs font-semibold tabular-nums">
                                 {detailStockMeta.available ? detailQty : 0}
                               </span>
                               <button
@@ -909,7 +909,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                 addToCart(detailProd.kode_barang, detailQty);
                                 setScreen('cart');
                               }}
-                              className="min-h-[44px] flex-1 rounded-spirit bg-graphite px-4 text-xs font-bold text-paper-white disabled:opacity-40"
+                              className="min-h-[44px] flex-1 rounded-xl bg-graphite px-4 text-xs font-semibold text-paper-white disabled:opacity-40"
                             >
                               {!detailStockMeta.available
                                 ? 'Stok Habis'
@@ -926,14 +926,14 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                   {screen === 'cart' && (
                     <div className="flex flex-1 flex-col justify-between">
                       <div className="space-y-3 p-4">
-                        <h2 className="text-lg font-extrabold text-graphite">Keranjang Belanja</h2>
+                        <h2 className="text-lg font-semibold text-graphite">Keranjang Belanja</h2>
                         {cart.length === 0 ? (
-                          <div className="rounded-spirit bg-fog p-6 text-center">
-                            <p className="text-sm font-bold text-graphite">Keranjang kosong</p>
+                          <div className="rounded-2xl bg-fog p-6 text-center">
+                            <p className="text-sm font-semibold text-graphite">Keranjang kosong</p>
                             <button
                               type="button"
                               onClick={() => setScreen('home')}
-                              className="mt-3 rounded-spirit bg-graphite px-4 py-2 text-xs font-bold text-paper-white"
+                              className="mt-3 rounded-xl bg-graphite px-4 py-2 text-xs font-semibold text-paper-white"
                             >
                               Pilih Barang
                             </button>
@@ -956,18 +956,18 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                     }`}
                                   >
                                     <div className="min-w-0 flex-1">
-                                      <p className="truncate text-xs font-bold text-graphite">
+                                      <p className="truncate text-xs font-semibold text-graphite">
                                         {p.nama_barang}
                                       </p>
-                                      <p className="text-xs font-extrabold text-ember-orange tabular-nums">
+                                      <p className="text-xs font-semibold text-ember-orange tabular-nums">
                                         {formatRupiah(p.harga_satuan)}
                                       </p>
-                                      <p className="text-[10px] font-medium text-[#737373] tabular-nums">
+                                      <p className="text-xs font-medium text-[#737373] tabular-nums">
                                         Sisa stok: {p.stok_tersedia}
                                       </p>
                                       {isOverstocked && (
                                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                          <span className="text-[10px] font-semibold text-alert-red tabular-nums">
+                                          <span className="text-xs font-semibold text-alert-red tabular-nums">
                                             {avail > 0
                                               ? `Melebihi stok (sisa ${avail})`
                                               : 'Stok habis'}
@@ -975,7 +975,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                           <button
                                             type="button"
                                             onClick={() => updateCartQty(c.kode_barang, avail)}
-                                            className="rounded-md border border-[#f5c2c7] bg-paper-white px-2 py-0.5 text-[10px] font-bold text-alert-red tabular-nums"
+                                            className="rounded-md border border-[#f5c2c7] bg-paper-white px-2 py-0.5 text-xs font-semibold text-alert-red tabular-nums"
                                           >
                                             {avail > 0 ? `Sesuaikan ke ${avail}` : 'Hapus'}
                                           </button>
@@ -990,7 +990,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                       >
                                         <Minus className="h-3 w-3" />
                                       </button>
-                                      <span className="w-5 text-center text-xs font-bold tabular-nums">
+                                      <span className="w-5 text-center text-xs font-semibold tabular-nums">
                                         {c.qty}
                                       </span>
                                       <button
@@ -1011,24 +1011,24 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                               type="text"
                               value={notes}
                               onChange={(e) => setNotes(e.target.value)}
-                              placeholder="Catatan untuk kasir (opsional)..."
-                              className="min-h-[42px] w-full rounded-spirit bg-fog px-4 text-xs text-graphite"
+                              placeholder="Catatan untuk kasir (opsional)"
+                              className="min-h-[44px] w-full rounded-xl bg-fog px-4 text-xs text-graphite"
                             />
 
-                            <div className="rounded-spirit bg-fog p-4 space-y-2.5">
-                              <div className="flex justify-between text-sm font-extrabold">
+                            <div className="rounded-2xl bg-fog p-4 space-y-2.5">
+                              <div className="flex justify-between text-sm font-semibold">
                                 <span>Total Estimasi</span>
                                 <span className="text-ember-orange tabular-nums">
                                   {formatRupiah(cartTotal)}
                                 </span>
                               </div>
-                              <p className="text-[11px] font-medium text-[#595959] tabular-nums">
+                              <p className="text-xs font-medium text-[#595959] tabular-nums">
                                 Checkout dibuka {hpCheckoutWindow.earliestHhmm}–
                                 {hpCheckoutWindow.latestHhmm} WITA · Batas ambil{' '}
                                 {formatPickupDurationLabel(settings.pickup_expiry_minutes)}
                               </p>
                               {settings.pickup_location_note && (
-                                <p className="text-[11px] font-medium text-[#595959]">
+                                <p className="text-xs font-medium text-[#595959]">
                                   Lokasi ambil: {settings.pickup_location_note}
                                 </p>
                               )}
@@ -1038,7 +1038,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                 !hpCheckoutEligibility.allowed) && (
                                 <div
                                   role="alert"
-                                  className="rounded-[14px] border border-[#f5c2c7] bg-[#ffecef] p-2.5 text-[11px] font-semibold leading-relaxed text-alert-red"
+                                  className="rounded-[14px] border border-[#f5c2c7] bg-[#ffecef] p-2.5 text-xs font-semibold leading-relaxed text-alert-red"
                                 >
                                   {hpWindowNotice ||
                                     hpStorePauseNotice ||
@@ -1055,7 +1055,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                   !hpCheckoutEligibility.allowed
                                 }
                                 onClick={() => void handlePhoneCheckout()}
-                                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-spirit bg-ember-orange text-xs font-bold text-paper-white disabled:opacity-45"
+                                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-ember-orange text-xs font-semibold text-paper-white disabled:opacity-45"
                               >
                                 <CheckCircle2 className="h-4 w-4" />
                                 <span>
@@ -1078,12 +1078,12 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                   {screen === 'orders' && (
                     <div className="flex flex-1 flex-col justify-between">
                       <div className="space-y-3 p-4">
-                        <h2 className="text-lg font-extrabold text-graphite">Pesanan Saya</h2>
+                        <h2 className="text-lg font-semibold text-graphite">Pesanan Saya</h2>
                         {user &&
                           myOrders.some(
                             (o) => o.status === 'PENDING' || o.status === 'SIAP_DIAMBIL',
                           ) && (
-                            <div className="flex items-center gap-2 rounded-xl border border-hairline bg-fog px-3.5 py-2.5 text-[11px] font-semibold text-[#595959]">
+                            <div className="flex items-center gap-2 rounded-xl border border-hairline bg-fog px-3.5 py-2.5 text-xs font-semibold text-[#595959]">
                               <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-verdant-green" />
                               <span>
                                 Pesanan diteruskan otomatis ke kasir &amp; notif WA dikirim saat
@@ -1092,7 +1092,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                             </div>
                           )}
                         {myOrders.length === 0 ? (
-                          <p className="rounded-spirit bg-fog p-5 text-center text-xs text-[#595959]">
+                          <p className="rounded-2xl bg-fog p-5 text-center text-xs text-[#595959]">
                             {user ? 'Belum ada pesanan.' : 'Silakan masuk terlebih dahulu.'}
                           </p>
                         ) : (
@@ -1110,23 +1110,23 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                   className="space-y-2.5 rounded-[20px] border border-hairline p-3.5"
                                 >
                                   <div className="flex items-center justify-between">
-                                    <span className="text-base font-extrabold text-graphite tabular-nums">
+                                    <span className="text-base font-semibold text-graphite tabular-nums">
                                       {o.order_code}
                                     </span>
                                     <span
-                                      className={`rounded-spirit px-2.5 py-0.5 text-[10px] font-bold ${meta.pillClass}`}
+                                      className={`rounded-lg px-2.5 py-0.5 text-xs font-semibold ${meta.pillClass}`}
                                     >
                                       {meta.label}
                                     </span>
                                   </div>
                                   <OrderItemsSummary items={o.items} notes={o.notes} compact />
                                   <div className="flex items-center justify-between border-t border-hairline pt-2 text-xs">
-                                    <span className="font-bold text-ember-orange tabular-nums">
+                                    <span className="font-semibold text-ember-orange tabular-nums">
                                       Total: {formatRupiah(o.total_harga)}
                                     </span>
                                     {meta.isActive && (
                                       <span
-                                        className={`text-[11px] font-semibold tabular-nums ${
+                                        className={`text-xs font-semibold tabular-nums ${
                                           cd.urgent ? 'text-alert-red' : 'text-[#595959]'
                                         }`}
                                       >
@@ -1138,7 +1138,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                     <button
                                       type="button"
                                       onClick={() => void changeOrderStatus(o.id, 'DIBATALKAN')}
-                                      className="w-full rounded-spirit bg-fog py-2 text-[11px] font-bold text-alert-red"
+                                      className="w-full rounded-xl bg-fog py-2 text-xs font-semibold text-alert-red"
                                     >
                                       Batalkan Pesanan
                                     </button>
@@ -1157,11 +1157,11 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                   {screen === 'profile' && (
                     <div className="flex flex-1 flex-col justify-between">
                       <div className="space-y-4 p-4">
-                        <h2 className="text-lg font-extrabold text-graphite">Profil Anggota</h2>
+                        <h2 className="text-lg font-semibold text-graphite">Profil Anggota</h2>
                         {user ? (
                           <div className="space-y-3">
-                            <div className="rounded-spirit bg-fog p-4">
-                              <p className="text-base font-extrabold text-graphite">
+                            <div className="rounded-2xl bg-fog p-4">
+                              <p className="text-base font-semibold text-graphite">
                                 {user.nama_lengkap}
                               </p>
                               <p className="text-xs font-semibold text-[#595959] tabular-nums">
@@ -1174,7 +1174,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                               aria-checked={showOutOfStockProducts}
                               aria-label="Tampilkan barang stok 0 di katalog HP"
                               onClick={() => setShowOutOfStockProducts(!showOutOfStockProducts)}
-                              className="flex min-h-[44px] w-full items-center justify-between rounded-spirit border border-hairline bg-paper-white px-3.5 py-2 text-left text-xs font-bold text-graphite"
+                              className="flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-hairline bg-paper-white px-3.5 py-2 text-left text-xs font-semibold text-graphite"
                             >
                               <span>Tampilkan Barang Stok 0</span>
                               <span
@@ -1188,7 +1188,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                             <button
                               type="button"
                               onClick={() => void logout().then(() => setScreen('login'))}
-                              className="min-h-[44px] w-full rounded-spirit bg-[#ffecef] text-xs font-bold text-alert-red"
+                              className="min-h-[44px] w-full rounded-xl bg-[#ffecef] text-xs font-semibold text-alert-red"
                             >
                               Keluar Akun
                             </button>
@@ -1197,7 +1197,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                           <button
                             type="button"
                             onClick={() => setScreen('login')}
-                            className="min-h-[44px] w-full rounded-spirit bg-graphite text-xs font-bold text-paper-white"
+                            className="min-h-[44px] w-full rounded-xl bg-graphite text-xs font-semibold text-paper-white"
                           >
                             Masuk Sekarang
                           </button>
@@ -1213,7 +1213,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
             {/* Right: Inspector & Screen Switcher */}
             <div className="space-y-6 lg:col-span-7">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                <div className="shrink-0 overflow-hidden rounded-spirit border border-hairline bg-paper-white p-1.5">
+                <div className="shrink-0 overflow-hidden rounded-2xl border border-hairline bg-paper-white p-1.5">
                   <img
                     src="/images/mascot/mascot-phone.jpg"
                     alt="Maskot SpiritGo versi mobile Android"
@@ -1225,7 +1225,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                   />
                 </div>
                 <div className="space-y-2">
-                  <span className="inline-block rounded-spirit bg-[#fff1eb] px-3.5 py-1 text-xs font-bold text-ember-orange">
+                  <span className="inline-block rounded-xl bg-[#fff1eb] px-3.5 py-1 text-xs font-semibold text-ember-orange">
                     Model Simulasi Android · Terhubung Real-Time ke State Webapp
                   </span>
                   <TwoToneHeading
@@ -1245,8 +1245,8 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
               </div>
 
               {/* Screen Jumpers */}
-              <div className="rounded-spirit bg-fog p-5 space-y-3">
-                <h2 className="text-sm font-bold text-graphite">Lompat ke Layar Simulasi:</h2>
+              <div className="rounded-2xl bg-fog p-5 space-y-3">
+                <h2 className="text-sm font-semibold text-graphite">Lompat ke Layar Simulasi:</h2>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {(
                     [
@@ -1261,7 +1261,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                       key={id}
                       type="button"
                       onClick={() => setScreen(id)}
-                      className={`min-h-[44px] rounded-spirit px-4 py-2 text-xs font-bold transition-colors ${
+                      className={`min-h-[44px] rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
                         screen === id
                           ? 'bg-ember-orange text-paper-white'
                           : 'bg-paper-white text-graphite hover:bg-[#ececec]'
@@ -1276,7 +1276,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                       setDetailProd(previewProducts[0]);
                       setScreen('detail');
                     }}
-                    className={`min-h-[44px] rounded-spirit px-4 py-2 text-xs font-bold transition-colors ${
+                    className={`min-h-[44px] rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
                       screen === 'detail'
                         ? 'bg-ember-orange text-paper-white'
                         : 'bg-paper-white text-graphite hover:bg-[#ececec]'
@@ -1289,8 +1289,8 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
 
               {/* Spec Checklist */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-spirit border border-hairline bg-paper-white p-5">
-                  <h3 className="text-sm font-bold text-graphite">Kepatuhan DESIGN.md</h3>
+                <div className="rounded-2xl border border-hairline bg-paper-white p-5">
+                  <h3 className="text-sm font-semibold text-graphite">Kepatuhan DESIGN.md</h3>
                   <ul className="mt-2.5 space-y-1.5 text-xs text-[#595959]">
                     <li>• Palet: White #ffffff, Fog #f5f5f5, Ember #ff5406, Verdant #00b33f</li>
                     <li>• Sudut seragam 26px, desain flat tanpa drop-shadow</li>
@@ -1298,8 +1298,10 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                     <li>• Touch target minimal 44×44px</li>
                   </ul>
                 </div>
-                <div className="rounded-spirit border border-hairline bg-paper-white p-5">
-                  <h3 className="text-sm font-bold text-graphite">Kesiapan Build Android Native</h3>
+                <div className="rounded-2xl border border-hairline bg-paper-white p-5">
+                  <h3 className="text-sm font-semibold text-graphite">
+                    Kesiapan Build Android Native
+                  </h3>
                   <ul className="mt-2.5 space-y-1.5 text-xs text-[#595959]">
                     <li>• Arsitektur Webapp &amp; Supabase RPC sudah disiapkan</li>
                     <li>• Login NIK tertutup terintegrasi Auth internal</li>

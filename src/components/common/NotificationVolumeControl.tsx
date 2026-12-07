@@ -72,7 +72,7 @@ export function NotificationVolumeControl({
           onChange={(e) => setSoundVolume(Number(e.target.value))}
           className="h-2 w-full cursor-pointer accent-ember-orange"
         />
-        <p className="text-[11px] leading-relaxed text-[#737373]">
+        <p className="text-xs leading-relaxed text-[#737373]">
           Pengaturan ini tersimpan mandiri per perangkat melalui pemrosesan audio aplikasi, terlepas
           dari sinkronisasi slider volume aplikasi lain (selama speaker perangkat tidak dimatikan
           total).

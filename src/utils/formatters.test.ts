@@ -855,7 +855,7 @@ describe('formatters', () => {
       'Kode Order': 'SPG-1000039',
       'Bulan Periode': '2026-10',
       'Nama Anggota': 'Budi Santoso',
-      NIK: '10293',
+      'No. Anggota': '10293',
       Status: 'Selesai',
       Catatan: 'Ambil sore',
       'Total (Rp)': 35500,
@@ -1170,7 +1170,7 @@ describe('formatters', () => {
 
     const [row] = buildArchiveExportRows([dangerousOrder]);
     expect(row['Nama Anggota']).toBe('\'=HYPERLINK("https://evil.example","Klik")');
-    expect(row.NIK).toBe('-');
+    expect(row['No. Anggota']).toBe('-');
     expect(row.Catatan).toBe("'@SUM(1,2) titip ambil");
     expect(row['Daftar Barang']).toBe('2x +CMD|calc');
   });

@@ -93,7 +93,7 @@ export function getBackendMode(): DataBackendMode {
 export async function loginWithNik(nik: string, password: string): Promise<AppUser> {
   const cleanNik = nik.trim();
   if (!cleanNik || !password) {
-    throw new Error('NIK dan password/PIN wajib diisi.');
+    throw new Error('Nomor Anggota dan password wajib diisi.');
   }
 
   const sb = getSupabaseClient();
@@ -103,7 +103,7 @@ export async function loginWithNik(nik: string, password: string): Promise<AppUs
       (u) => u.nik.toLowerCase() === cleanNik.toLowerCase() && u.password === password,
     );
     if (!found) {
-      throw new Error('NIK atau password/PIN salah.');
+      throw new Error('Nomor Anggota atau password salah.');
     }
     if (!found.is_active) {
       throw new Error('Akun anggota ini sedang dinonaktifkan oleh Admin.');
@@ -119,7 +119,7 @@ export async function loginWithNik(nik: string, password: string): Promise<AppUs
     password,
   });
   if (authErr || !authData.user) {
-    throw new Error('NIK atau password/PIN tidak valid.');
+    throw new Error('Nomor Anggota atau password tidak valid.');
   }
 
   const { data: profile, error: profErr } = await sb
@@ -852,7 +852,7 @@ export async function createMember(
   const cleanNik = input.nik.trim();
   const cleanName = input.nama_lengkap.trim();
   const pwCheck = validatePasswordPolicy(input.password);
-  if (!cleanNik) throw new Error('NIK anggota wajib diisi.');
+  if (!cleanNik) throw new Error('Nomor Anggota wajib diisi.');
   if (!cleanName) throw new Error('Nama lengkap anggota wajib diisi.');
   if (!pwCheck.valid) throw new Error(pwCheck.error ?? 'Password tidak memenuhi syarat.');
   const cleanPass = pwCheck.password;
@@ -866,7 +866,7 @@ export async function createMember(
   if (!sb) {
     const state = loadSimState();
     if (state.users.some((u) => u.nik.toLowerCase() === cleanNik.toLowerCase())) {
-      throw new Error(`NIK ${cleanNik} sudah terdaftar.`);
+      throw new Error(`Nomor Anggota ${cleanNik} sudah terdaftar.`);
     }
     assertUniqueActiveSimWa(state, normalizedWa);
     const uid =
@@ -913,7 +913,7 @@ export async function updateMember(
 ): Promise<void> {
   const cleanNik = input.nik.trim();
   const cleanName = input.nama_lengkap.trim();
-  if (!cleanNik) throw new Error('NIK anggota wajib diisi.');
+  if (!cleanNik) throw new Error('Nomor Anggota wajib diisi.');
   if (!cleanName) throw new Error('Nama lengkap anggota wajib diisi.');
   if (actor && input.userId === actor.id && input.role !== actor.role) {
     throw new Error('Tidak dapat mengubah peran akun sendiri.');
@@ -940,7 +940,7 @@ export async function updateMember(
         (u) => u.id !== input.userId && u.nik.toLowerCase() === cleanNik.toLowerCase(),
       )
     ) {
-      throw new Error(`NIK ${cleanNik} sudah dipakai anggota lain.`);
+      throw new Error(`Nomor Anggota ${cleanNik} sudah dipakai anggota lain.`);
     }
     assertUniqueActiveSimWa(state, cleanWa, input.userId);
 

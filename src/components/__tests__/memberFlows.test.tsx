@@ -28,7 +28,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     expect(await screen.findByText(/Masuk Anggota & Kasir/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /daftar|sign up/i })).not.toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/NIK \/ Nomor Anggota/i), '10293');
+    await user.type(screen.getByLabelText(/Nomor Anggota Koperasi/i), '10293');
     await user.type(screen.getByLabelText(/Password \/ PIN/i), '123456');
     await user.click(screen.getByRole('button', { name: /Masuk ke SpiritGo/i }));
 
@@ -117,7 +117,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     expect(await screen.findByText(/Aplikasi Android SpiritGo/i)).toBeInTheDocument();
 
     await user.click(
-      screen.getByRole('button', { name: /1-Tap Simulasi Masuk: Budi \(NIK 10293\)/i }),
+      screen.getByRole('button', { name: /1-Tap Simulasi Masuk: Budi \(No\. Anggota 10293\)/i }),
     );
     expect(await screen.findByPlaceholderText(/Cari kebutuhan koperasi/i)).toBeInTheDocument();
     expect(screen.getByText(/Buka 08:00–17:00 WITA/i)).toBeInTheDocument();
@@ -152,7 +152,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     expect(screen.getByText('Sabun Lifebuoy Cair 450ml')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Galeri 5 Layar/i }));
-    expect(await screen.findByText(/1\. Login Tertutup \(NIK\)/i)).toBeInTheDocument();
+    expect(await screen.findByText(/1\. Login Tertutup \(No\. Anggota\)/i)).toBeInTheDocument();
     expect(screen.getByText(/5\. Struk Digital & WA Kasir/i)).toBeInTheDocument();
   });
 
@@ -160,7 +160,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+    await user.click(await screen.findByRole('button', { name: /Anggota · No\. Anggota 10293/i }));
     expect(await screen.findByText('Minyak Goreng Bimoli 2L')).toBeInTheDocument();
 
     // Checkout order #3
@@ -208,7 +208,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+    await user.click(await screen.findByRole('button', { name: /Anggota · No\. Anggota 10293/i }));
     await user.click(
       await screen.findByRole('button', { name: /Masukkan Minyak Goreng Bimoli 2L ke keranjang/i }),
     );
@@ -237,7 +237,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+    await user.click(await screen.findByRole('button', { name: /Anggota · No\. Anggota 10293/i }));
     const outOfStockImg = await screen.findByAltText('Biskuit Roma Kelapa 300g');
     expect(outOfStockImg).toHaveClass('grayscale');
 
@@ -252,7 +252,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
       }),
     );
     await user.click(await screen.findByRole('button', { name: /Keluar/i }));
-    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · No\. Anggota 90001/i }));
 
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Pengaturan/i }));
@@ -322,7 +322,9 @@ describe('SpiritGo member UI flows (Seam D)', () => {
       render(<App />);
 
       // Login -> no "Selamat datang" toast
-      await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+      await user.click(
+        await screen.findByRole('button', { name: /Anggota · No\. Anggota 10293/i }),
+      );
       expect(await screen.findByLabelText(/Cari produk koperasi/i)).toBeInTheDocument();
       expect(screen.queryByText(/Selamat datang/i)).not.toBeInTheDocument();
       expect(playSpy).not.toHaveBeenCalled();
@@ -405,7 +407,9 @@ describe('SpiritGo member UI flows (Seam D)', () => {
 
     try {
       render(<App />);
-      await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+      await user.click(
+        await screen.findByRole('button', { name: /Anggota · No\. Anggota 10293/i }),
+      );
       expect(await screen.findByLabelText(/Cari produk koperasi/i)).toBeInTheDocument();
 
       // Create a second order via checkout so we can test both DIBATALKAN and KADALUARSA
@@ -484,7 +488,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+    await user.click(await screen.findByRole('button', { name: /Anggota · No\. Anggota 10293/i }));
     expect(await screen.findByText('Biskuit Roma Kelapa 300g')).toBeInTheDocument();
 
     const catNav = screen.getByRole('region', { name: /Filter kategori produk/i });
@@ -568,7 +572,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+    await user.click(await screen.findByRole('button', { name: /Anggota · No\. Anggota 10293/i }));
 
     const gridSection = await screen.findByRole('region', { name: /Daftar produk koperasi/i });
     const getCards = () => Array.from(gridSection.querySelectorAll('article'));
@@ -629,7 +633,9 @@ describe('SpiritGo member UI flows (Seam D)', () => {
       );
 
       const { unmount } = render(<App />);
-      await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+      await user.click(
+        await screen.findByRole('button', { name: /Anggota · No\. Anggota 10293/i }),
+      );
 
       expect(
         await screen.findByText('Stock opname akhir bulan, buka kembali Senin.'),
@@ -677,7 +683,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     );
 
     render(<App />);
-    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+    await user.click(await screen.findByRole('button', { name: /Anggota · No\. Anggota 10293/i }));
 
     const desktopNav = await screen.findByRole('navigation', { name: /Navigasi anggota/i });
     await user.click(within(desktopNav).getByRole('button', { name: /Keranjang/i }));
@@ -724,7 +730,7 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+    await user.click(await screen.findByRole('button', { name: /Anggota · No\. Anggota 10293/i }));
 
     // Blocked at WhatsApp onboarding gate (catalog must not render yet)
     expect(

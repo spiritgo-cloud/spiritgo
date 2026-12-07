@@ -13,7 +13,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · No\. Anggota 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Data Anggota/i }));
 
@@ -43,7 +43,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     await user.click(within(rinaMenu1).getByRole('menuitem', { name: /Reset PIN/i }));
 
     const resetDialog = await screen.findByRole('dialog');
-    expect(within(resetDialog).getByText(/Rina Wijaya · NIK 10294/i)).toBeInTheDocument();
+    expect(within(resetDialog).getByText(/Rina Wijaya · No\. Anggota 10294/i)).toBeInTheDocument();
     const pinInput = within(resetDialog).getByLabelText(/PIN \/ Password Baru/i);
     await user.clear(pinInput);
     await user.type(pinInput, 'Spirit@99');
@@ -71,7 +71,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · No\. Anggota 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Pengaturan Toko/i }));
 
@@ -110,7 +110,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · No\. Anggota 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Data Anggota/i }));
 
@@ -212,7 +212,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · No\. Anggota 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Pengaturan Toko/i }));
 
@@ -379,7 +379,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · No\. Anggota 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Pengaturan Toko/i }));
 
@@ -479,7 +479,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
       await screen.findByText(/Contoh data barang & transaksi simulasi berhasil dimuat\./i),
     ).toBeInTheDocument();
 
-    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · No\. Anggota 90001/i }));
     const nextAdminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(nextAdminNav).getByRole('button', { name: /Pengaturan Toko/i }));
     await user.click(screen.getByRole('tab', { name: /Pengaturan Database/i }));
@@ -505,7 +505,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     render(<App />);
 
     // First make an order checkout as Member -> must NEVER appear in staff activity log
-    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+    await user.click(await screen.findByRole('button', { name: /Anggota · No\. Anggota 10293/i }));
     await user.click(
       await screen.findByRole('button', { name: /Masukkan Minyak Goreng Bimoli 2L ke keranjang/i }),
     );
@@ -514,7 +514,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     await user.click(await screen.findByRole('button', { name: /Keluar/i }));
 
     // Log in as Kasir (NIK 90002)
-    await user.click(await screen.findByRole('button', { name: /Kasir · NIK 90002/i }));
+    await user.click(await screen.findByRole('button', { name: /Kasir · No\. Anggota 90002/i }));
     const staffNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
 
     // 1. Kasir cannot access Pengaturan Database, Admin-only identity inputs are locked, but operational settings CAN be saved
@@ -543,7 +543,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     expect(within(memberTable).queryByText('Siti Rahma (Admin)')).not.toBeInTheDocument();
     expect(within(memberTable).queryByText('Kasir Kedua')).not.toBeInTheDocument();
 
-    const searchMemberInput = screen.getByPlaceholderText(/Cari nama, NIK, atau no\. WA/i);
+    const searchMemberInput = screen.getByPlaceholderText(/Cari nama, no\. anggota, atau no\. WA/i);
     await user.type(searchMemberInput, '90001');
     expect(within(memberTable).queryByText('Siti Rahma (Admin)')).not.toBeInTheDocument();
     await user.clear(searchMemberInput);
@@ -608,7 +608,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
 
     const user = userEvent.setup();
     render(<App />);
-    await user.click(await screen.findByRole('button', { name: /Kasir · NIK 90002/i }));
+    await user.click(await screen.findByRole('button', { name: /Kasir · No\. Anggota 90002/i }));
 
     const staffNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(staffNav).getByRole('button', { name: /Pengaturan Toko/i }));
@@ -660,7 +660,7 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
 
     const user = userEvent.setup();
     render(<App />);
-    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+    await user.click(await screen.findByRole('button', { name: /Anggota · No\. Anggota 10293/i }));
 
     expect(
       await screen.findByRole('heading', { name: /Belanja Koperasi Maju Jaya/i }),

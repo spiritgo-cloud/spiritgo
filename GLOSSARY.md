@@ -24,3 +24,7 @@ Konfigurasi operasional harian koperasi (identitas toko, nomor WhatsApp admin ka
 
 **Pengaturan Database**:
 Area informasi mode penyimpanan aktif, ringkasan data tersimpan, dan pemeliharaan atau reset data transaksi serta katalog.
+
+**Nomor Anggota Koperasi**:
+Identitas unik anggota koperasi (disingkat **No. Anggota** pada tabel atau badge sempit) yang digunakan bersama Password untuk masuk ke aplikasi SpiritGo.
+_Avoid_: NIK, Nomor Induk Karyawan, NIK Karyawan

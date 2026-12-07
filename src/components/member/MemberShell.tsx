@@ -77,7 +77,7 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
           <button type="button" onClick={() => setActiveTab('home')} className="text-left">
             <BrandMark
               compact
-              subtitle={user ? `${user.nama_lengkap} · NIK ${user.nik}` : undefined}
+              subtitle={user ? `${user.nama_lengkap} · No. Anggota ${user.nik}` : undefined}
             />
           </button>
 

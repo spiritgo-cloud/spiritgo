@@ -72,7 +72,7 @@ export function ActivityLogsView() {
             aria-label="Cari aktivitas di log"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari pelaku, NIK, kode barang, atau deskripsi aktivitas"
+            placeholder="Cari pelaku, no. anggota, kode barang, atau deskripsi aktivitas"
             className="min-h-[40px] w-full rounded-lg border border-hairline bg-fog pl-10 pr-3 text-sm text-graphite focus:border-ember-orange focus:bg-paper-white"
           />
         </div>
@@ -134,7 +134,7 @@ export function ActivityLogsView() {
                   <td className="py-3 pr-3">
                     <div className="text-xs font-semibold text-graphite">{log.actor_name}</div>
                     <div className="text-xs font-medium text-[#737373] tabular-nums">
-                      NIK {log.actor_nik}
+                      No. Anggota {log.actor_nik}
                     </div>
                   </td>
                   <td className="py-3 pr-3">

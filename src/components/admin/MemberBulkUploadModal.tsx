@@ -137,10 +137,10 @@ export function MemberBulkUploadModal({
             <p className="mt-1 text-xs font-medium text-[#595959]">
               Unggah file <code className="font-mono">.xlsx</code>,{' '}
               <code className="font-mono">.xls</code>, atau <code className="font-mono">.csv</code>{' '}
-              dengan kolom <code className="font-mono">nik</code>,{' '}
+              dengan kolom <code className="font-mono">nomor_anggota</code>,{' '}
               <code className="font-mono">nama_lengkap</code>,{' '}
               <code className="font-mono">no_wa</code>, <code className="font-mono">role</code>, dan{' '}
-              <code className="font-mono">password</code>. NIK yang sudah terdaftar otomatis
+              <code className="font-mono">password</code>. No. Anggota yang sudah terdaftar otomatis
               dilewati.
             </p>
           </div>
@@ -234,7 +234,7 @@ export function MemberBulkUploadModal({
                   {importResult.created} Berhasil Ditambahkan
                 </span>
                 <span className="rounded-lg bg-[#fff6e5] px-3 py-1.5 text-amber tabular-nums">
-                  {importResult.skipped} Dilewati (NIK Terdaftar)
+                  {importResult.skipped} Dilewati (No. Anggota Terdaftar)
                 </span>
                 {importResult.failed.length > 0 && (
                   <span className="rounded-lg bg-[#ffecef] px-3 py-1.5 text-alert-red tabular-nums">
@@ -256,7 +256,8 @@ export function MemberBulkUploadModal({
                   <ul className="list-disc space-y-1 pl-4 text-[#595959]">
                     {importResult.failed.map((item) => (
                       <li key={`${item.rowIndex}-${item.nik}`} className="tabular-nums">
-                        Baris {item.rowIndex} · NIK {item.nik} ({item.nama_lengkap}): {item.error}
+                        Baris {item.rowIndex} · No. Anggota {item.nik} ({item.nama_lengkap}):{' '}
+                        {item.error}
                       </li>
                     ))}
                   </ul>
@@ -277,7 +278,7 @@ export function MemberBulkUploadModal({
                     {summary.createCount} Baru
                   </span>
                   <span className="rounded-lg bg-[#fff6e5] px-3 py-1 text-amber tabular-nums">
-                    {summary.skipCount} Dilewati (NIK Terdaftar)
+                    {summary.skipCount} Dilewati (No. Anggota Terdaftar)
                   </span>
                   <span className="rounded-lg bg-[#ffecef] px-3 py-1 text-alert-red tabular-nums">
                     {summary.invalidCount} Error
@@ -291,7 +292,7 @@ export function MemberBulkUploadModal({
                     <tr className="border-b border-hairline font-semibold">
                       <th className="px-3 py-2.5">Baris</th>
                       <th className="px-3 py-2.5">Status</th>
-                      <th className="px-3 py-2.5">NIK</th>
+                      <th className="px-3 py-2.5">No. Anggota</th>
                       <th className="px-3 py-2.5">Nama Lengkap</th>
                       <th className="px-3 py-2.5">No. WhatsApp</th>
                       <th className="px-3 py-2.5">Peran</th>
@@ -340,7 +341,9 @@ export function MemberBulkUploadModal({
                             <span className="text-[#595959]">Siap ditambahkan</span>
                           )}
                           {row.action === 'skip' && (
-                            <span className="font-medium text-amber">NIK sudah terdaftar</span>
+                            <span className="font-medium text-amber">
+                              No. Anggota sudah terdaftar
+                            </span>
                           )}
                           {row.action === 'invalid' && (
                             <span className="font-medium text-alert-red">{row.error}</span>

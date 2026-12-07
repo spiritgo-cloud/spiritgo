@@ -183,7 +183,7 @@ export function ProfileView() {
             <div className="space-y-2.5 rounded-xl border border-hairline bg-paper-white p-4 text-sm">
               <div className="flex items-center justify-between py-1">
                 <span className="flex items-center gap-2 text-[#595959]">
-                  <User className="h-4 w-4 shrink-0" /> NIK Karyawan
+                  <User className="h-4 w-4 shrink-0" /> Nomor Anggota Koperasi
                 </span>
                 <strong className="font-semibold text-graphite tabular-nums">{user.nik}</strong>
               </div>

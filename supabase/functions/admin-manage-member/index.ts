@@ -134,11 +134,11 @@ function validateMemberProfileInputs(
   cleanWa: string,
 ): string | null {
   if (cleanNik.length < 2 || cleanNik.length > 50) {
-    return 'NIK harus terdiri dari 2–50 karakter.';
+    return 'Nomor Anggota harus terdiri dari 2–50 karakter.';
   }
   const emailLocal = cleanNik.toLowerCase().replace(/[^a-z0-9._-]/g, '');
   if (emailLocal.length < 2) {
-    return 'NIK harus mengandung minimal 2 huruf atau angka valid.';
+    return 'Nomor Anggota harus mengandung minimal 2 huruf atau angka valid.';
   }
   if (cleanName.length < 2 || cleanName.length > 120) {
     return 'Nama lengkap harus terdiri dari 2–120 karakter.';
@@ -376,7 +376,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (dupNik) {
         return jsonResponse(
-          { error: `NIK ${cleanNik} sudah dipakai anggota lain.` },
+          { error: `Nomor Anggota ${cleanNik} sudah dipakai anggota lain.` },
           400,
           corsHeaders,
         );

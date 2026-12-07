@@ -99,7 +99,7 @@ export function buildMemberPreviewRows(
         buildRow('invalid', {
           nik: `(Baris ${rowIndex})`,
           nama_lengkap: nama_lengkap || '-',
-          error: 'Kolom NIK wajib diisi.',
+          error: 'Kolom Nomor Anggota wajib diisi.',
         }),
       );
       return;
@@ -119,7 +119,7 @@ export function buildMemberPreviewRows(
     if (seenNiksInFile.has(nikLower)) {
       result.push(
         buildRow('invalid', {
-          error: `NIK ${nik} duplikat di dalam file.`,
+          error: `Nomor Anggota ${nik} duplikat di dalam file.`,
         }),
       );
       return;
@@ -207,14 +207,14 @@ export async function parseMemberSpreadsheetFile(
 function buildMemberTemplateWorkbook(XLSX: typeof import('xlsx')) {
   const sampleRows = [
     {
-      nik: '10295',
+      nomor_anggota: '10295',
       nama_lengkap: 'Dewi Lestari',
       no_wa: '081234567890',
       role: 'anggota',
       password: DEFAULT_INITIAL_PASSWORD,
     },
     {
-      nik: '90002',
+      nomor_anggota: '90002',
       nama_lengkap: 'Andi Kasir',
       no_wa: '6281398765432',
       role: 'kasir',
@@ -223,7 +223,7 @@ function buildMemberTemplateWorkbook(XLSX: typeof import('xlsx')) {
   ];
 
   const ws = XLSX.utils.json_to_sheet(sampleRows, {
-    header: ['nik', 'nama_lengkap', 'no_wa', 'role', 'password'],
+    header: ['nomor_anggota', 'nama_lengkap', 'no_wa', 'role', 'password'],
   });
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Anggota');

@@ -13,7 +13,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · No\. Anggota 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Master Katalog/i }));
 
@@ -82,7 +82,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · No\. Anggota 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Master Katalog/i }));
 
@@ -147,7 +147,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · No\. Anggota 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     expect(
       within(adminNav).queryByRole('button', { name: /Import Stok/i }),
@@ -213,7 +213,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · No\. Anggota 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Master Katalog/i }));
     await user.click(await screen.findByRole('tab', { name: /^Import Stok$/i }));
@@ -338,7 +338,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Kasir · NIK 90002/i }));
+    await user.click(await screen.findByRole('button', { name: /Kasir · No\. Anggota 90002/i }));
     const staffNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(staffNav).getByRole('button', { name: /Master Katalog/i }));
 
@@ -393,7 +393,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · No\. Anggota 90001/i }));
     const adminNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav).getByRole('button', { name: /Master Katalog/i }));
 
@@ -426,7 +426,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
 
     // Switch to Member account: product appears first in Semua + Standar with Hemat 20%
     await user.click(screen.getByRole('button', { name: /Keluar/i }));
-    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+    await user.click(await screen.findByRole('button', { name: /Anggota · No\. Anggota 10293/i }));
 
     const memberGrid = await screen.findByRole('region', { name: /Daftar produk koperasi/i });
     await waitFor(() => {
@@ -442,7 +442,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
     await user.click(within(memberNav).getByRole('button', { name: /Profil/i }));
     await user.click(await screen.findByRole('button', { name: /Keluar/i }));
 
-    await user.click(await screen.findByRole('button', { name: /Admin · NIK 90001/i }));
+    await user.click(await screen.findByRole('button', { name: /Admin · No\. Anggota 90001/i }));
     const adminNav2 = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
     await user.click(within(adminNav2).getByRole('button', { name: /Master Katalog/i }));
 
@@ -464,7 +464,7 @@ describe('SpiritGo admin catalog & POS import UI flows (Seam D)', () => {
 
     // Verify member catalog returns product to normal position without Hemat %
     await user.click(screen.getByRole('button', { name: /Keluar/i }));
-    await user.click(await screen.findByRole('button', { name: /Anggota · NIK 10293/i }));
+    await user.click(await screen.findByRole('button', { name: /Anggota · No\. Anggota 10293/i }));
 
     const memberGridAfter = await screen.findByRole('region', { name: /Daftar produk koperasi/i });
     await waitFor(() => {

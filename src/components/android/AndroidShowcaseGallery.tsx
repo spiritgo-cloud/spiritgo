@@ -44,7 +44,7 @@ export function AndroidShowcaseGallery({
               />
               <div className="space-y-2.5 text-left">
                 <div className="rounded-xl bg-fog px-3.5 py-2.5 text-xs font-semibold">
-                  NIK: 10293
+                  No. Anggota: 10293
                 </div>
                 <div className="rounded-xl bg-fog px-3.5 py-2.5 text-xs font-semibold">
                   PIN: ••••••
@@ -55,7 +55,7 @@ export function AndroidShowcaseGallery({
               </div>
             </div>
           </AndroidDeviceFrame>
-          <p className="text-sm font-semibold text-graphite">1. Login Tertutup (NIK)</p>
+          <p className="text-sm font-semibold text-graphite">1. Login Tertutup (No. Anggota)</p>
         </div>
 
         {/* Frame 2: Katalog */}

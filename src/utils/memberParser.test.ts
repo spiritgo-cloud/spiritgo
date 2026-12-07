@@ -118,7 +118,7 @@ describe('memberParser', () => {
     expect(preview[3].error).toMatch(/duplikat/i);
 
     expect(preview[4].action).toBe('invalid');
-    expect(preview[4].error).toMatch(/NIK/i);
+    expect(preview[4].error).toMatch(/Nomor Anggota/i);
 
     expect(preview[5].action).toBe('invalid');
     expect(preview[5].error).toMatch(/Nama/i);
@@ -250,7 +250,13 @@ describe('memberParser', () => {
     const firstSheet = wb.Sheets[wb.SheetNames[0]];
     const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: '' });
     expect(rows.length).toBeGreaterThanOrEqual(2);
-    expect(Object.keys(rows[0])).toEqual(['nik', 'nama_lengkap', 'no_wa', 'role', 'password']);
+    expect(Object.keys(rows[0])).toEqual([
+      'nomor_anggota',
+      'nama_lengkap',
+      'no_wa',
+      'role',
+      'password',
+    ]);
 
     const file = new File([bytes], 'template_anggota_spiritgo.xlsx', {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

@@ -439,7 +439,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                       aria-label="Cari pesanan di arsip"
                       value={archiveSearch}
                       onChange={(e) => setArchiveSearch(e.target.value)}
-                      placeholder="Cari kode order, nama anggota, atau NIK"
+                      placeholder="Cari kode order, nama anggota, atau no. anggota"
                       className="min-h-[40px] w-full rounded-lg bg-fog pl-10 pr-4 text-sm text-graphite focus:border-ember-orange"
                     />
                   </div>

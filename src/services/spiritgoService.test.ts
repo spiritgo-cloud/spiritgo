@@ -67,7 +67,7 @@ describe('spiritgoService auth, member & category boundaries', () => {
         role: 'anggota',
         password: 'Password@1',
       }),
-    ).rejects.toThrow(/nik/i);
+    ).rejects.toThrow(/Nomor Anggota/i);
 
     await expect(
       createMember({

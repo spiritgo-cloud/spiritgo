@@ -236,7 +236,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
   async function handlePhoneCheckout() {
     if (!user) {
       setScreen('login');
-      notify('info', 'Masuk dengan NIK terlebih dahulu untuk checkout.');
+      notify('info', 'Masuk dengan Nomor Anggota terlebih dahulu untuk checkout.');
       return;
     }
     const check = validateCheckoutWindow(settings, Date.now());
@@ -382,7 +382,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                       <form onSubmit={handlePhoneLogin} className="space-y-3.5">
                         <div>
                           <label className="mb-1 block text-xs font-semibold text-graphite">
-                            NIK Anggota
+                            Nomor Anggota Koperasi
                           </label>
                           <input
                             type="text"
@@ -422,7 +422,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                           }}
                           className="min-h-[44px] w-full rounded-xl bg-[#fff1eb] px-4 py-2 text-xs font-semibold text-ember-orange"
                         >
-                          1-Tap Simulasi Masuk: Budi (NIK 10293)
+                          1-Tap Simulasi Masuk: Budi (No. Anggota 10293)
                         </button>
                       )}
                     </div>
@@ -1165,7 +1165,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                 {user.nama_lengkap}
                               </p>
                               <p className="text-xs font-semibold text-[#595959] tabular-nums">
-                                NIK {user.nik} · {user.no_wa}
+                                No. Anggota {user.nik} · {user.no_wa}
                               </p>
                             </div>
                             <button
@@ -1250,7 +1250,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {(
                     [
-                      ['login', '1. Login NIK'],
+                      ['login', '1. Login No. Anggota'],
                       ['home', '2. Beranda Katalog'],
                       ['cart', '3. Keranjang & Checkout'],
                       ['orders', '4. Pesanan (SPG)'],
@@ -1304,7 +1304,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                   </h3>
                   <ul className="mt-2.5 space-y-1.5 text-xs text-[#595959]">
                     <li>• Arsitektur Webapp &amp; Supabase RPC sudah disiapkan</li>
-                    <li>• Login NIK tertutup terintegrasi Auth internal</li>
+                    <li>• Login Nomor Anggota tertutup terintegrasi Auth internal</li>
                     <li>• Notifikasi WhatsApp otomatis via Baileys Outbox siap pakai</li>
                     <li>• Folder ANDROID/ disiapkan setelah Webapp final</li>
                   </ul>

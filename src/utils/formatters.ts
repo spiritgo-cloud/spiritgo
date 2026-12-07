@@ -1423,7 +1423,7 @@ export interface ArchiveExcelRow {
   'Tanggal Masuk (WITA)': string;
   'Bulan Periode': string;
   'Nama Anggota': string;
-  NIK: string;
+  'No. Anggota': string;
   Status: string;
   'Daftar Barang': string;
   Catatan: string;
@@ -1471,7 +1471,7 @@ export function buildArchiveExportRows(orders: Order[]): ArchiveExcelRow[] {
     'Tanggal Masuk (WITA)': formatDateTimeFullWita(order.created_at),
     'Bulan Periode': getOrderWitaPeriodYm(order.created_at),
     'Nama Anggota': sanitizeSpreadsheetCell(order.member_name ?? 'Anggota'),
-    NIK: sanitizeSpreadsheetCell(order.member_nik ?? '-'),
+    'No. Anggota': sanitizeSpreadsheetCell(order.member_nik ?? '-'),
     Status: sanitizeSpreadsheetCell(getOrderStatusMeta(order.status).label),
     'Daftar Barang': sanitizeSpreadsheetCell(
       order.items.map((item) => `${item.qty}x ${item.nama_barang_snapshot}`).join('; '),
@@ -1499,7 +1499,7 @@ export async function buildArchiveExcelWorkbook(
             'Tanggal Masuk (WITA)': '-',
             'Bulan Periode': '-',
             'Nama Anggota': '-',
-            NIK: '-',
+            'No. Anggota': '-',
             Status: '-',
             'Daftar Barang': 'Tidak ada transaksi',
             Catatan: '',

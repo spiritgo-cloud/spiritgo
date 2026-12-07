@@ -75,10 +75,10 @@ export function WhatsappOnboardingGate() {
             </div>
             <h1 className="text-2xl font-semibold text-graphite">Lengkapi Nomor WhatsApp Aktif</h1>
             <p className="text-sm leading-relaxed text-[#595959]">
-              Halo <strong className="font-semibold text-graphite">{user.nama_lengkap}</strong> (NIK{' '}
-              <span className="font-semibold text-graphite tabular-nums">{user.nik}</span>), akun
-              Anda belum memiliki nomor WhatsApp aktif. Nomor ini wajib diisi agar notifikasi saat
-              pesanan siap diambil terkirim otomatis.
+              Halo <strong className="font-semibold text-graphite">{user.nama_lengkap}</strong> (No.
+              Anggota <span className="font-semibold text-graphite tabular-nums">{user.nik}</span>),
+              akun Anda belum memiliki nomor WhatsApp aktif. Nomor ini wajib diisi agar notifikasi
+              saat pesanan siap diambil terkirim otomatis.
             </p>
           </div>
 

@@ -857,11 +857,11 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
           category: 'MEMBER',
           action: 'CREATE_MEMBER',
           targetId: input.nik.trim(),
-          summary: `Menambah akun ${input.nama_lengkap.trim()} (NIK ${input.nik.trim()}, peran ${input.role}).`,
+          summary: `Menambah akun ${input.nama_lengkap.trim()} (No. Anggota ${input.nik.trim()}, peran ${input.role}).`,
         });
         await loadDataForUser(user);
       }
-      notify('success', `Anggota ${input.nama_lengkap} (NIK ${input.nik}) ditambahkan.`);
+      notify('success', `Anggota ${input.nama_lengkap} (No. Anggota ${input.nik}) ditambahkan.`);
     },
     [loadDataForUser, notify, user],
   );
@@ -941,7 +941,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
           category: 'MEMBER',
           action: 'UPDATE_MEMBER',
           targetId: input.nik.trim(),
-          summary: `Mengedit akun ${input.nama_lengkap.trim()} (NIK ${input.nik.trim()}, peran ${input.role}).`,
+          summary: `Mengedit akun ${input.nama_lengkap.trim()} (No. Anggota ${input.nik.trim()}, peran ${input.role}).`,
         });
         const normalizedWa = validateOptionalIndoWaNumber(input.no_wa, 'Nomor WhatsApp');
         const updatedUser =
@@ -971,7 +971,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
           category: 'MEMBER',
           action: 'RESET_MEMBER_PASSWORD',
           targetId: target?.nik ?? userId,
-          summary: `Mereset PIN/password akun ${target?.nama_lengkap ?? userId} (NIK ${target?.nik ?? '-'}).`,
+          summary: `Mereset PIN/password akun ${target?.nama_lengkap ?? userId} (No. Anggota ${target?.nik ?? '-'}).`,
         });
         await loadDataForUser(user);
       }
@@ -989,7 +989,7 @@ export function SpiritGoProvider({ children }: { children: React.ReactNode }) {
           category: 'MEMBER',
           action: 'TOGGLE_MEMBER_ACTIVE',
           targetId: target?.nik ?? userId,
-          summary: `${isActive ? 'Mengaktifkan' : 'Menonaktifkan'} akun ${target?.nama_lengkap ?? userId} (NIK ${target?.nik ?? '-'}).`,
+          summary: `${isActive ? 'Mengaktifkan' : 'Menonaktifkan'} akun ${target?.nama_lengkap ?? userId} (No. Anggota ${target?.nik ?? '-'}).`,
         });
         await loadDataForUser(user);
       }

@@ -70,7 +70,7 @@ export function AdminShell({
           <div className="rounded-xl border border-hairline bg-paper-white px-4 py-3 text-xs">
             <div className="font-semibold text-graphite">{user?.nama_lengkap}</div>
             <div className="mt-0.5 flex items-center justify-between text-[#737373]">
-              <span className="tabular-nums">NIK {user?.nik}</span>
+              <span className="tabular-nums">No. Anggota {user?.nik}</span>
               <span className="font-medium text-[#595959]">{roleTitle}</span>
             </div>
           </div>

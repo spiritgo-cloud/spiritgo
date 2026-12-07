@@ -109,7 +109,7 @@ export function OrderQueueRow({
 
           <p className="truncate text-xs text-[#595959] tabular-nums">
             <span className="font-semibold text-graphite">{order.member_name ?? 'Anggota'}</span>
-            {' · '}NIK {order.member_nik ?? '-'}
+            {' · '}No. Anggota {order.member_nik ?? '-'}
             {' · '}
             {readOnly
               ? formatDateTimeFullWita(order.created_at)

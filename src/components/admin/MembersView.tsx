@@ -172,8 +172,8 @@ export function MembersView() {
             className="text-[28px]"
           />
           <p className="mt-1 text-sm text-[#595959]">
-            Kelola data karyawan, edit profil/peran, reset PIN/password, atau aktif/nonaktifkan akun
-            tanpa menghapus riwayat transaksi.
+            Kelola data anggota koperasi, edit profil/peran, reset PIN/password, atau
+            aktif/nonaktifkan akun tanpa menghapus riwayat transaksi.
           </p>
         </div>
 
@@ -217,7 +217,7 @@ export function MembersView() {
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Cari nama, NIK, atau no. WA"
+          placeholder="Cari nama, no. anggota, atau no. WA"
           className="min-h-[40px] w-full rounded-lg bg-fog pl-10 pr-4 text-sm text-graphite"
         />
       </div>
@@ -226,7 +226,7 @@ export function MembersView() {
         <table className="w-full min-w-[680px] text-left text-sm">
           <thead>
             <tr className="border-b border-hairline text-xs font-semibold text-[#737373]">
-              <th className="py-3 pr-3">NIK</th>
+              <th className="py-3 pr-3">No. Anggota</th>
               <th className="py-3 pr-3">Nama Lengkap</th>
               <th className="py-3 pr-3">No. WhatsApp</th>
               <th className="py-3 pr-3">Peran</th>
@@ -406,7 +406,7 @@ export function MembersView() {
                   htmlFor="member-nik"
                   className="mb-1 block text-xs font-semibold text-graphite"
                 >
-                  NIK / No. Anggota
+                  Nomor Anggota Koperasi
                 </label>
                 <input
                   id="member-nik"
@@ -537,7 +537,7 @@ export function MembersView() {
                   Reset Password / PIN
                 </h2>
                 <p className="text-xs font-medium text-[#595959]">
-                  {resetTarget.nama_lengkap} · NIK {resetTarget.nik}
+                  {resetTarget.nama_lengkap} · No. Anggota {resetTarget.nik}
                 </p>
               </div>
               <button

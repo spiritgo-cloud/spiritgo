@@ -62,3 +62,35 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Running text (marquee) untuk Banner Pengumuman Katalog Anggota */
+@keyframes spiritgo-marquee {
+  0% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(-100%);
+  }
+}
+
+.spiritgo-marquee-track {
+  display: inline-block;
+  min-width: 100%;
+  white-space: nowrap;
+  padding-left: 1rem;
+  animation: spiritgo-marquee 18s linear infinite;
+  will-change: transform;
+}
+
+.spiritgo-marquee-container:hover .spiritgo-marquee-track,
+.spiritgo-marquee-container:focus-within .spiritgo-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spiritgo-marquee-track {
+    animation: none;
+    white-space: normal;
+    padding-left: 0;
+  }
+}

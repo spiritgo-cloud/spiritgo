@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Minus, Plus, Search, SlidersHorizontal, Store, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Megaphone,
+  Minus,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Store,
+  X,
+} from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { Product } from '../../types/spiritgo';
 import {
@@ -213,9 +222,15 @@ export function CatalogView({
       {settings.store_announcement?.trim() && (
         <div
           role="status"
-          className="rounded-xl border border-[#f5dca8] bg-[#fff6e5] px-4 py-2.5 text-xs font-medium text-[#945300]"
+          className="spiritgo-marquee-container flex items-center gap-2.5 overflow-hidden rounded-xl border border-[#f5dca8] bg-[#fff6e5] px-4 py-2.5 text-xs font-medium text-[#945300]"
         >
-          {settings.store_announcement.trim()}
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#ffebcc] px-2 py-0.5 font-semibold text-[#945300]">
+            <Megaphone className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Info</span>
+          </span>
+          <div className="min-w-0 flex-1 overflow-hidden">
+            <span className="spiritgo-marquee-track">{settings.store_announcement.trim()}</span>
+          </div>
         </div>
       )}
 

@@ -53,6 +53,11 @@ export function CatalogView({
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<SortMode>('default');
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
+  const [marqueeDone, setMarqueeDone] = useState(false);
+
+  useEffect(() => {
+    setMarqueeDone(false);
+  }, [settings.store_announcement]);
 
   function selectCategory(categoryId: string) {
     setSelectedCategoryId(categoryId);
@@ -229,7 +234,14 @@ export function CatalogView({
             <span>Info</span>
           </span>
           <div className="min-w-0 flex-1 overflow-hidden">
-            <span className="spiritgo-marquee-track">{settings.store_announcement.trim()}</span>
+            <span
+              className={
+                marqueeDone ? 'block break-words leading-relaxed' : 'spiritgo-marquee-track'
+              }
+              onAnimationEnd={() => setMarqueeDone(true)}
+            >
+              {settings.store_announcement.trim()}
+            </span>
           </div>
         </div>
       )}

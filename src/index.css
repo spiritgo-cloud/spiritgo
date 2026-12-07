@@ -80,7 +80,7 @@
   min-width: 100%;
   white-space: nowrap;
   padding-left: 1rem;
-  animation: spiritgo-marquee 15s linear infinite;
+  animation: spiritgo-marquee 15s linear 1;
   will-change: transform;
 }
 

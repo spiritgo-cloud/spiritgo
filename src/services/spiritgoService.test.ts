@@ -10,6 +10,7 @@ import {
   createMember,
   deleteCategory,
   fetchBootstrapData,
+  fetchWaOutboxLogs,
   getCurrentSessionUser,
   loginWithNik,
   logoutUser,
@@ -575,5 +576,83 @@ describe('spiritgoService auth, member & category boundaries', () => {
 
     const budiAgain = await updateOwnWhatsapp(targetBudi, '0819-9999-0000', '123456');
     expect(budiAgain.no_wa).toBe('6281999990000');
+  });
+
+  it('queries WA outbox logs by WITA period, status tab, and 30/page pagination for staff only', async () => {
+    const budi = await loginWithNik('10293', '123456');
+    const kasir = await loginWithNik('90002', 'kasir123');
+
+    const sim = loadSimState();
+    sim.waOutbox = Array.from({ length: 34 }, (_, idx) => ({
+      id: `outbox-nov-${idx}`,
+      order_id: 'ord-init-1',
+      event_type: 'READY_NOTIFY_MEMBER' as const,
+      target_user_id: budi.id,
+      target_phone: '6281234567890',
+      payload: { order_code: `SPG-11${String(idx).padStart(5, '0')}` },
+      status: idx < 2 ? ('SKIPPED' as const) : ('SENT' as const),
+      attempts: 1,
+      max_attempts: 3,
+      last_error: null,
+      scheduled_at: `2026-11-10T0${idx % 9}:00:00Z`,
+      sent_at: idx < 2 ? null : `2026-11-10T0${idx % 9}:01:00Z`,
+      created_at: `2026-11-${String((idx % 20) + 1).padStart(2, '0')}T03:00:00Z`,
+      updated_at: `2026-11-${String((idx % 20) + 1).padStart(2, '0')}T03:01:00Z`,
+    }));
+    sim.waOutbox.unshift({
+      id: 'outbox-dec-fail',
+      order_id: 'ord-init-2',
+      event_type: 'CHECKOUT_NOTIFY_ADMIN',
+      target_user_id: null,
+      target_phone: '6287771998277',
+      payload: { order_code: 'SPG-1200001' },
+      status: 'FAILED',
+      attempts: 3,
+      max_attempts: 3,
+      last_error: 'Timeout',
+      scheduled_at: '2026-12-03T01:00:00Z',
+      sent_at: null,
+      created_at: '2026-12-03T01:00:00Z',
+      updated_at: '2026-12-03T01:00:00Z',
+    });
+    saveSimState(sim);
+
+    await expect(
+      fetchWaOutboxLogs(budi, { year: '2026', month: '11', statusTab: 'ALL', page: 1 }),
+    ).rejects.toThrow(/Admin atau Kasir/i);
+
+    const novPage1 = await fetchWaOutboxLogs(kasir, {
+      year: '2026',
+      month: '11',
+      statusTab: 'ALL',
+      page: 1,
+    });
+    expect(novPage1.items).toHaveLength(30);
+    expect(novPage1.totalCount).toBe(34);
+    expect(novPage1.totalPages).toBe(2);
+    expect(novPage1.summary).toEqual({
+      all: 34,
+      queued: 0,
+      sent: 32,
+      failed: 0,
+      skipped: 2,
+    });
+
+    const novSkipped = await fetchWaOutboxLogs(kasir, {
+      year: '2026',
+      month: '11',
+      statusTab: 'SKIPPED',
+      page: 1,
+    });
+    expect(novSkipped.items).toHaveLength(2);
+    expect(novSkipped.totalCount).toBe(2);
+
+    const novPage2 = await fetchWaOutboxLogs(kasir, {
+      year: '2026',
+      month: '11',
+      statusTab: 'ALL',
+      page: 2,
+    });
+    expect(novPage2.items).toHaveLength(4);
   });
 });

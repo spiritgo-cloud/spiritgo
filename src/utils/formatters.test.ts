@@ -43,6 +43,12 @@ import {
   formatAuto62PhoneInput,
   getWaChangeEligibility,
   WA_CHANGE_COOLDOWN_DAYS,
+  WA_OUTBOX_PAGE_SIZE,
+  filterWaOutboxItems,
+  getWitaPeriodOptions,
+  getWitaPeriodRangeIso,
+  paginateWaOutboxItems,
+  summarizeWaOutbox,
   validateCheckoutEligibility,
   validateCheckoutWindow,
   validatePasswordPolicy,
@@ -1268,5 +1274,103 @@ describe('formatters', () => {
         nowMs,
       }).allowed,
     ).toBe(true);
+  });
+
+  it('computes WITA period options, ISO bounds, status summaries (all 5 DB statuses), filters, and 30/page pagination', () => {
+    const mk = (id: string, status: WaOutboxItem['status'], createdAt: string): WaOutboxItem => ({
+      id,
+      order_id: `ord-${id}`,
+      event_type: 'READY_NOTIFY_MEMBER',
+      target_user_id: null,
+      target_phone: '6281234567890',
+      payload: { order_code: `SPG-${id}` },
+      status,
+      attempts: 0,
+      max_attempts: 3,
+      scheduled_at: createdAt,
+      created_at: createdAt,
+    });
+
+    // 2026-11-30T16:30:00Z = 2026-12-01 00:30 WITA -> must belong to 2026-12
+    const boundaryDecItem = mk('dec-boundary', 'PENDING', '2026-11-30T16:30:00Z');
+    const decItems: WaOutboxItem[] = [
+      boundaryDecItem,
+      mk('dec-proc', 'PROCESSING', '2026-12-02T01:00:00Z'),
+      mk('dec-sent', 'SENT', '2026-12-03T01:00:00Z'),
+      mk('dec-fail', 'FAILED', '2026-12-04T01:00:00Z'),
+      mk('dec-skip', 'SKIPPED', '2026-12-05T01:00:00Z'),
+    ];
+    const novItems: WaOutboxItem[] = Array.from({ length: 35 }, (_, idx) =>
+      mk(
+        `nov-${String(idx + 1).padStart(2, '0')}`,
+        idx % 2 === 0 ? 'SENT' : 'FAILED',
+        `2026-11-${String((idx % 28) + 1).padStart(2, '0')}T02:00:00Z`,
+      ),
+    );
+    const allItems = [...decItems, ...novItems];
+
+    const periods = getWitaPeriodOptions(allItems);
+    expect(periods.years).toEqual(['2026']);
+    expect(periods.monthsByYear['2026']).toEqual(['12', '11']);
+    expect(periods.defaultYear).toBe('2026');
+    expect(periods.defaultMonth).toBe('12');
+
+    expect(getWitaPeriodRangeIso('2026', '12')).toEqual({
+      startIso: '2026-12-01T00:00:00+08:00',
+      endIso: '2027-01-01T00:00:00+08:00',
+    });
+    expect(getWitaPeriodRangeIso('2026', 'ALL')).toEqual({
+      startIso: '2026-01-01T00:00:00+08:00',
+      endIso: '2027-01-01T00:00:00+08:00',
+    });
+    expect(getWitaPeriodRangeIso('invalid', '12')).toBeNull();
+
+    const decAll = filterWaOutboxItems(allItems, {
+      year: '2026',
+      month: '12',
+      statusTab: 'ALL',
+    });
+    expect(decAll.map((i) => i.id)).toEqual([
+      'dec-skip',
+      'dec-fail',
+      'dec-sent',
+      'dec-proc',
+      'dec-boundary',
+    ]);
+    expect(summarizeWaOutbox(decAll)).toEqual({
+      all: 5,
+      queued: 2,
+      sent: 1,
+      failed: 1,
+      skipped: 1,
+    });
+
+    expect(
+      filterWaOutboxItems(allItems, { year: '2026', month: '12', statusTab: 'QUEUED' }).map(
+        (i) => i.id,
+      ),
+    ).toEqual(['dec-proc', 'dec-boundary']);
+    expect(
+      filterWaOutboxItems(allItems, { year: '2026', month: '12', statusTab: 'SKIPPED' }).map(
+        (i) => i.id,
+      ),
+    ).toEqual(['dec-skip']);
+
+    // 30 items per page pagination
+    expect(WA_OUTBOX_PAGE_SIZE).toBe(30);
+    const novAll = filterWaOutboxItems(allItems, {
+      year: '2026',
+      month: '11',
+      statusTab: 'ALL',
+    });
+    const page1 = paginateWaOutboxItems(novAll, 1, WA_OUTBOX_PAGE_SIZE);
+    expect(page1.items).toHaveLength(30);
+    expect(page1.totalCount).toBe(35);
+    expect(page1.totalPages).toBe(2);
+    expect(page1.page).toBe(1);
+
+    const page2 = paginateWaOutboxItems(novAll, 2, WA_OUTBOX_PAGE_SIZE);
+    expect(page2.items).toHaveLength(5);
+    expect(page2.page).toBe(2);
   });
 });

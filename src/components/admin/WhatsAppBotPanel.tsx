@@ -1,34 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
-import {
-  CheckCircle2,
-  Clock,
-  MessageSquare,
-  QrCode,
-  RefreshCw,
-  RotateCcw,
-  Wifi,
-  WifiOff,
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { MessageSquare, QrCode, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { WaSpeedPreset } from '../../types/spiritgo';
-import {
-  formatDateTimeShort,
-  getWaBridgeConnectionMeta,
-  getWaOutboxStatusMeta,
-} from '../../utils/formatters';
+import { formatDateTimeShort, getWaBridgeConnectionMeta } from '../../utils/formatters';
+import { WaOutboxLogSection } from './WaOutboxLogSection';
 
 export function WhatsAppBotPanel() {
-  const {
-    orders,
-    settings,
-    waOutbox,
-    waBridgeStatus,
-    saveSettings,
-    retryWaOutbox,
-    requestWaBridgeLogout,
-    notify,
-  } = useSpiritGo();
+  const { settings, waBridgeStatus, saveSettings, requestWaBridgeLogout, notify } = useSpiritGo();
 
   const [autoCheckoutKasir, setAutoCheckoutKasir] = useState(
     settings.wa_auto_checkout_kasir ?? true,
@@ -51,7 +30,6 @@ export function WhatsAppBotPanel() {
   );
   const [savingConfig, setSavingConfig] = useState(false);
   const [requestingLogout, setRequestingLogout] = useState(false);
-  const [retryingId, setRetryingId] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -105,22 +83,6 @@ export function WhatsAppBotPanel() {
   const bridgeOnline = connMeta.online;
   const isWaitingQr = connMeta.waitingQr;
 
-  const orderById = useMemo(() => new Map(orders.map((o) => [o.id, o])), [orders]);
-
-  const outboxStats = useMemo(() => {
-    let pending = 0;
-    let sent = 0;
-    let failed = 0;
-    for (const item of waOutbox) {
-      if (item.status === 'PENDING' || item.status === 'PROCESSING') pending += 1;
-      else if (item.status === 'SENT') sent += 1;
-      else if (item.status === 'FAILED') failed += 1;
-    }
-    return { pending, sent, failed };
-  }, [waOutbox]);
-
-  const recentLogs = useMemo(() => waOutbox.slice(0, 20), [waOutbox]);
-
   async function handleSaveWaConfig() {
     setSavingConfig(true);
     try {
@@ -148,17 +110,6 @@ export function WhatsAppBotPanel() {
       notify('error', (err as Error).message || 'Gagal mengirim perintah reset sesi.');
     } finally {
       setRequestingLogout(false);
-    }
-  }
-
-  async function handleRetry(outboxId: string) {
-    setRetryingId(outboxId);
-    try {
-      await retryWaOutbox(outboxId);
-    } catch (err) {
-      notify('error', (err as Error).message || 'Gagal mengirim ulang pesan WA.');
-    } finally {
-      setRetryingId(null);
     }
   }
 
@@ -418,124 +369,8 @@ export function WhatsAppBotPanel() {
         </section>
       </div>
 
-      {/* Kanan: Ringkasan Antrean & Log 20 Kiriman Terakhir */}
-      <div className="space-y-4 lg:col-span-7">
-        <div className="grid grid-cols-3 gap-3">
-          <div className="rounded-xl border border-hairline bg-paper-white p-4">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#595959]">
-              <Clock className="h-3.5 w-3.5 text-ember-orange" />
-              <span>Antre</span>
-            </div>
-            <div className="mt-1.5 text-2xl font-semibold text-graphite tabular-nums">
-              {outboxStats.pending}
-            </div>
-          </div>
-          <div className="rounded-xl border border-hairline bg-paper-white p-4">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#595959]">
-              <CheckCircle2 className="h-3.5 w-3.5 text-verdant-green" />
-              <span>Terkirim</span>
-            </div>
-            <div className="mt-1.5 text-2xl font-semibold text-verdant-green tabular-nums">
-              {outboxStats.sent}
-            </div>
-          </div>
-          <div className="rounded-xl border border-hairline bg-paper-white p-4">
-            <div className="text-xs font-semibold text-[#595959]">Gagal</div>
-            <div className="mt-1.5 text-2xl font-semibold text-alert-red tabular-nums">
-              {outboxStats.failed}
-            </div>
-          </div>
-        </div>
-
-        <section
-          aria-label="Log Antrean WhatsApp Terakhir"
-          className="space-y-3 rounded-2xl border border-hairline bg-paper-white p-5"
-        >
-          <div>
-            <h2 className="text-base font-semibold text-graphite">
-              Log Antrean WhatsApp (20 Terakhir)
-            </h2>
-            <p className="mt-0.5 text-xs text-[#595959]">
-              Pesan gagal atau nomor kosong bisa diperbaiki di Data Anggota lalu dikirim ulang dari
-              sini.
-            </p>
-          </div>
-
-          {recentLogs.length === 0 ? (
-            <div className="rounded-xl bg-fog px-4 py-8 text-center text-xs text-[#595959]">
-              Belum ada antrean pengiriman WhatsApp.
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {recentLogs.map((item) => {
-                const statusMeta = getWaOutboxStatusMeta(item);
-                const linkedOrder = orderById.get(item.order_id);
-                const orderCode = linkedOrder?.order_code ?? item.payload.order_code ?? 'Order';
-                const orderIsFinal =
-                  linkedOrder !== undefined &&
-                  ['SELESAI', 'DIBATALKAN', 'KADALUARSA'].includes(linkedOrder.status);
-                const canRetryRow =
-                  statusMeta.canRetry &&
-                  (!orderIsFinal ||
-                    item.event_type === 'CANCELLED_NOTIFY_MEMBER' ||
-                    item.event_type === 'EXPIRED_NOTIFY_MEMBER');
-                const eventLabel =
-                  item.event_type === 'CHECKOUT_NOTIFY_ADMIN'
-                    ? 'Checkout → WA Kasir'
-                    : item.event_type === 'CANCELLED_NOTIFY_MEMBER'
-                      ? 'Dibatalkan → WA Anggota'
-                      : item.event_type === 'EXPIRED_NOTIFY_MEMBER'
-                        ? 'Kadaluarsa → WA Anggota'
-                        : 'Siap Diambil → WA Anggota';
-
-                return (
-                  <div
-                    key={item.id}
-                    className="flex flex-col justify-between gap-2 rounded-xl border border-hairline bg-fog px-4 py-3 sm:flex-row sm:items-center"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-graphite tabular-nums">
-                          {orderCode}
-                        </span>
-                        <span className="text-xs font-medium text-[#595959]">{eventLabel}</span>
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-xs font-semibold tabular-nums ${statusMeta.pillClass}`}
-                        >
-                          <span
-                            className="h-1.5 w-1.5 rounded-full"
-                            style={{ backgroundColor: statusMeta.dotColor }}
-                          />
-                          {statusMeta.label}
-                        </span>
-                      </div>
-                      <p className="truncate text-xs text-[#595959] tabular-nums">
-                        Tujuan: {item.target_phone || '(belum ada nomor)'} · Dibuat{' '}
-                        {formatDateTimeShort(item.created_at)}
-                      </p>
-                      {item.last_error && (
-                        <p className="text-xs font-medium text-alert-red">{item.last_error}</p>
-                      )}
-                    </div>
-
-                    {canRetryRow && (
-                      <button
-                        type="button"
-                        disabled={retryingId === item.id}
-                        onClick={() => void handleRetry(item.id)}
-                        className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-[#f3b6bf] bg-paper-white px-3 py-1.5 text-xs font-semibold text-[#d90429] transition-colors hover:bg-[#ffecef] disabled:opacity-50"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        <span>{retryingId === item.id ? 'Mengantre...' : 'Kirim Ulang'}</span>
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      </div>
+      {/* Kanan: Ringkasan, Filter Bulan/Tahun, Multi-Tab Status & Paginasi Log */}
+      <WaOutboxLogSection />
     </div>
   );
 }

@@ -649,6 +649,110 @@ describe('SpiritGo admin members and settings UI flows (Seam D)', () => {
     });
   });
 
+  it('filters WhatsApp outbox logs by WITA Month/Year (defaulting to latest month), 5 status tabs, and 30/page pagination', async () => {
+    const seeded = loadSimState();
+    const nowIso = new Date().toISOString();
+    seeded.waOutbox = [
+      {
+        id: 'ob-dec-queued',
+        order_id: 'ord-dec-10',
+        event_type: 'READY_NOTIFY_MEMBER',
+        target_user_id: 'user-rina',
+        target_phone: '6281377788899',
+        payload: { order_code: 'SPG-1200010' },
+        status: 'PENDING',
+        attempts: 0,
+        max_attempts: 3,
+        last_error: null,
+        scheduled_at: nowIso,
+        sent_at: null,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      {
+        id: 'ob-dec-skipped',
+        order_id: 'ord-dec-11',
+        event_type: 'READY_NOTIFY_MEMBER',
+        target_user_id: 'user-rina',
+        target_phone: '6281377788899',
+        payload: { order_code: 'SPG-1200011' },
+        status: 'SKIPPED',
+        attempts: 0,
+        max_attempts: 3,
+        last_error: 'Order sudah selesai',
+        scheduled_at: nowIso,
+        sent_at: null,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      ...Array.from({ length: 33 }, (_, idx) => ({
+        id: `ob-nov-${idx + 1}`,
+        order_id: `ord-nov-${idx + 1}`,
+        event_type: 'CHECKOUT_NOTIFY_ADMIN' as const,
+        target_user_id: null,
+        target_phone: '6287771998277',
+        payload: { order_code: `SPG-11${String(idx + 1).padStart(5, '0')}` },
+        status: (idx === 0 ? 'FAILED' : 'SENT') as 'FAILED' | 'SENT',
+        attempts: idx === 0 ? 3 : 1,
+        max_attempts: 3,
+        last_error: idx === 0 ? 'Gagal kirim November' : null,
+        scheduled_at: `2026-11-${String((idx % 25) + 1).padStart(2, '0')}T03:00:00Z`,
+        sent_at: idx === 0 ? null : `2026-11-${String((idx % 25) + 1).padStart(2, '0')}T03:01:00Z`,
+        created_at: `2026-11-${String((idx % 25) + 1).padStart(2, '0')}T03:00:00Z`,
+        updated_at: `2026-11-${String((idx % 25) + 1).padStart(2, '0')}T03:01:00Z`,
+      })),
+    ];
+    saveSimState(seeded);
+
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /Kasir · No\. Anggota 90002/i }));
+    const staffNav = await screen.findByRole('navigation', { name: /Menu Admin Kasir/i });
+    await user.click(within(staffNav).getByRole('button', { name: /Pengaturan Toko/i }));
+    await user.click(screen.getByRole('tab', { name: /WhatsApp Otomatis/i }));
+
+    const logRegion = await screen.findByRole('region', { name: /Log Antrean WhatsApp Terakhir/i });
+
+    // Opsi 1: defaults to latest WITA period (2026 / 12) and "Semua" status tab
+    const yearSelect = within(logRegion).getByLabelText(
+      /Filter tahun log WhatsApp/i,
+    ) as HTMLSelectElement;
+    const monthSelect = within(logRegion).getByLabelText(
+      /Filter bulan log WhatsApp/i,
+    ) as HTMLSelectElement;
+    expect(yearSelect.value).toBe('2026');
+    expect(monthSelect.value).toBe('12');
+    expect(within(logRegion).getByText('SPG-1200010')).toBeInTheDocument();
+    expect(within(logRegion).getByText('SPG-1200011')).toBeInTheDocument();
+    expect(within(logRegion).queryByText('SPG-1100001')).not.toBeInTheDocument();
+
+    // Multi-tab status: 5 tabs (Semua, Antre, Terkirim, Gagal, Dilewati)
+    const statusTablist = within(logRegion).getByRole('tablist', {
+      name: /Filter status log antrean WhatsApp/i,
+    });
+    expect(within(statusTablist).getByRole('tab', { name: /Semua \(2\)/i })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.click(within(statusTablist).getByRole('tab', { name: /Dilewati \(1\)/i }));
+    expect(within(logRegion).getByText('SPG-1200011')).toBeInTheDocument();
+    expect(within(logRegion).queryByText('SPG-1200010')).not.toBeInTheDocument();
+
+    // Switch to November 2026 -> 33 logs -> paginated per 30/halaman
+    await user.selectOptions(monthSelect, '11');
+    await user.click(within(statusTablist).getByRole('tab', { name: /Semua \(33\)/i }));
+    expect(within(logRegion).getByText(/Menampilkan 1–30 dari 33 log/i)).toBeInTheDocument();
+    expect(within(logRegion).getByText(/Halaman 1 \/ 2/i)).toBeInTheDocument();
+
+    await user.click(within(logRegion).getByRole('button', { name: /Halaman log berikutnya/i }));
+    expect(within(logRegion).getByText(/Menampilkan 31–33 dari 33 log/i)).toBeInTheDocument();
+    expect(within(logRegion).getByText('Gagal kirim November')).toBeInTheDocument();
+
+    // Switch status tab to Gagal (1) in November
+    await user.click(within(statusTablist).getByRole('tab', { name: /Gagal \(1\)/i }));
+    expect(within(logRegion).getByText('SPG-1100001')).toBeInTheDocument();
+  });
+
   it('reflects store_name, store_announcement banner, and safe_status stock display on Member Catalog', async () => {
     const seeded = loadSimState();
     seeded.settings.store_name = 'Koperasi Maju Jaya';

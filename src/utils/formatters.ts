@@ -1325,13 +1325,29 @@ export interface ArchivePeriodOptions {
   defaultMonth: string;
 }
 
-/** Menghasilkan daftar Tahun & Bulan arsip dari transaksi yang tersedia (default ke bulan arsip terbaru). */
-export function getArchivePeriodOptions(archivedOrders: Order[]): ArchivePeriodOptions {
+/** Mengecek apakah stempel waktu `created_at` berada dalam filter Tahun/Bulan WITA. */
+export function matchesWitaPeriod(
+  createdAtIso: string,
+  options: { year?: string; month?: string },
+): boolean {
+  const periodYm = getOrderWitaPeriodYm(createdAtIso);
+  if (!options.year || options.year === 'ALL') return true;
+  if (!periodYm.startsWith(`${options.year}-`)) return false;
+  if (options.month && options.month !== 'ALL' && periodYm !== `${options.year}-${options.month}`) {
+    return false;
+  }
+  return true;
+}
+
+/** Menghasilkan daftar Tahun & Bulan WITA dari daftar record bertanggal (default ke bulan terbaru). */
+export function getWitaPeriodOptions(
+  items: ReadonlyArray<{ created_at: string }>,
+): ArchivePeriodOptions {
   const monthsSetByYear = new Map<string, Set<string>>();
   let latestPeriodYm = '';
 
-  for (const order of archivedOrders) {
-    const periodYm = getOrderWitaPeriodYm(order.created_at);
+  for (const item of items) {
+    const periodYm = getOrderWitaPeriodYm(item.created_at);
     if (!periodYm) continue;
     const [year, month] = periodYm.split('-');
     if (!year || !month) continue;
@@ -1361,23 +1377,42 @@ export function getArchivePeriodOptions(archivedOrders: Order[]): ArchivePeriodO
   };
 }
 
+/** Menghasilkan rentang ISO-8601 WITA (`[startIso, endIso)`) dari filter Tahun & Bulan untuk query Supabase. */
+export function getWitaPeriodRangeIso(
+  year: string,
+  month: string,
+): { startIso: string; endIso: string } | null {
+  if (!/^\d{4}$/.test(year)) return null;
+  const yearNum = Number(year);
+  if (!month || month === 'ALL') {
+    return {
+      startIso: `${year}-01-01T00:00:00+08:00`,
+      endIso: `${String(yearNum + 1).padStart(4, '0')}-01-01T00:00:00+08:00`,
+    };
+  }
+  const normalizedMonth = month.trim().padStart(2, '0');
+  if (!/^(0[1-9]|1[0-2])$/.test(normalizedMonth)) return null;
+  const monthNum = Number(normalizedMonth);
+  const nextYear = monthNum === 12 ? yearNum + 1 : yearNum;
+  const nextMonth = monthNum === 12 ? 1 : monthNum + 1;
+  return {
+    startIso: `${year}-${normalizedMonth}-01T00:00:00+08:00`,
+    endIso: `${String(nextYear).padStart(4, '0')}-${String(nextMonth).padStart(2, '0')}-01T00:00:00+08:00`,
+  };
+}
+
+/** Menghasilkan daftar Tahun & Bulan arsip dari transaksi yang tersedia (default ke bulan arsip terbaru). */
+export function getArchivePeriodOptions(archivedOrders: Order[]): ArchivePeriodOptions {
+  return getWitaPeriodOptions(archivedOrders);
+}
+
 export function filterArchivedOrders(
   archivedOrders: Order[],
   options: { year: string; month: string; searchQuery: string },
 ): Order[] {
   const q = options.searchQuery.trim().toLowerCase();
   const filtered = archivedOrders.filter((order) => {
-    const periodYm = getOrderWitaPeriodYm(order.created_at);
-    if (options.year && options.year !== 'ALL') {
-      if (!periodYm.startsWith(`${options.year}-`)) return false;
-      if (
-        options.month &&
-        options.month !== 'ALL' &&
-        periodYm !== `${options.year}-${options.month}`
-      ) {
-        return false;
-      }
-    }
+    if (!matchesWitaPeriod(order.created_at, options)) return false;
     if (!q) return true;
     return (
       order.order_code.toLowerCase().includes(q) ||
@@ -1694,4 +1729,97 @@ export function formatCartStockIssueSummary(issues: CartStockIssue[]): string | 
     return `Stok "${first.nama_barang}" sudah habis (di keranjang ${first.requestedQty} pcs). Hapus item ini sebelum checkout.`;
   }
   return `Stok "${first.nama_barang}" berubah menjadi tersisa ${first.availableStock} pcs (di keranjang ${first.requestedQty} pcs). Sesuaikan jumlah sebelum checkout.`;
+}
+
+export type WaOutboxFilterTab = 'ALL' | 'QUEUED' | 'SENT' | 'FAILED' | 'SKIPPED';
+
+export const WA_OUTBOX_PAGE_SIZE = 30;
+
+export interface WaOutboxStatusSummary {
+  all: number;
+  queued: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+}
+
+export function matchesWaOutboxStatusTab(
+  status: WaOutboxItem['status'],
+  statusTab: WaOutboxFilterTab,
+): boolean {
+  switch (statusTab) {
+    case 'ALL':
+      return true;
+    case 'QUEUED':
+      return status === 'PENDING' || status === 'PROCESSING';
+    case 'SENT':
+      return status === 'SENT';
+    case 'FAILED':
+      return status === 'FAILED';
+    case 'SKIPPED':
+      return status === 'SKIPPED';
+  }
+}
+
+/** Menghitung ringkasan seluruh 5 status `wa_outbox` (PENDING+PROCESSING digabung ke Antre). */
+export function summarizeWaOutbox(items: ReadonlyArray<WaOutboxItem>): WaOutboxStatusSummary {
+  let queued = 0;
+  let sent = 0;
+  let failed = 0;
+  let skipped = 0;
+  for (const item of items) {
+    if (item.status === 'PENDING' || item.status === 'PROCESSING') queued += 1;
+    else if (item.status === 'SENT') sent += 1;
+    else if (item.status === 'FAILED') failed += 1;
+    else if (item.status === 'SKIPPED') skipped += 1;
+  }
+  return {
+    all: queued + sent + failed + skipped,
+    queued,
+    sent,
+    failed,
+    skipped,
+  };
+}
+
+/** Menyaring log antrean WhatsApp menurut periode Tahun/Bulan WITA & tab status, lalu mengurutkan terbaru dulu. */
+export function filterWaOutboxItems(
+  items: ReadonlyArray<WaOutboxItem>,
+  options: { year: string; month: string; statusTab: WaOutboxFilterTab },
+): WaOutboxItem[] {
+  return items
+    .filter(
+      (item) =>
+        matchesWitaPeriod(item.created_at, options) &&
+        matchesWaOutboxStatusTab(item.status, options.statusTab),
+    )
+    .sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
+}
+
+export interface PaginatedResult<T> {
+  items: T[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+/** Memecah daftar log terfilter menjadi halaman berukuran tetap (bawaan 30 item/halaman). */
+export function paginateWaOutboxItems<T>(
+  items: ReadonlyArray<T>,
+  requestedPage: number,
+  pageSize: number = WA_OUTBOX_PAGE_SIZE,
+): PaginatedResult<T> {
+  const safeSize = Math.max(1, Math.floor(pageSize));
+  const totalCount = items.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / safeSize));
+  const page = Math.min(totalPages, Math.max(1, Math.floor(requestedPage || 1)));
+  const start = (page - 1) * safeSize;
+  return {
+    items: items.slice(start, start + safeSize),
+    totalCount,
+    page,
+    pageSize: safeSize,
+    totalPages,
+  };
 }

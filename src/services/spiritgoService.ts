@@ -29,13 +29,24 @@ import {
   isStaffRole,
 } from '../utils/permissions';
 import {
+  ArchivePeriodOptions,
+  WA_OUTBOX_PAGE_SIZE,
+  WaOutboxFilterTab,
+  WaOutboxStatusSummary,
+  filterWaOutboxItems,
+  getOrderWitaPeriodYm,
+  getWitaDateParts,
+  getWitaPeriodOptions,
+  getWitaPeriodRangeIso,
   nikToInternalEmail,
   normalizeIndoPhone,
   normalizeLowStockThreshold,
   normalizeMinPromoDiscountPercent,
   normalizeOperatingDays,
   normalizeStoreSettings,
+  paginateWaOutboxItems,
   resolveNextPreviousPrice,
+  summarizeWaOutbox,
   validateAdminWaNumber,
   validateIndoWaNumber,
   validateOptionalIndoWaNumber,
@@ -428,6 +439,202 @@ export async function retryWaOutboxItem(outboxId: string, actor: AppUser): Promi
   });
   if (error) throw new Error(error.message);
   return data as WaOutboxItem;
+}
+
+export interface WaOutboxLogsPageResult {
+  items: WaOutboxItem[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  summary: WaOutboxStatusSummary;
+}
+
+/** Membangun daftar periode Tahun & Bulan WITA lengkap untuk tab Log WA (termasuk > 200 baris di Supabase). */
+export async function fetchWaOutboxPeriodOptions(
+  actor: AppUser,
+  fallbackItems: ReadonlyArray<WaOutboxItem> = [],
+): Promise<ArchivePeriodOptions> {
+  if (!isStaffRole(actor.role)) {
+    throw new Error('Hanya Admin atau Kasir yang dapat mengakses periode antrean WA.');
+  }
+  const sb = getSupabaseClient();
+  if (!sb) {
+    return getWitaPeriodOptions(loadSimState().waOutbox ?? fallbackItems);
+  }
+
+  const [oldestRes, newestRes] = await Promise.all([
+    sb.from('wa_outbox').select('created_at').order('created_at', { ascending: true }).limit(1),
+    sb.from('wa_outbox').select('created_at').order('created_at', { ascending: false }).limit(1),
+  ]);
+
+  if (oldestRes.error || newestRes.error) {
+    return getWitaPeriodOptions(fallbackItems);
+  }
+
+  const oldestIso = (oldestRes.data?.[0] as { created_at?: string } | undefined)?.created_at;
+  const newestIso = (newestRes.data?.[0] as { created_at?: string } | undefined)?.created_at;
+  if (!oldestIso || !newestIso) {
+    return getWitaPeriodOptions(fallbackItems);
+  }
+
+  const oldestYm = getOrderWitaPeriodYm(oldestIso);
+  const newestYm = getOrderWitaPeriodYm(newestIso);
+  const currentYm = getWitaDateParts().periodYm;
+  const maxYm = newestYm && newestYm > currentYm ? newestYm : currentYm;
+
+  const [startYearStr, startMonthStr] = oldestYm.split('-');
+  const [endYearStr, endMonthStr] = maxYm.split('-');
+  const syntheticPoints: Array<{ created_at: string }> = [];
+  if (
+    /^\d{4}$/.test(startYearStr) &&
+    /^\d{2}$/.test(startMonthStr) &&
+    /^\d{4}$/.test(endYearStr) &&
+    /^\d{2}$/.test(endMonthStr)
+  ) {
+    let y = Number(startYearStr);
+    let m = Number(startMonthStr);
+    const endY = Number(endYearStr);
+    const endM = Number(endMonthStr);
+    let guard = 0;
+    while ((y < endY || (y === endY && m <= endM)) && guard < 240) {
+      syntheticPoints.push({
+        created_at: `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-15T04:00:00Z`,
+      });
+      m += 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+      guard += 1;
+    }
+  }
+
+  const opts = getWitaPeriodOptions([...syntheticPoints, ...fallbackItems]);
+  if (newestYm) {
+    const [ny, nm] = newestYm.split('-');
+    if (ny && nm) {
+      return { ...opts, defaultYear: ny, defaultMonth: nm };
+    }
+  }
+  return opts;
+}
+
+/** Mengambil log antrean WhatsApp terpaginasi (bawaan 30/halaman) per periode WITA & status tab. */
+export async function fetchWaOutboxLogs(
+  actor: AppUser,
+  options: {
+    year: string;
+    month: string;
+    statusTab: WaOutboxFilterTab;
+    page: number;
+    pageSize?: number;
+  },
+): Promise<WaOutboxLogsPageResult> {
+  if (!isStaffRole(actor.role)) {
+    throw new Error('Hanya Admin atau Kasir yang dapat melihat log antrean WA.');
+  }
+  const pageSize = Math.max(1, Math.floor(options.pageSize ?? WA_OUTBOX_PAGE_SIZE));
+  const sb = getSupabaseClient();
+  if (!sb) {
+    const allInPeriod = filterWaOutboxItems(loadSimState().waOutbox ?? [], {
+      year: options.year,
+      month: options.month,
+      statusTab: 'ALL',
+    });
+    const summary = summarizeWaOutbox(allInPeriod);
+    const filteredForTab =
+      options.statusTab === 'ALL'
+        ? allInPeriod
+        : filterWaOutboxItems(allInPeriod, {
+            year: options.year,
+            month: options.month,
+            statusTab: options.statusTab,
+          });
+    const paged = paginateWaOutboxItems(filteredForTab, options.page, pageSize);
+    return {
+      ...paged,
+      summary,
+    };
+  }
+
+  const range =
+    options.year && options.year !== 'ALL'
+      ? getWitaPeriodRangeIso(options.year, options.month)
+      : null;
+
+  const statusValuesByTab: Record<Exclude<WaOutboxFilterTab, 'ALL'>, WaOutboxItem['status'][]> = {
+    QUEUED: ['PENDING', 'PROCESSING'],
+    SENT: ['SENT'],
+    FAILED: ['FAILED'],
+    SKIPPED: ['SKIPPED'],
+  };
+
+  const countFor = async (statuses: WaOutboxItem['status'][]): Promise<number> => {
+    let q = sb
+      .from('wa_outbox')
+      .select('id', { count: 'exact', head: true })
+      .in('status', statuses);
+    if (range) {
+      q = q.gte('created_at', range.startIso).lt('created_at', range.endIso);
+    }
+    const res = await q;
+    if (res.error) throw new Error(res.error.message);
+    return res.count ?? 0;
+  };
+
+  const requestedPage = Math.max(1, Math.floor(options.page || 1));
+  const runPageQuery = async (targetPage: number) => {
+    const from = (targetPage - 1) * pageSize;
+    const to = from + pageSize - 1;
+    let q = sb.from('wa_outbox').select('*', { count: 'exact' });
+    if (range) {
+      q = q.gte('created_at', range.startIso).lt('created_at', range.endIso);
+    }
+    if (options.statusTab !== 'ALL') {
+      q = q.in('status', statusValuesByTab[options.statusTab]);
+    }
+    const res = await q.order('created_at', { ascending: false }).range(from, to);
+    if (res.error) throw new Error(res.error.message);
+    return {
+      rows: (res.data ?? []) as WaOutboxItem[],
+      totalCount: res.count ?? 0,
+    };
+  };
+
+  const [queued, sent, failed, skipped, firstQuery] = await Promise.all([
+    countFor(['PENDING', 'PROCESSING']),
+    countFor(['SENT']),
+    countFor(['FAILED']),
+    countFor(['SKIPPED']),
+    runPageQuery(requestedPage),
+  ]);
+
+  const totalCount = firstQuery.totalCount;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  let finalPage = Math.min(requestedPage, totalPages);
+  let finalRows = firstQuery.rows;
+
+  if (requestedPage > totalPages && totalCount > 0) {
+    const fallbackQuery = await runPageQuery(totalPages);
+    finalRows = fallbackQuery.rows;
+    finalPage = totalPages;
+  }
+
+  return {
+    items: finalRows,
+    totalCount,
+    page: finalPage,
+    pageSize,
+    totalPages,
+    summary: {
+      all: queued + sent + failed + skipped,
+      queued,
+      sent,
+      failed,
+      skipped,
+    },
+  };
 }
 
 export async function requestWaBridgeLogout(actor: AppUser): Promise<WaBridgeStatus> {

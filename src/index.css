@@ -222,12 +222,72 @@
   animation: spirit-panel-reveal 160ms var(--ease-spirit);
 }
 
+@keyframes spirit-wiggle {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+
+  25% {
+    transform: rotate(-14deg) scale(1.16);
+  }
+
+  55% {
+    transform: rotate(10deg) scale(1.12);
+  }
+
+  80% {
+    transform: rotate(-6deg) scale(1.05);
+  }
+
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes spirit-bar-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes spirit-bar-bump {
+  0% {
+    transform: scale(1);
+  }
+
+  45% {
+    transform: scale(1.025);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
 .spirit-pop {
   animation: spirit-pop 180ms var(--ease-spirit);
 }
 
 .spirit-check-pop {
   animation: spirit-pop 260ms var(--ease-spirit);
+}
+
+.spirit-wiggle {
+  animation: spirit-wiggle 380ms var(--ease-spirit);
+}
+
+.spirit-bar-up {
+  animation: spirit-bar-up 220ms var(--ease-spirit);
+}
+
+.spirit-bar-bump {
+  animation: spirit-bar-bump 200ms var(--ease-spirit);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -245,7 +305,10 @@
   .spirit-banner-in,
   .spirit-panel-reveal,
   .spirit-pop,
-  .spirit-check-pop {
+  .spirit-check-pop,
+  .spirit-wiggle,
+  .spirit-bar-up,
+  .spirit-bar-bump {
     animation: none !important;
     transition-duration: 0.01ms !important;
   }

@@ -26,7 +26,7 @@ export function ProductDetailModal({
   stockDisplayMode?: StockDisplayMode;
   minPromoDiscountPercent?: number;
   onClose: () => void;
-  onAddToCart: (kodeBarang: string, qty: number) => void;
+  onAddToCart: (kodeBarang: string, qty: number, triggerEl?: HTMLElement | null) => void;
 }) {
   const [qty, setQty] = useState(1);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -142,8 +142,8 @@ export function ProductDetailModal({
             <button
               type="button"
               disabled={!stockMeta.available}
-              onClick={() => {
-                onAddToCart(product.kode_barang, qty);
+              onClick={(e) => {
+                onAddToCart(product.kode_barang, qty, e.currentTarget);
                 onClose();
               }}
               className="flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-lg bg-graphite px-6 py-3.5 text-base font-semibold text-paper-white transition-colors hover:bg-charcoal disabled:opacity-40"

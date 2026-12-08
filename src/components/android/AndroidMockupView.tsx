@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpDown,
@@ -42,8 +42,10 @@ import {
 } from '../../utils/formatters';
 import { createProductIllustration, getProductImageUrl } from '../../utils/productArt';
 import { createOfficialCategories } from '../../utils/officialCategories';
+import { evaluateMiniCartCheckoutState, triggerFlyToCart } from '../../utils/cartMotion';
 import { BrandMark, CategoryIcon, TwoToneHeading } from '../common/BrandMark';
 import { OrderItemsSummary } from '../common/OrderItemsSummary';
+import { MiniCartBar } from '../member/MiniCartBar';
 import { AndroidDeviceFrame } from './AndroidDeviceFrame';
 import { AndroidShowcaseGallery } from './AndroidShowcaseGallery';
 
@@ -86,6 +88,8 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
   const [pinInput, setPinInput] = useState('123456');
   const [hpWindowNotice, setHpWindowNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [androidBumpTick, setAndroidBumpTick] = useState(0);
+  const phoneScopeRef = useRef<HTMLDivElement>(null);
 
   // Fallback showcase items when user hasn't logged in yet (live mode)
   const previewProducts: Product[] = useMemo(() => {
@@ -218,6 +222,14 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
   const hpCheckoutWindow = validateCheckoutWindow(settings);
   const hpStorePauseNotice = getStorePauseNotice(settings);
   const hpCartStockIssues = useMemo(() => findCartStockIssues(cart, prodMap), [cart, prodMap]);
+  const hpMiniCartSummary = evaluateMiniCartCheckoutState({
+    cart,
+    productsByCode: prodMap,
+    settings,
+    activeMemberOrdersCount: myActiveOrdersCount,
+    cartCount,
+    cartTotal,
+  });
   const hpCartStockNotice = formatCartStockIssueSummary(hpCartStockIssues);
   const hpCheckoutEligibility = validateCheckoutEligibility(
     settings,
@@ -277,7 +289,11 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
     const tabs: Array<{
       id: AndroidScreen;
       label: string;
-      icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
+      icon: React.ComponentType<{
+        className?: string;
+        style?: React.CSSProperties;
+        'data-cart-target'?: string;
+      }>;
       iconColor: string;
       badge?: number;
     }> = [
@@ -315,6 +331,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
             >
               <div className="relative">
                 <Icon
+                  data-cart-target={t.id === 'cart' ? 'android' : undefined}
                   className="h-4 w-4 transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
                   style={{ color: t.iconColor }}
                 />
@@ -382,7 +399,7 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
         {mode === 'interactive' ? (
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
             {/* Left: Interactive Android Device */}
-            <div className="lg:col-span-5">
+            <div ref={phoneScopeRef} className="lg:col-span-5">
               <AndroidDeviceFrame>
                 <div className="flex min-h-full flex-col justify-between">
                   {/* SCREEN: LOGIN */}
@@ -657,22 +674,67 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                                         {stockMeta.label}
                                       </div>
                                     </div>
-                                    <button
-                                      type="button"
-                                      disabled={!stockMeta.available || !storeStatus.isOpen}
-                                      onClick={() => {
-                                        if (!user) {
-                                          setScreen('login');
-                                          notify('info', 'Login dulu di HP untuk mulai belanja.');
-                                          return;
-                                        }
-                                        addToCart(p.kode_barang, 1);
-                                      }}
-                                      aria-label={`Tambah ${p.nama_barang}`}
-                                      className="flex h-8 w-8 items-center justify-center rounded-full bg-graphite text-paper-white disabled:opacity-30"
-                                    >
-                                      <Plus className="h-4 w-4" />
-                                    </button>
+                                    {(() => {
+                                      const qtyInHpCart =
+                                        cart.find((item) => item.kode_barang === p.kode_barang)
+                                          ?.qty ?? 0;
+                                      return qtyInHpCart > 0 ? (
+                                        <div className="flex items-center gap-0.5 rounded-full bg-fog p-0.5 spirit-pop">
+                                          <button
+                                            type="button"
+                                            aria-label={`Kurangi ${p.nama_barang}`}
+                                            onClick={() =>
+                                              updateCartQty(p.kode_barang, qtyInHpCart - 1)
+                                            }
+                                            className="flex h-6 w-6 items-center justify-center rounded-full bg-paper-white text-graphite active:scale-90 transition-transform"
+                                          >
+                                            <Minus className="h-3 w-3" />
+                                          </button>
+                                          <span className="min-w-[16px] text-center text-xs font-semibold text-graphite tabular-nums">
+                                            {qtyInHpCart}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            aria-label={`Tambah ${p.nama_barang}`}
+                                            disabled={qtyInHpCart >= p.stok_tersedia}
+                                            onClick={(e) => {
+                                              updateCartQty(p.kode_barang, qtyInHpCart + 1);
+                                              triggerFlyToCart(e.currentTarget, {
+                                                scopeRoot: phoneScopeRef.current,
+                                                onArrive: () => setAndroidBumpTick((t) => t + 1),
+                                              });
+                                            }}
+                                            className="flex h-6 w-6 items-center justify-center rounded-full bg-graphite text-paper-white active:scale-90 transition-transform disabled:opacity-35"
+                                          >
+                                            <Plus className="h-3 w-3" />
+                                          </button>
+                                        </div>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          disabled={!stockMeta.available || !storeStatus.isOpen}
+                                          onClick={(e) => {
+                                            if (!user) {
+                                              setScreen('login');
+                                              notify(
+                                                'info',
+                                                'Login dulu di HP untuk mulai belanja.',
+                                              );
+                                              return;
+                                            }
+                                            addToCart(p.kode_barang, 1);
+                                            triggerFlyToCart(e.currentTarget, {
+                                              scopeRoot: phoneScopeRef.current,
+                                              onArrive: () => setAndroidBumpTick((t) => t + 1),
+                                            });
+                                          }}
+                                          aria-label={`Tambah ${p.nama_barang}`}
+                                          className="flex h-8 w-8 items-center justify-center rounded-full bg-graphite text-paper-white transition-transform active:scale-90 disabled:opacity-30"
+                                        >
+                                          <Plus className="h-4 w-4" />
+                                        </button>
+                                      );
+                                    })()}
                                   </div>
                                 </div>
                               );
@@ -680,6 +742,13 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                           </div>
                         )}
                       </div>
+
+                      <MiniCartBar
+                        summary={hpMiniCartSummary}
+                        bumpTick={androidBumpTick}
+                        variant="android"
+                        onOpenCart={() => setScreen('cart')}
+                      />
 
                       <div className="shrink-0">{renderAndroidBottomBar()}</div>
 
@@ -926,12 +995,16 @@ export function AndroidMockupView({ onBackToWebapp }: { onBackToWebapp: () => vo
                             <button
                               type="button"
                               disabled={!detailStockMeta.available || !storeStatus.isOpen}
-                              onClick={() => {
+                              onClick={(e) => {
                                 if (!user) {
                                   setScreen('login');
                                   return;
                                 }
                                 addToCart(detailProd.kode_barang, detailQty);
+                                triggerFlyToCart(e.currentTarget, {
+                                  scopeRoot: phoneScopeRef.current,
+                                  onArrive: () => setAndroidBumpTick((t) => t + 1),
+                                });
                                 setScreen('cart');
                               }}
                               className="min-h-[44px] flex-1 rounded-xl bg-graphite px-4 text-xs font-semibold text-paper-white disabled:opacity-40"

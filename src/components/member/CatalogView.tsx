@@ -23,8 +23,10 @@ import {
   summarizeCatalogCategories,
 } from '../../utils/formatters';
 import { ALL_PRODUCTS_ICON_COLOR, resolveCategoryIconColor } from '../../utils/officialCategories';
+import { evaluateMiniCartCheckoutState, triggerFlyToCart } from '../../utils/cartMotion';
 import { getProductImageUrl } from '../../utils/productArt';
 import { CategoryIcon, TwoToneHeading } from '../common/BrandMark';
+import { MiniCartBar } from './MiniCartBar';
 import { ProductDetailModal } from './ProductDetailModal';
 
 type SortMode = CatalogSortMode;
@@ -37,9 +39,13 @@ export function CatalogView({
   forceMobileGrid?: boolean;
 }) {
   const {
+    user,
     categories,
     products,
+    orders,
     cart,
+    cartCount,
+    cartTotal,
     settings,
     loadingData,
     addToCart,
@@ -55,6 +61,7 @@ export function CatalogView({
   const [sortMode, setSortMode] = useState<SortMode>('default');
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [marqueeDone, setMarqueeDone] = useState(false);
+  const [miniCartBumpTick, setMiniCartBumpTick] = useState(0);
 
   useEffect(() => {
     setMarqueeDone(false);
@@ -109,6 +116,42 @@ export function CatalogView({
   }, [selectedCategoryId, showOutOfStockProducts]);
 
   const cartQtyMap = useMemo(() => new Map(cart.map((c) => [c.kode_barang, c.qty])), [cart]);
+  const productMap = useMemo(() => new Map(products.map((p) => [p.kode_barang, p])), [products]);
+  const activeMemberOrdersCount = useMemo(
+    () =>
+      user
+        ? orders.filter(
+            (o) => o.user_id === user.id && (o.status === 'PENDING' || o.status === 'SIAP_DIAMBIL'),
+          ).length
+        : 0,
+    [orders, user],
+  );
+  const miniCartSummary = evaluateMiniCartCheckoutState({
+    cart,
+    productsByCode: productMap,
+    settings,
+    activeMemberOrdersCount,
+    cartCount,
+    cartTotal,
+  });
+
+  function handleAddWithMotion(kodeBarang: string, qty: number, triggerEl?: HTMLElement | null) {
+    addToCart(kodeBarang, qty);
+    triggerFlyToCart(triggerEl, {
+      onArrive: () => setMiniCartBumpTick((prev) => prev + 1),
+    });
+  }
+
+  function handleIncrementWithMotion(
+    kodeBarang: string,
+    nextQty: number,
+    triggerEl?: HTMLElement | null,
+  ) {
+    updateCartQty(kodeBarang, nextQty);
+    triggerFlyToCart(triggerEl, {
+      onArrive: () => setMiniCartBumpTick((prev) => prev + 1),
+    });
+  }
 
   const lowStockThreshold = Math.max(1, settings.low_stock_threshold ?? 5);
   const minPromoDiscountPercent = Math.max(1, settings.min_promo_discount_percent ?? 1);
@@ -628,7 +671,13 @@ export function CatalogView({
                             type="button"
                             aria-label={`Tambah ${prod.nama_barang}`}
                             disabled={qtyInCart >= prod.stok_tersedia}
-                            onClick={() => updateCartQty(prod.kode_barang, qtyInCart + 1)}
+                            onClick={(e) =>
+                              handleIncrementWithMotion(
+                                prod.kode_barang,
+                                qtyInCart + 1,
+                                e.currentTarget,
+                              )
+                            }
                             className="flex h-8 w-8 items-center justify-center rounded-full bg-graphite text-paper-white transition-[transform,colors] duration-100 enabled:active:scale-[0.94] disabled:opacity-40"
                           >
                             <Plus className="h-3.5 w-3.5" />
@@ -639,7 +688,7 @@ export function CatalogView({
                           type="button"
                           aria-label={`Masukkan ${prod.nama_barang} ke keranjang`}
                           disabled={!stockMeta.available || !settings.is_preorder_open}
-                          onClick={() => addToCart(prod.kode_barang, 1)}
+                          onClick={(e) => handleAddWithMotion(prod.kode_barang, 1, e.currentTarget)}
                           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-graphite text-paper-white transition-[transform,colors] duration-100 hover:bg-ember-orange enabled:active:scale-[0.94] disabled:opacity-35"
                         >
                           <Plus className="h-5 w-5" />
@@ -651,6 +700,12 @@ export function CatalogView({
               })}
             </div>
           )}
+          <MiniCartBar
+            summary={miniCartSummary}
+            bumpTick={miniCartBumpTick}
+            variant="web"
+            onOpenCart={() => onGoToCart?.()}
+          />
         </section>
       </div>
 
@@ -791,7 +846,7 @@ export function CatalogView({
           stockDisplayMode={stockDisplayMode}
           minPromoDiscountPercent={minPromoDiscountPercent}
           onClose={() => setDetailProduct(null)}
-          onAddToCart={(code, qty) => addToCart(code, qty)}
+          onAddToCart={(code, qty, triggerEl) => handleAddWithMotion(code, qty, triggerEl)}
         />
       )}
     </div>

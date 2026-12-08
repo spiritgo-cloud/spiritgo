@@ -42,7 +42,11 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
   const navItems: Array<{
     id: MemberTab;
     label: string;
-    icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
+    icon: React.ComponentType<{
+      className?: string;
+      style?: React.CSSProperties;
+      'data-cart-target'?: string;
+    }>;
     iconColor: string;
     badge?: number;
   }> = [
@@ -110,6 +114,7 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
                   }`}
                 >
                   <Icon
+                    data-cart-target={item.id === 'cart' ? 'member' : undefined}
                     className="h-4 w-4 transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
                     style={{ color: item.iconColor }}
                   />
@@ -282,6 +287,7 @@ export function MemberShell({ onSwitchToAdmin }: { onSwitchToAdmin?: () => void 
               >
                 <div className="relative">
                   <Icon
+                    data-cart-target={item.id === 'cart' ? 'member' : undefined}
                     className="h-5 w-5 transition-transform duration-150 group-hover:scale-110 group-active:scale-95"
                     style={{ color: item.iconColor }}
                   />

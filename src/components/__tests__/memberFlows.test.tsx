@@ -93,13 +93,18 @@ describe('SpiritGo member UI flows (Seam D)', () => {
       ?.querySelector('img');
     expect(bimoliImg?.className).toContain('group-hover:scale-[1.03]');
 
-    // Add item to cart and navigate to Cart
+    // Add item to cart -> floating Mini-Cart Bar (Opsi D) appears and navigates cleanly to Cart checkout
     await user.click(
       screen.getByRole('button', { name: /Masukkan Minyak Goreng Bimoli 2L ke keranjang/i }),
     );
     const cartNavBtn = within(desktopNav).getByRole('button', { name: /Keranjang/i });
     expect(cartNavBtn.querySelector('.spirit-pop')).not.toBeNull();
-    await user.click(cartNavBtn);
+    const miniCartBar = await screen.findByRole('region', {
+      name: /Ringkasan keranjang belanja/i,
+    });
+    expect(within(miniCartBar).getByText(/1 barang/i)).toBeInTheDocument();
+    expect(within(miniCartBar).getByText(/Rp 35\.000/i)).toBeInTheDocument();
+    await user.click(within(miniCartBar).getByRole('button', { name: /Lanjut Checkout/i }));
 
     expect(await screen.findByText(/Ringkasan Pre-Order/i)).toBeInTheDocument();
     await user.type(screen.getByLabelText(/Catatan untuk Kasir/i), 'Ambil jam 12 siang');
@@ -172,6 +177,13 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     });
     expect(await screen.findByText('Minyak Goreng Bimoli 2L')).toBeInTheDocument();
     expect(screen.queryByText('Biskuit Roma Kelapa 300g')).not.toBeInTheDocument();
+
+    // Android HP Simulator: adding item reveals Mini-Cart Bar inside frame & jumps straight to Android Checkout
+    await user.click(screen.getByRole('button', { name: /^Tambah Minyak Goreng Bimoli 2L$/i }));
+    const hpMiniBar = await screen.findByRole('region', { name: /Ringkasan keranjang HP/i });
+    expect(within(hpMiniBar).getByText(/1 barang/i)).toBeInTheDocument();
+    await user.click(within(hpMiniBar).getByRole('button', { name: /Lanjut Checkout/i }));
+    expect(await screen.findByText(/Keranjang Belanja/i)).toBeInTheDocument();
 
     // Jump to Android Orders screen and verify item details inside order cards
     await user.click(screen.getByRole('button', { name: /4\. Pesanan \(SPG\)/i }));

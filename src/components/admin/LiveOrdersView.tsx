@@ -10,7 +10,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
-import { OrderStatus } from '../../types/spiritgo';
+import { Order, OrderItem, OrderStatus, Product } from '../../types/spiritgo';
 import {
   exportArchiveOrdersToExcel,
   filterArchivedOrders,
@@ -21,11 +21,13 @@ import {
   getOrderWitaPeriodYm,
   getWaBridgeConnectionMeta,
   getWitaDateParts,
+  groupOrderItemsByCategory,
   partitionAdminOrdersByWitaMonth,
   selectPrimaryWaOutboxByOrder,
   summarizeArchivedOrders,
 } from '../../utils/formatters';
 import { TwoToneHeading } from '../common/BrandMark';
+import { ProductDetailModal } from '../member/ProductDetailModal';
 import { OrderQueueRow } from './OrderQueueRow';
 
 type ViewTab = 'live' | 'archive';
@@ -41,6 +43,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
   const {
     orders,
     products,
+    categories,
     settings,
     waOutbox,
     waBridgeStatus,
@@ -61,6 +64,11 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
   const [archiveMonth, setArchiveMonth] = useState<string>('');
   const [archiveSearch, setArchiveSearch] = useState<string>('');
   const [exporting, setExporting] = useState(false);
+  const [inspectedOrderItem, setInspectedOrderItem] = useState<{
+    order: Order;
+    orderedItems: OrderItem[];
+    itemIndex: number;
+  } | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -99,6 +107,18 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
   }, [highlightedOrderCode, partition.archivedOrders, partition.liveItems]);
 
   const lowStockThreshold = Math.max(1, settings.low_stock_threshold ?? 5);
+  const productMap = useMemo(() => new Map(products.map((p) => [p.kode_barang, p])), [products]);
+  const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+
+  function handleInspectOrderItem(order: Order, clickedItem: OrderItem) {
+    const orderedItems = groupOrderItemsByCategory(order.items).flatMap((grp) => grp.items);
+    const idx = orderedItems.findIndex((it) => it.id === clickedItem.id);
+    setInspectedOrderItem({
+      order,
+      orderedItems: orderedItems.length > 0 ? orderedItems : order.items,
+      itemIndex: idx >= 0 ? idx : 0,
+    });
+  }
 
   const stats = useMemo(() => {
     const pending = partition.liveItems.filter((item) => item.order.status === 'PENDING').length;
@@ -378,6 +398,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                   waOutboxItem={outboxByOrderId.get(order.id)}
                   onAction={handleAction}
                   onRetryWa={retryWaOutbox}
+                  onInspectItem={handleInspectOrderItem}
                 />
               ))}
             </div>
@@ -508,6 +529,7 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
                       nowMs={nowMs}
                       isHighlighted={isOrderHighlighted(order.order_code, highlightedOrderCode)}
                       waOutboxItem={outboxByOrderId.get(order.id)}
+                      onInspectItem={handleInspectOrderItem}
                     />
                   ))}
                 </div>
@@ -516,6 +538,77 @@ export function LiveOrdersView({ highlightedOrderCode }: { highlightedOrderCode?
           )}
         </div>
       )}
+
+      {inspectedOrderItem &&
+        (() => {
+          const activeOrder =
+            orders.find((o) => o.id === inspectedOrderItem.order.id) ?? inspectedOrderItem.order;
+          const orderedItems =
+            inspectedOrderItem.orderedItems.length > 0
+              ? inspectedOrderItem.orderedItems
+              : activeOrder.items;
+          const safeIndex = Math.max(
+            0,
+            Math.min(orderedItems.length - 1, inspectedOrderItem.itemIndex),
+          );
+          const activeItem = orderedItems[safeIndex];
+          if (!activeItem) return null;
+
+          const masterProd = productMap.get(activeItem.kode_barang);
+          const previewProduct: Product = masterProd ?? {
+            kode_barang: activeItem.kode_barang,
+            category_id: '',
+            nama_barang: activeItem.nama_barang_snapshot,
+            deskripsi: '',
+            harga_satuan: activeItem.harga_saat_pesan,
+            stok_tersedia: 0,
+            image_url: '',
+            is_active: false,
+            updated_at: activeOrder.created_at,
+          };
+
+          return (
+            <ProductDetailModal
+              product={previewProduct}
+              category={masterProd ? categoryMap.get(masterProd.category_id) : undefined}
+              storeName={settings.store_name}
+              lowStockThreshold={lowStockThreshold}
+              stockDisplayMode={settings.stock_display_mode}
+              minPromoDiscountPercent={settings.min_promo_discount_percent}
+              kasirPreview={{
+                orderCode: activeOrder.order_code,
+                memberName: activeOrder.member_name ?? 'Anggota',
+                qty: activeItem.qty,
+                hargaSaatPesan: activeItem.harga_saat_pesan,
+                kategoriSnapshot: activeItem.kategori_snapshot,
+                notes: activeOrder.notes,
+                catalogProductMissing: !masterProd,
+                itemIndex: safeIndex,
+                totalItems: orderedItems.length,
+                onPrevItem:
+                  safeIndex > 0
+                    ? () =>
+                        setInspectedOrderItem((prev) =>
+                          prev ? { ...prev, itemIndex: Math.max(0, safeIndex - 1) } : null,
+                        )
+                    : undefined,
+                onNextItem:
+                  safeIndex < orderedItems.length - 1
+                    ? () =>
+                        setInspectedOrderItem((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                itemIndex: Math.min(orderedItems.length - 1, safeIndex + 1),
+                              }
+                            : null,
+                        )
+                    : undefined,
+              }}
+              onClose={() => setInspectedOrderItem(null)}
+            />
+          );
+        })()}
     </div>
   );
 }

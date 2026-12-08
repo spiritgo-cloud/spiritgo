@@ -302,4 +302,68 @@ describe('SpiritGo admin orders UI flows (Seam D)', () => {
       ).toBeEnabled();
     });
   });
+
+  it('opens product photo preview modal when kasir clicks an item name inside expanded Detail, supports multi-item paging and missing-product fallback', async () => {
+    const seeded = createDemoSimulationState(TEST_OPEN_WITA_MS);
+    const targetOrder = seeded.orders.find((o) => o.status === 'PENDING')!;
+    targetOrder.notes = 'Ambil minyak kemasan pouch';
+    targetOrder.items = [
+      {
+        id: 'oi-kasir-1',
+        order_id: targetOrder.id,
+        kode_barang: 'SMB-001',
+        nama_barang_snapshot: 'Minyak Goreng Bimoli 2L',
+        kategori_snapshot: 'Sembako & Bumbu',
+        qty: 3,
+        harga_saat_pesan: 34000,
+      },
+      {
+        id: 'oi-kasir-2',
+        order_id: targetOrder.id,
+        kode_barang: 'DEL-999',
+        nama_barang_snapshot: 'Produk Lama Terhapus',
+        kategori_snapshot: 'Lainnya',
+        qty: 2,
+        harga_saat_pesan: 12000,
+      },
+    ];
+    saveSimState(seeded);
+
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /Admin · No\. Anggota 90001/i }));
+
+    const cardEl = (await screen.findByText(targetOrder.order_code)).closest('article')!;
+    await user.click(within(cardEl).getByRole('button', { name: /Detail pesanan/i }));
+
+    const itemBtn = await within(cardEl).findByRole('button', {
+      name: /Lihat foto Minyak Goreng Bimoli 2L/i,
+    });
+    await user.click(itemBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.className).toContain('spirit-fade-in');
+    expect(
+      within(dialog).getByRole('heading', { name: 'Minyak Goreng Bimoli 2L' }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByAltText('Minyak Goreng Bimoli 2L')).toHaveAttribute(
+      'src',
+      '/images/products/smb-001-minyak.jpg',
+    );
+    expect(within(dialog).getByText(/Diminta:\s*3×/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Ambil minyak kemasan pouch/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Harga katalog saat ini/i)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /Tambah/i })).not.toBeInTheDocument();
+
+    // Navigate to second item whose master product no longer exists -> fallback works cleanly
+    await user.click(within(dialog).getByRole('button', { name: /Berikutnya/i }));
+    expect(
+      await within(dialog).findByRole('heading', { name: 'Produk Lama Terhapus' }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/Tidak lagi aktif di Master Katalog/i)).toBeInTheDocument();
+    expect(within(dialog).getByAltText('Produk Lama Terhapus')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: /Tutup detail produk/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

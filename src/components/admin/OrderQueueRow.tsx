@@ -4,11 +4,12 @@ import {
   CheckCheck,
   ChevronDown,
   Clock,
+  Image as ImageIcon,
   PackageCheck,
   RotateCcw,
   XCircle,
 } from 'lucide-react';
-import { Order, OrderStatus, WaOutboxItem } from '../../types/spiritgo';
+import { Order, OrderItem, OrderStatus, WaOutboxItem } from '../../types/spiritgo';
 import {
   formatCountdown,
   formatDateTimeFullWita,
@@ -30,6 +31,7 @@ export interface OrderQueueRowProps {
   waOutboxItem?: WaOutboxItem;
   onAction?: (orderId: string, nextStatus: OrderStatus) => Promise<void>;
   onRetryWa?: (outboxId: string) => Promise<void>;
+  onInspectItem?: (order: Order, item: OrderItem) => void;
 }
 
 export function OrderQueueRow({
@@ -43,6 +45,7 @@ export function OrderQueueRow({
   waOutboxItem,
   onAction,
   onRetryWa,
+  onInspectItem,
 }: OrderQueueRowProps) {
   const [expanded, setExpanded] = useState(isHighlighted);
   const [retryingWa, setRetryingWa] = useState(false);
@@ -237,11 +240,28 @@ export function OrderQueueRow({
                 <ul className="space-y-1">
                   {grp.items.map((item) => (
                     <li key={item.id} className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-medium text-graphite">
-                        <span className="mr-1.5 inline-block rounded bg-fog px-1.5 py-0.5 text-xs font-semibold text-graphite tabular-nums">
+                      <span className="flex min-w-0 items-center font-medium text-graphite">
+                        <span className="mr-1.5 inline-block shrink-0 rounded bg-fog px-1.5 py-0.5 text-xs font-semibold text-graphite tabular-nums">
                           {item.qty}×
                         </span>
-                        {item.nama_barang_snapshot}
+                        {onInspectItem ? (
+                          <button
+                            type="button"
+                            onClick={() => onInspectItem(order, item)}
+                            aria-label={`Lihat foto ${item.nama_barang_snapshot}`}
+                            className="group/item inline-flex min-h-[28px] min-w-0 items-center gap-1.5 rounded text-left font-medium text-graphite transition-colors hover:text-ember-orange"
+                          >
+                            <ImageIcon
+                              className="h-3.5 w-3.5 shrink-0 text-[#737373] transition-colors group-hover/item:text-ember-orange"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate underline-offset-2 group-hover/item:underline">
+                              {item.nama_barang_snapshot}
+                            </span>
+                          </button>
+                        ) : (
+                          <span className="truncate">{item.nama_barang_snapshot}</span>
+                        )}
                       </span>
                       <span className="shrink-0 text-xs font-semibold text-[#595959] tabular-nums">
                         {formatRupiah(item.harga_saat_pesan * item.qty)}

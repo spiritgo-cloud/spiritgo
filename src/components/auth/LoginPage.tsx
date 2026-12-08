@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Clock, Lock, ShieldCheck, UserCheck } from 'lucide-react';
+import { ArrowRight, Clock, Lock, ShieldCheck, User, UserCheck } from 'lucide-react';
 import { useSpiritGo } from '../../context/SpiritGoContext';
 import { BrandMark, TwoToneHeading } from '../common/BrandMark';
 import { PasswordInput } from '../common/PasswordInput';
@@ -80,16 +80,22 @@ export function LoginPage() {
                   >
                     Nomor Anggota Koperasi
                   </label>
-                  <input
-                    id="login-nik"
-                    type="text"
-                    autoComplete="username"
-                    required
-                    value={nik}
-                    onChange={(e) => setNik(e.target.value)}
-                    placeholder="Contoh: 10293"
-                    className="min-h-[44px] w-full rounded-lg border border-hairline bg-fog px-4 py-2.5 text-sm font-medium text-graphite placeholder:text-[#737373] focus:border-ember-orange focus:bg-paper-white"
-                  />
+                  <div className="relative">
+                    <User
+                      className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373]"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="login-nik"
+                      type="text"
+                      autoComplete="username"
+                      required
+                      value={nik}
+                      onChange={(e) => setNik(e.target.value)}
+                      placeholder="Contoh: 10293"
+                      className="min-h-[44px] w-full rounded-lg border border-hairline bg-fog py-2.5 pl-10 pr-4 text-sm font-medium text-graphite placeholder:text-[#737373] focus:border-ember-orange focus:bg-paper-white"
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -107,7 +113,8 @@ export function LoginPage() {
                     value={password}
                     onChange={setPassword}
                     placeholder="Masukkan PIN atau password"
-                    className="min-h-[44px] w-full rounded-lg border border-hairline bg-fog px-4 py-2.5 pr-12 text-sm font-medium text-graphite placeholder:text-[#737373] focus:border-ember-orange focus:bg-paper-white"
+                    startIcon={<Lock className="h-4 w-4" aria-hidden="true" />}
+                    className="min-h-[44px] w-full rounded-lg border border-hairline bg-fog py-2.5 pl-10 pr-12 text-sm font-medium text-graphite placeholder:text-[#737373] focus:border-ember-orange focus:bg-paper-white"
                   />
                 </div>
 

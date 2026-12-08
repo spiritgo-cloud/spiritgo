@@ -28,8 +28,17 @@ describe('SpiritGo member UI flows (Seam D)', () => {
     expect(await screen.findByText(/Masuk Anggota & Kasir/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /daftar|sign up/i })).not.toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/Nomor Anggota Koperasi/i), '10293');
-    await user.type(screen.getByLabelText(/Password \/ PIN/i), '123456');
+    const nikInput = screen.getByLabelText(/Nomor Anggota Koperasi/i);
+    const passwordInput = screen.getByLabelText(/Password \/ PIN/i);
+    const nikIcon = nikInput.parentElement?.querySelector('svg.lucide-user');
+    const lockIcon = passwordInput.parentElement?.querySelector('svg.lucide-lock');
+    expect(nikIcon).toBeInTheDocument();
+    expect(nikIcon).toHaveAttribute('aria-hidden', 'true');
+    expect(lockIcon).toBeInTheDocument();
+    expect(lockIcon).toHaveAttribute('aria-hidden', 'true');
+
+    await user.type(nikInput, '10293');
+    await user.type(passwordInput, '123456');
     await user.click(screen.getByRole('button', { name: /Masuk ke SpiritGo/i }));
 
     // Catalog loads and sinks out-of-stock item ("Biskuit Roma Kelapa 300g") after available items ("Pulpen Standard AE7 Hitam")

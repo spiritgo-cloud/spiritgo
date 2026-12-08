@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 
@@ -11,6 +12,7 @@ interface PasswordInputProps {
   minLength?: number;
   autoComplete?: string;
   disabled?: boolean;
+  startIcon?: ReactNode;
   className?: string;
 }
 
@@ -25,12 +27,26 @@ export function PasswordInput({
   minLength,
   autoComplete,
   disabled,
-  className = 'min-h-[44px] w-full rounded-lg border border-transparent bg-fog px-4 py-2.5 pr-12 text-sm text-graphite transition-colors focus:border-ember-orange focus:bg-paper-white',
+  startIcon,
+  className,
 }: PasswordInputProps) {
   const [visible, setVisible] = useState(false);
+  const resolvedClassName =
+    className ??
+    `min-h-[44px] w-full rounded-lg border border-transparent bg-fog ${
+      startIcon ? 'pl-10 pr-12' : 'px-4 pr-12'
+    } py-2.5 text-sm text-graphite transition-colors focus:border-ember-orange focus:bg-paper-white`;
 
   return (
     <div className="relative">
+      {startIcon && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3.5 top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center text-[#737373]"
+        >
+          {startIcon}
+        </span>
+      )}
       <input
         id={id}
         type={visible ? 'text' : 'password'}
@@ -41,7 +57,7 @@ export function PasswordInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className={className}
+        className={resolvedClassName}
       />
       <button
         type="button"
